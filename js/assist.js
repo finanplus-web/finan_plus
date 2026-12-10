@@ -5,7 +5,7 @@
 // dicas de economia e perguntas rápidas. Tradução direta de core/assist/*.kt do app Android,
 // com os mesmos limites e textos. Detalhes de cada regra em ASSISTENTE.md.
 import {
-  Money, isFlow, isCard, ymOf, ymLen, ymFirst, ymLast, ymYear, ymMonth, dom, addDays, dayNum, weekday,
+  Money, isFlow, isCard, isRefund, ymOf, ymLen, ymFirst, ymLast, ymYear, ymMonth, dom, addDays, dayNum, weekday,
   brMonth, brMonthYear, brDate, brDayMonth,
 } from './core.js';
 
@@ -255,7 +255,7 @@ export const Insights = {
   /** mesma descrição + mesmo valor + mesma data, nos últimos 60 dias, sem ser parcela/recorrência */
   duplicates(s, today, money) {
     const since = addDays(today, -DUP_DAYS);
-    const g = groupBy(expenses(s).filter(t => t.date >= since && !isFixed(t)), t => `${t.date}\u0001${t.value}\u0001${Text.key(t.desc)}`);
+    const g = groupBy(expenses(s).filter(t => t.date >= since && !isFixed(t) && !isRefund(t)), t => `${t.date}\u0001${t.value}\u0001${Text.key(t.desc)}`);
     return [...g].filter(([k, l]) => k.split('\u0001')[2] && l.length >= 2)
       .map((e, i) => [e, i]).sort((a, b) => (a[0][1][0].date < b[0][1][0].date ? 1 : a[0][1][0].date > b[0][1][0].date ? -1 : a[1] - b[1]))
       .slice(0, 3).map(([[k, l]]) => {
@@ -270,7 +270,7 @@ export const Insights = {
   /** gasto que se repete uma vez por mês, com valor parecido, em ≥ 3 meses seguidos até o mês atual ou o anterior */
   recurringExpenses(s, today) {
     const cur = ymOf(today), window = cur - 5, out = [];
-    const groups = groupBy(expenses(s).filter(t => !t.groupId && ymOf(t.date) >= window && ymOf(t.date) <= cur), t => Text.key(cleanParcel(t.desc)));
+    const groups = groupBy(expenses(s).filter(t => !t.groupId && !isRefund(t) && ymOf(t.date) >= window && ymOf(t.date) <= cur), t => Text.key(cleanParcel(t.desc)));
     for (const [key, list] of groups) {
       if (!key) continue;
       const byM = groupBy(list, t => ymOf(t.date));
@@ -391,7 +391,7 @@ export const Insights = {
   smallSpends(s, today, money) {
     const ym = ymOf(today);
     const month = expenses(s).filter(t => t.paid && ymOf(t.date) === ym && t.date <= today);
-    const small = month.filter(t => t.value <= SMALL_VALUE);
+    const small = month.filter(t => t.value > 0 && t.value <= SMALL_VALUE); // estorno (negativo) não é gasto pequeno
     if (small.length < SMALL_MIN_COUNT) return null;
     const total = sum(small), all = sum(month);
     const freq = [...groupBy(small, t => Text.key(t.desc))].filter(([k, l]) => k && l.length >= 2)

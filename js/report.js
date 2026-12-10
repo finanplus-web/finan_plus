@@ -41,7 +41,8 @@ export function buildReport(s, from, to, today, accumulate = false) {
       const monthlyAverage = Math.round(value / Math.max(span, 1));
       return { name, value, percent: total > 0 ? value * 100 / total : 0, count: list.length, monthlyAverage, monthlyLimit,
         overLimit: monthlyLimit != null && monthlyAverage > monthlyLimit };
-    }).sort((a, b) => b.value - a.value || cmp(a.name, b.name));
+    }).filter(r => r.value > 0) // estorno sem compra da categoria no período não vira gasto negativo
+      .sort((a, b) => b.value - a.value || cmp(a.name, b.name));
   };
   const months = [];
   for (let m = ymOf(from); m <= ymOf(to); m++) {

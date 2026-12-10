@@ -5,11 +5,11 @@
 // são lançamentos da categoria "Dívidas" (o antigo "Empréstimo"), normalmente em parcelas. Nada novo é gravado:
 // as dívidas são montadas a partir dos lançamentos que já existem, agrupando as parcelas do mesmo parcelamento
 // (ou a mesma descrição).
-import { Money, isFlow, isCard } from './core.js';
+import { Money, isFlow, isCard, DEBT_NAMES } from './core.js';
 import { Text } from './assist.js';
 import { Words } from './words.js';
 
-const NAMES = new Set(['dividas', 'divida', 'emprestimo', 'emprestimos', 'financiamento', 'financiamentos']);
+const NAMES = DEBT_NAMES;
 const SUFFIX = /\s*\((\d+)\/(\d+)\)\s*$/;
 const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 

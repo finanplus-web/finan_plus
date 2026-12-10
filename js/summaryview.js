@@ -70,7 +70,10 @@ export const SummaryView = {
     if (!buys.length) return null;
     const dues = [...new Set(buys.map(t => { const c = cardOf(s, t.cardId); return c ? Finance.invoiceDue(c, Finance.invoiceYm(c, t.date)) : null; })
       .filter(Boolean))].sort();
-    return { amount: sum(buys), invoiceDue: dues.find(d => d >= today) ?? dues.at(-1) ?? null };
+    // estornos no cartão (valor negativo) abatem as compras; só estorno no período = nada gasto no cartão
+    const amount = sum(buys);
+    if (amount <= 0) return null;
+    return { amount, invoiceDue: dues.find(d => d >= today) ?? dues.at(-1) ?? null };
   },
 
   /**
@@ -89,6 +92,7 @@ export const SummaryView = {
     }
     const rows = [...groups].map(([name, g]) => ({ name, value: sum(g),
       cards: [...new Set(g.filter(isCard).map(t => cardOf(s, t.cardId)?.name).filter(n => n != null))].sort(cmp) }))
+      .filter(r => r.value > 0) // estorno sem compra da categoria no período não vira gasto negativo
       .sort((a, b) => b.value - a.value || cmp(a.name, b.name));
     const total = rows.reduce((n, r) => n + r.value, 0);
     const pct = SummaryView.percents(rows.map(r => r.value));

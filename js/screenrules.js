@@ -108,7 +108,8 @@ export const ScreenRules = {
   },
 
   /** resumo de "Mais opções" da tela de lançamento: "Conta principal · já paga · à vista" */
-  moreSummary({ payName, card, paid, income, reps }) {
+  moreSummary({ payName, card, paid, income, reps, refund }) {
+    if (refund) return [payName, 'estorno'].filter(x => String(x ?? '').trim()).join(' · ');
     const status = card ? 'no cartão' : paid ? (income ? 'já recebida' : 'já paga') : (income ? 'a receber' : 'a pagar');
     return [payName, status, reps > 1 ? `${reps}x` : 'à vista'].filter(x => String(x ?? '').trim()).join(' · ');
   },

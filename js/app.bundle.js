@@ -25,6 +25,8 @@
     BackupError: () => BackupError,
     CARD_PAYMENT_CAT: () => CARD_PAYMENT_CAT,
     Csv: () => Csv,
+    DEBT_CATEGORY: () => DEBT_CATEGORY,
+    DEBT_NAMES: () => DEBT_NAMES,
     DEFAULT_EXPENSE: () => DEFAULT_EXPENSE,
     DEFAULT_INCOME: () => DEFAULT_INCOME,
     Finance: () => Finance,
@@ -36,6 +38,7 @@
     MONTHS_SHORT: () => MONTHS_SHORT,
     Money: () => Money,
     Ops: () => Ops,
+    PAYMENT_LIKE_NAMES: () => PAYMENT_LIKE_NAMES,
     PROJECTED_PREFIX: () => PROJECTED_PREFIX,
     Projection: () => Projection,
     SHARED_LIMITS: () => SHARED_LIMITS,
@@ -54,6 +57,7 @@
     clone: () => clone,
     dayNum: () => dayNum,
     dom: () => dom,
+    foldName: () => foldName,
     fromDayNum: () => fromDayNum,
     fullDate: () => fullDate,
     growthError: () => growthError,
@@ -62,6 +66,7 @@
     isFlow: () => isFlow,
     isGoal: () => isGoal,
     isProjected: () => isProjected,
+    isRefund: () => isRefund,
     isTransfer: () => isTransfer,
     newId: () => newId,
     newState: () => newState,
@@ -231,6 +236,7 @@
   var isCard = (t) => !!t.cardId;
   var isGoal = (t) => !!t.goalId;
   var isTransfer = (t) => !!t.transferId;
+  var isRefund = (t) => !!t.cardId && t.kind === "expense" && t.value < 0;
   var Transfers = {
     /** os dois lados ({ out, into }) ou null se não existe ou está incompleta */
     legs(s, transferId) {
@@ -353,8 +359,11 @@
         by.set(k, (by.get(k) || 0) + p.value);
       }
       let left = paid;
+      let carry = 0;
       const invoices = [...by.keys()].sort((a, b) => a - b).map((ym) => {
-        const total = by.get(ym), pay = Math.min(left, total);
+        const sum4 = by.get(ym) + carry, total = Math.max(0, sum4);
+        carry = Math.min(0, sum4);
+        const pay = Math.min(left, total);
         left -= pay;
         const close = Finance.invoiceClose(c, ym);
         return { ym, total, paid: pay, open: total - pay, close, due: Finance.invoiceDue(c, ym), closed: today2 > close };
@@ -481,7 +490,7 @@
     categoryTotals(s, from, to) {
       const m3 = /* @__PURE__ */ new Map();
       for (const t of s.txs) if (t.kind === "expense" && t.paid && isFlow(t) && (!from || t.date >= from) && (!to || t.date <= to)) m3.set(t.category, (m3.get(t.category) || 0) + t.value);
-      return [...m3.entries()].sort((a, b) => b[1] - a[1]);
+      return [...m3.entries()].filter((e) => e[1] > 0).sort((a, b) => b[1] - a[1]);
     },
     lastMonths: (s, today2, n = 6) => Array.from({ length: n }, (_, i) => {
       const ym = ymOf(today2) - (n - 1 - i);
@@ -522,7 +531,7 @@
       const head = ["data", "tipo", "categoria", "descricao", "valor", "situacao", "conta", "cartao"];
       const rows = [...s.txs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map((t) => [
         Csv.cell(t.date),
-        Csv.cell(isGoal(t) ? t.kind === "expense" ? "reserva para meta" : "retirada de meta" : isTransfer(t) ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : t.kind === "income" ? "receita" : "despesa"),
+        Csv.cell(isRefund(t) ? "estorno no cartão" : isGoal(t) ? t.kind === "expense" ? "reserva para meta" : "retirada de meta" : isTransfer(t) ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : t.kind === "income" ? "receita" : "despesa"),
         Csv.cell(t.category),
         Csv.cell(t.desc),
         Csv.cell(Money.input(t.value)),
@@ -572,8 +581,13 @@
       goalId
     });
   }
+  var foldName = (s) => String(s ?? "").normalize("NFD").replace(/\p{Mn}+/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  var DEBT_CATEGORY = "Dívidas";
+  var DEBT_NAMES = /* @__PURE__ */ new Set(["dividas", "divida", "emprestimo", "emprestimos", "financiamento", "financiamentos"]);
+  var PAYMENT_LIKE_NAMES = /* @__PURE__ */ new Set(["cartao de credito", "cartao", "limite especial", "cheque especial"]);
   var Ops = {
-    /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring} */
+    /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring, refund}
+     *  refund = estorno no cartão (ESTORNOS.md): só despesa no cartão, sem parcelas nem repetição; gravado com valor negativo */
     /** Novos lançamentos só vêm como realizados por padrão quando a data é hoje. */
     defaultPaid: (date, today2) => date === today2,
     saveTx(s, editId, d, today2 = todayStr()) {
@@ -582,6 +596,9 @@
       if (value == null || value <= 0) return err("Informe um valor maior que zero. Ex.: 59,90", "Valor inválido");
       if (!validDate(d.date)) return err("Informe uma data válida.", "Data inválida");
       if (isC && !card(s, d.cardId)) return err("Cadastre um cartão em Meu dinheiro antes de lançar no cartão.", "Sem cartão");
+      if (d.refund && !isC) return err('O estorno é um valor devolvido na fatura: escolha o cartão em "Pagar com".', "Estorno no cartão");
+      if (d.refund && ((d.reps || 1) > 1 || d.recurring)) return err("Estorno não tem parcelas nem repetição. Lance cada estorno no dia em que ele apareceu na fatura.", "Estorno no cartão");
+      const signed = d.refund ? -value : value;
       const accountId = account(s, d.accountId) ? d.accountId : s.accounts[0].id;
       const category = blank(d.category) ? catsOf(s, d.kind)[0] : d.category;
       const desc = clean(d.desc, 200) || category;
@@ -596,14 +613,14 @@
         if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true };
         else {
           const [date, scheduledDate2] = transactionDates(t, d.date, paid, isC, today2);
-          upd = { ...t, kind: d.kind, desc, value, category, date, paid, accountId, cardId, scheduledDate: scheduledDate2 };
+          upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate: scheduledDate2 };
         }
         return ok({ ...s, txs: s.txs.map((x) => x.id === editId ? upd : x) });
       }
       const n = Math.min(60, Math.max(1, d.reps || 1));
       if (n > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
       const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today2);
-      const base2 = tx({ id: newId(), kind: d.kind, value, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
+      const base2 = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
       let added;
       if (n > 1) {
         const values = d.repsMode === "EACH" ? Array(n).fill(value) : Finance.splitInstallments(value, n);
@@ -820,9 +837,22 @@
       m3.delete(category);
       return { ...s, limits: m3 };
     },
+    /**
+     * Nomes que a migração de categorias (TxForm.migrate) tiraria da lista de despesas logo depois de salvar:
+     * a categoria "sumia" sem aviso (Android 1.14, PR #38). Agora o app explica na hora. null = nome permitido.
+     */
+    reservedCategoryName(kind, name) {
+      if (kind !== "expense") return null;
+      const f = foldName(name);
+      if (DEBT_NAMES.has(f) && f !== foldName(DEBT_CATEGORY)) return err(`Use a categoria ${DEBT_CATEGORY} para empréstimos e financiamentos.`, "Nome reservado");
+      if (PAYMENT_LIKE_NAMES.has(f)) return err("Cartão e limite especial agora são formas de pagamento. Escolha o cartão em “Pagar com” na hora do lançamento.", "Nome reservado");
+      return null;
+    },
     addCategory(s, kind, name) {
       const n = clean(name, 40);
       if (!n) return err("Digite o nome da categoria.", "Nome vazio");
+      const reserved = Ops.reservedCategoryName(kind, n);
+      if (reserved) return reserved;
       if (catsOf(s, kind).some((c) => sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
       return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n]));
     },
@@ -830,6 +860,8 @@
       const n = clean(name, 40);
       if (!n) return err("Informe um nome.", "Nome vazio");
       if (n === old) return ok(s);
+      const reserved = Ops.reservedCategoryName(kind, n);
+      if (reserved) return reserved;
       if (catsOf(s, kind).some((c) => c !== old && sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
       let limits = s.limits;
       if (kind === "expense" && s.limits.has(old)) {
@@ -1017,11 +1049,15 @@
     const txs = [];
     for (const o of raw.txs) {
       const kind = isObj(o) ? kindOf(o.kind) : null, value = isObj(o) ? cents(o.value) : 0, date = isObj(o) ? parseDate(o.date) : null;
-      if (!isObj(o) || !kind || value <= 0 || !date) {
+      if (!isObj(o) || !kind || value === 0 || !date) {
         d.txs++;
         continue;
       }
       const cardId = kind === "expense" ? cardOf(o.cardId) : "";
+      if (value < 0 && (!cardId || o.parcel != null)) {
+        d.txs++;
+        continue;
+      }
       const cardPayment = kind === "expense" && !cardId ? cardOf(o.cardPayment) : "";
       const p = isObj(o.parcel) ? o.parcel : null;
       const pTotal = p ? intIn(p.total, 1, 120, 0) : 0, pN = p ? intIn(p.n, 1, 120, 0) : 0;
@@ -1761,7 +1797,7 @@
     /** mesma descrição + mesmo valor + mesma data, nos últimos 60 dias, sem ser parcela/recorrência */
     duplicates(s, today2, money3) {
       const since = addDays(today2, -DUP_DAYS);
-      const g = groupBy(expenses(s).filter((t) => t.date >= since && !isFixed(t)), (t) => `${t.date}${t.value}${Text.key(t.desc)}`);
+      const g = groupBy(expenses(s).filter((t) => t.date >= since && !isFixed(t) && !isRefund(t)), (t) => `${t.date}${t.value}${Text.key(t.desc)}`);
       return [...g].filter(([k, l]) => k.split("")[2] && l.length >= 2).map((e, i) => [e, i]).sort((a, b) => a[0][1][0].date < b[0][1][0].date ? 1 : a[0][1][0].date > b[0][1][0].date ? -1 : a[1] - b[1]).slice(0, 3).map(([[k, l]]) => {
         const t = l[0], [date, value, key] = k.split("");
         return insight(
@@ -1778,7 +1814,7 @@
     /** gasto que se repete uma vez por mês, com valor parecido, em ≥ 3 meses seguidos até o mês atual ou o anterior */
     recurringExpenses(s, today2) {
       const cur = ymOf(today2), window2 = cur - 5, out = [];
-      const groups = groupBy(expenses(s).filter((t) => !t.groupId && ymOf(t.date) >= window2 && ymOf(t.date) <= cur), (t) => Text.key(cleanParcel(t.desc)));
+      const groups = groupBy(expenses(s).filter((t) => !t.groupId && !isRefund(t) && ymOf(t.date) >= window2 && ymOf(t.date) <= cur), (t) => Text.key(cleanParcel(t.desc)));
       for (const [key, list2] of groups) {
         if (!key) continue;
         const byM = groupBy(list2, (t) => ymOf(t.date));
@@ -1918,7 +1954,7 @@
     smallSpends(s, today2, money3) {
       const ym = ymOf(today2);
       const month = expenses(s).filter((t) => t.paid && ymOf(t.date) === ym && t.date <= today2);
-      const small = month.filter((t) => t.value <= SMALL_VALUE);
+      const small = month.filter((t) => t.value > 0 && t.value <= SMALL_VALUE);
       if (small.length < SMALL_MIN_COUNT) return null;
       const total = sum(small), all = sum(month);
       const freq = [...groupBy(small, (t) => Text.key(t.desc))].filter(([k, l]) => k && l.length >= 2).map((e, i) => [e, i]).sort((a, b) => b[0][1].length - a[0][1].length || a[1] - b[1]).slice(0, 3).map(([[, l]]) => `“${l[0].desc}” (${l.length}×)`).join(", ");
@@ -3952,7 +3988,7 @@ Public License instead of this License.  But first, please read
   }
 
   // js/ctx.js
-  var APP_VERSION = "1.6.0";
+  var APP_VERSION = "1.7.0";
   var ctx = {
     state: null,
     // dados (AppState do core)
@@ -4184,7 +4220,7 @@ Public License instead of this License.  But first, please read
           monthlyLimit,
           overLimit: monthlyLimit != null && monthlyAverage > monthlyLimit
         };
-      }).sort((a, b) => b.value - a.value || cmp(a.name, b.name));
+      }).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp(a.name, b.name));
     };
     const months = [];
     for (let m3 = ymOf(from); m3 <= ymOf(to); m3++) {
@@ -4754,7 +4790,7 @@ Public License instead of this License.  But first, please read
       const base2 = pen.y + 11.5, payment = !isFlow(t);
       let x = M + 6;
       const where = isCard(t) ? "Cartão " + (card(s, t.cardId)?.name ?? "") : account(s, t.accountId)?.name ?? "";
-      const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
+      const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : isRefund(t) ? "Estorno" : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
       pen.text(brDate(t.date), x, base2, 8, MUTED);
       x += cols3[0][1];
       pen.text(t.desc, x, base2, 8.5, payment ? MUTED : INK, { maxW: cols3[1][1] - 8 });
@@ -4765,8 +4801,8 @@ Public License instead of this License.  But first, please read
       x += cols3[3][1];
       pen.text(status, x, base2, 8, !t.paid && !payment ? ACCENT : MUTED, { maxW: cols3[4][1] - 6 });
       x += cols3[4][1];
-      const color = payment ? MUTED : t.kind === "income" ? GREEN : RED;
-      pen.text((t.kind === "income" ? "+ " : "− ") + money2(t.value), x + cols3[5][1] - 8, base2, 8.5, color, { bold: !payment, align: "right" });
+      const color = payment ? MUTED : t.kind === "income" || isRefund(t) ? GREEN : RED;
+      pen.text((t.kind === "income" || isRefund(t) ? "+ " : "− ") + money2(Math.abs(t.value)), x + cols3[5][1] - 8, base2, 8.5, color, { bold: !payment, align: "right" });
       pen.y += 17;
     });
     pen.line(M, pen.y, W2 - M, pen.y);
@@ -6475,7 +6511,7 @@ ${xref}
   }
 
   // js/debts.js
-  var NAMES = /* @__PURE__ */ new Set(["dividas", "divida", "emprestimo", "emprestimos", "financiamento", "financiamentos"]);
+  var NAMES = DEBT_NAMES;
   var SUFFIX = /\s*\((\d+)\/(\d+)\)\s*$/;
   var cmp3 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   var Debts = {
@@ -6560,7 +6596,7 @@ ${xref}
     /** valor guardado (centavos) → texto do campo, já formatado ("1.234,56") */
     fromCents: (c) => AmountInput.format(Money.input(c))
   };
-  var PAYMENT_LIKE = /* @__PURE__ */ new Set(["cartao de credito", "cartao", "limite especial", "cheque especial"]);
+  var PAYMENT_LIKE = PAYMENT_LIKE_NAMES;
   var isLegacyCard = (c) => PAYMENT_LIKE.has(Text.fold(String(c ?? "").trim()));
   var cmp4 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   var isBlank2 = (s) => !String(s ?? "").trim();
@@ -6644,7 +6680,7 @@ ${xref}
     descriptionSuggestions(txs, kind, n = 8) {
       const groups = /* @__PURE__ */ new Map();
       txs.forEach((t, i) => {
-        if (t.kind !== kind || !isFlow(t) || isBlank2(t.desc) || t.desc.trim() === String(t.category).trim()) return;
+        if (t.kind !== kind || !isFlow(t) || isRefund(t) || isBlank2(t.desc) || t.desc.trim() === String(t.category).trim()) return;
         const k = Text.fold(t.desc.trim());
         const g = groups.get(k);
         if (g) g.push([t, i]);
@@ -6902,7 +6938,8 @@ ${xref}
       return null;
     },
     /** resumo de "Mais opções" da tela de lançamento: "Conta principal · já paga · à vista" */
-    moreSummary({ payName, card: card2, paid, income, reps }) {
+    moreSummary({ payName, card: card2, paid, income, reps, refund }) {
+      if (refund) return [payName, "estorno"].filter((x) => String(x ?? "").trim()).join(" · ");
       const status = card2 ? "no cartão" : paid ? income ? "já recebida" : "já paga" : income ? "a receber" : "a pagar";
       return [payName, status, reps > 1 ? `${reps}x` : "à vista"].filter((x) => String(x ?? "").trim()).join(" · ");
     },
@@ -6930,17 +6967,21 @@ ${xref}
       desc: t?.desc ?? "",
       accountId: t?.accountId ?? s.accounts[0].id,
       cardId: t?.cardId || s.cards[0]?.id || "",
-      useCard: !!t?.cardId
+      useCard: !!t?.cardId,
+      refund: !!t && isRefund(t)
     };
+    const refundCard = !t && o.refundCard && s.cards.some((c) => c.id === o.refundCard) ? o.refundCard : null;
+    if (refundCard) Object.assign(init, { cardId: refundCard, useCard: true, refund: true });
     init.category = t?.category ?? o.category ?? recent1(init.kind);
     init.paid = t ? t.paid : Ops.defaultPaid(init.date, today2);
-    const st2 = { ...init, paidTouched: false, reps: 1, repsMode: "TOTAL", recurring: false, more: false };
-    const dirty = () => ["kind", "amount", "category", "date", "desc", "paid", "accountId", "cardId", "useCard"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
+    const st2 = { ...init, paidTouched: false, reps: 1, repsMode: "TOTAL", recurring: false, more: !!refundCard };
+    const dirty = () => ["kind", "amount", "category", "date", "desc", "paid", "accountId", "cardId", "useCard", "refund"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
     const canClose = async () => !dirty() || await ask("Descartar alterações?", "O que você digitou neste formulário será perdido.", { ok: "Descartar", cancel: "Continuar editando", danger: true });
     const isExp = () => st2.kind === "expense";
     const canCard = () => isExp() && s.cards.length > 0;
     const card2 = () => st2.useCard && canCard();
-    const title = () => t ? "Editar lançamento" : isExp() ? "Nova despesa" : "Nova receita";
+    const refund = () => st2.refund && card2();
+    const title = () => t ? "Editar lançamento" : refund() ? "Estorno no cartão" : isExp() ? "Nova despesa" : "Nova receita";
     const payOptions = () => [
       ...s.accounts.map((a) => [`a:${a.id}`, a.name, "account-balance", canCard() ? "Contas" : void 0]),
       ...canCard() ? s.cards.map((c) => [`c:${c.id}`, c.name, "credit-card", "Cartões"]) : []
@@ -6967,13 +7008,14 @@ ${xref}
       <div id="catHint"></div>
       <section class="moreCard glass">
         <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon("expand-more", 22)}</button>
-        <div class="moreBody" id="txMore" hidden>
+        <div class="moreBody" id="txMore"${refundCard ? "" : " hidden"}>
           <div id="txPayWrap"></div>
+          <label class="switchRow" id="txRefundRow"><span><b>Estorno no cartão</b><small class="muted">Valor devolvido na fatura (ex.: produto com defeito). Abate a fatura e o gasto da categoria.</small></span><input type="checkbox" role="switch" name="refund"${init.refund ? " checked" : ""}></label>
           <div id="txPaidWrap"><h4 class="fLabel" id="txPaidLabel"></h4><div id="txPaidSeg"></div></div>
           ${t?.scheduledDate ? `<p class="muted small">Data prevista original: ${brDate(t.scheduledDate)}. Ela será restaurada se o lançamento voltar a ficar pendente.</p>` : ""}
-          ${t ? "" : `${stepper("reps", "Parcelas", 1, 1, 48, (v) => v === 1 ? "À vista" : `${v}x`)}
+          ${t ? "" : `<div id="txRepsWrap">${stepper("reps", "Parcelas", 1, 1, 48, (v) => v === 1 ? "À vista" : `${v}x`)}
             <div id="txRepsMode" hidden>${segmented("repsMode", [["TOTAL", "Valor total"], ["EACH", "Valor de cada parcela"]], "TOTAL", { label: "O valor informado é" })}</div>
-            <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label>`}
+            <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label></div>`}
         </div>
       </section>
       ${t ? `<div class="txDanger">${dangerText("Excluir lançamento", { id: "txDelete" })}</div>` : ""}
@@ -7010,13 +7052,16 @@ ${xref}
     const sync = () => {
       const pos = AmountInput.isPositive(st2.amount);
       d.querySelector("#txSave").disabled = !pos;
-      d.querySelector("#txSave").textContent = isExp() ? "Salvar despesa" : "Salvar receita";
+      d.querySelector("#txSave").textContent = refund() ? "Salvar estorno" : isExp() ? "Salvar despesa" : "Salvar receita";
       d.querySelector("#txAmtErr").textContent = AmountInput.isZeroTyped(st2.amount) ? "Informe um valor maior que zero." : "";
-      d.querySelector(".amountBox").classList.toggle("inc", !isExp());
+      d.querySelector(".amountBox").classList.toggle("inc", !isExp() || refund());
       d.querySelector("#sheetTitle").textContent = title();
       const bill = d.querySelector("#txBill");
-      if (bill) bill.hidden = !isExp();
-      d.querySelector("#txMoreSum").textContent = ScreenRules.moreSummary({ payName: payName(), card: card2(), paid: st2.paid, income: !isExp(), reps: st2.reps });
+      if (bill) bill.hidden = !isExp() || refund();
+      d.querySelector("#txMoreSum").textContent = ScreenRules.moreSummary({ payName: payName(), card: card2(), paid: st2.paid, income: !isExp(), reps: st2.reps, refund: refund() });
+      d.querySelector("#txRefundRow").hidden = !card2();
+      const repsWrap = d.querySelector("#txRepsWrap");
+      if (repsWrap) repsWrap.hidden = refund();
       const rl = d.querySelector("#txRepeatLabel");
       if (rl) rl.textContent = isExp() ? "Repetir esta despesa todo mês" : "Repetir esta receita todo mês";
       const rm = d.querySelector("#txRepsMode");
@@ -7159,6 +7204,9 @@ ${xref}
         sync();
       } else if (e.target.name === "recurring") {
         st2.recurring = e.target.checked;
+      } else if (e.target.name === "refund") {
+        st2.refund = e.target.checked;
+        sync();
       }
     });
     bindStepper(d, "reps", (v) => v === 1 ? "À vista" : `${v}x`, (v) => {
@@ -7190,9 +7238,10 @@ ${xref}
         paid: st2.paid,
         accountId: st2.accountId,
         cardId: card2() ? st2.cardId : "",
-        reps: st2.reps,
+        reps: refund() ? 1 : st2.reps,
         repsMode: st2.repsMode,
-        recurring: st2.recurring
+        recurring: st2.recurring && !refund(),
+        refund: refund()
       };
       const before = ctx.state;
       const r = Ops.saveTx(before, t?.id ?? null, draft, today2);
@@ -7203,7 +7252,7 @@ ${xref}
       ctx.replace(r.state);
       const after = ctx.state;
       closeSheet();
-      toast(isExp() ? "Despesa salva" : "Receita salva", 6e3, { action: "Desfazer", onAction: () => {
+      toast(draft.refund ? "Estorno salvo" : isExp() ? "Despesa salva" : "Receita salva", 6e3, { action: "Desfazer", onAction: () => {
         if (ctx.state === after) ctx.replace(before);
         else notice("Não foi possível desfazer", "Os dados mudaram depois de salvar.");
       } });
@@ -7890,6 +7939,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      '1.7.0 — paridade com o app Android 1.14: estorno no cartão (botão "Lançar estorno neste cartão" no detalhe do cartão ou interruptor "Estorno no cartão" na nova despesa; abate a fatura, volta para o limite e abate o gasto da categoria, sem mexer no saldo das contas) e aviso ao criar categoria de despesa com nome de dívida ou de cartão, que antes sumia sem explicação.',
       "1.6.0 — paridade com o app Android 1.12 e 1.13: transferência entre contas (pelo +, pelo menu ⋯ ou em Contas e cartões; muda o saldo de cada conta sem contar como receita nem despesa) e ícones Phosphor.",
       '1.5.0 — paridade com o redesign do app Android 1.10 e 1.11: um número, um nome, uma regra (Início, Lançamentos, calendário, Resumo e a barra lateral usam o mesmo cálculo de A receber, A pagar, Reservado para metas e Previsto, com a conta no botão "info"). Início com um aviso só do Assistente e próximos vencimentos agrupados; Resumo com selo do mês, fluxo "Entrou" e "Saiu ou foi para o cartão", até 5 categorias e evolução com o valor de cada mês; nova tela de lançamento (valor em destaque, categorias e data em chips, "Mais opções" recolhido e Desfazer ao salvar); Meu dinheiro com resumo, alerta de meta e páginas próprias (Contas e cartões, Dívidas, Limites, Metas e Categorias, com arrastar para ordenar e arquivar com Desfazer); Ajustes em listas que abrem páginas; seletores em folha, interruptores, stepper e sinal de menos nas reservas para meta, em âmbar.',
       '1.5.0 — paridade com o app Android 1.7 a 1.9: reserva para meta (guardar tira o dinheiro da conta, sem contar como despesa; "Guardado em metas" no Resumo), despesas compartilhadas (divisão igual ou por valor, pagamentos parciais, comprovante em PDF e imagem para compartilhar), "Acumular saldo entre os meses", efeito vidro opcional, apresentação de boas-vindas e backup automático criptografado numa pasta (Chrome e Edge no computador). Restaurar também abre as cópias criptografadas do backup automático do Android.',
@@ -8247,7 +8297,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         const c = card(s, t.cardId);
         return c ? Finance.invoiceDue(c, Finance.invoiceYm(c, t.date)) : null;
       }).filter(Boolean))].sort();
-      return { amount: sum3(buys), invoiceDue: dues.find((d) => d >= today2) ?? dues.at(-1) ?? null };
+      const amount = sum3(buys);
+      if (amount <= 0) return null;
+      return { amount, invoiceDue: dues.find((d) => d >= today2) ?? dues.at(-1) ?? null };
     },
     /**
      * Despesas realizadas por categoria da compra (cartão só como subtítulo; sem categoria = "Sem categoria"; categorias
@@ -8268,7 +8320,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         name,
         value: sum3(g),
         cards: [...new Set(g.filter(isCard).map((t) => card(s, t.cardId)?.name).filter((n) => n != null))].sort(cmp7)
-      })).sort((a, b) => b.value - a.value || cmp7(a.name, b.name));
+      })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp7(a.name, b.name));
       const total = rows.reduce((n, r) => n + r.value, 0);
       const pct3 = SummaryView.percents(rows.map((r) => r.value));
       const all = rows.map((r, i) => ({ ...r, percent: pct3[i] }));
@@ -8589,10 +8641,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         <div class="sheetActions">${btn("Pagar fatura", { cls: "primary", id: "cdPay" })}</div>` : '<p class="muted">Sem fatura em aberto</p>'}</section>
     <h4 class="subhead">Compras desta fatura</h4><div class="list">${buys.length ? buys.map((t) => txRow(t)).join("") : '<p class="muted small">Nenhuma compra nesta fatura.</p>'}</div>
     ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="glass monthSummary">${hist}</section>` : ""}
-    <div class="sheetActions">${btn("Editar cartão", { cls: "soft", id: "cdEdit", icon: "edit", iconSize: 18 })}</div>`;
+    <div class="sheetActions">${btn("Lançar estorno neste cartão", { cls: "soft", id: "cdRefund", icon: "north-east", iconSize: 18 })}${btn("Editar cartão", { cls: "soft", id: "cdEdit", icon: "edit", iconSize: 18 })}</div>`;
     openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, body, onMount: (d) => {
       d.querySelector("#cdPay")?.addEventListener("click", () => ctx.actions["pay-invoice"]({ dataset: { id: c.id } }));
       d.querySelector("#cdEdit").onclick = () => ctx.actions["edit-card"]({ dataset: { id: c.id } });
+      d.querySelector("#cdRefund").onclick = () => {
+        closeSheet();
+        txScreen("expense", null, { refundCard: c.id });
+      };
     } });
   }
   function debtsPage() {
@@ -9011,22 +9067,22 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return `<span class="dayTotal">${flow}${goals}</span>`;
   }
   function txRow(t, o = {}) {
-    const s = ctx.state, goalT = isGoal(t), payment = !!t.cardPayment, cardT = isCard(t), prev = isProjected(t), trT = isTransfer(t);
+    const s = ctx.state, goalT = isGoal(t), payment = !!t.cardPayment, cardT = isCard(t), prev = isProjected(t), trT = isTransfer(t), refT = isRefund(t);
     const late = !t.paid && !cardT && t.date < ctx.today;
     const legs = trT ? Transfers.legsOf(s, t) : null;
     const trTxt = !trT ? "" : !legs ? "Transferência" : t.kind === "expense" ? `Enviada para ${account(s, legs.toId)?.name ?? "Conta"}` : `Recebida de ${account(s, legs.fromId)?.name ?? "Conta"}`;
-    const statusTxt = prev ? "Prevista · recorrência" : goalT ? t.kind === "expense" ? "Guardado na meta" : "Retirado da meta" : trT ? trTxt : payment ? "Pagamento de fatura" : cardT ? "No cartão" : !t.paid ? late ? t.kind === "income" ? "Vencida · a receber" : "Vencida · a pagar" : t.kind === "income" ? "A receber" : "A pagar" : t.kind === "income" ? "Recebida" : "Paga";
+    const statusTxt = prev ? "Prevista · recorrência" : goalT ? t.kind === "expense" ? "Guardado na meta" : "Retirado da meta" : trT ? trTxt : payment ? "Pagamento de fatura" : refT ? "Estorno no cartão" : cardT ? "No cartão" : !t.paid ? late ? t.kind === "income" ? "Vencida · a receber" : "Vencida · a pagar" : t.kind === "income" ? "A receber" : "A pagar" : t.kind === "income" ? "Recebida" : "Paga";
     const stCls = goalT ? "goalTxt" : trT ? "muted" : late ? "red" : cardT ? "cardTxt" : t.paid && !prev ? "green" : "muted";
     const when = [o.noDate ? "" : brDate(t.date), t.paid && t.scheduledDate ? `previsto ${brDate(t.scheduledDate)}` : ""].filter(Boolean).join(" · ");
     const where = cardT ? `Cartão ${card(s, t.cardId)?.name ?? ""}` : s.accounts.length > 1 ? account(s, t.accountId)?.name ?? "Conta" : null;
     const sub = [Words.ordinal(TxForm.displayCategory(t.category)), where].filter(Boolean).join(" · ");
-    const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon("repeat", 18)}</span>` : goalT ? `<span class="chk ghost" title="${t.kind === "expense" ? "Guardado na meta" : "Retirado da meta"}">${icon("flag", 18)}</span>` : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon("transfer", 18)}</span>` : cardT || payment ? `<span class="chk ghost" title="${payment ? "Pagamento de fatura" : "Compra no cartão"}">${icon("credit-card", 18)}</span>` : `<button type="button" class="chk${t.paid ? " on" : ""}" data-act="toggle-paid" data-id="${attr(t.id)}" aria-label="${t.paid ? `Desfazer confirmação: ${t.kind === "income" ? "recebido" : "pago"}` : t.kind === "income" ? "Marcar como recebido" : "Marcar como pago"}: ${attr(t.desc)}">${icon("check", 16)}</button>`;
-    const what = goalT ? t.kind === "expense" ? "guardado na meta" : "retirado da meta" : trT ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : t.kind === "income" ? "receita" : "despesa";
-    const sign = t.kind === "expense" ? "−" : "+";
-    const amtCls = trT ? "" : goalT && t.kind === "expense" ? "goalTxt" : t.kind === "expense" ? "red" : "green";
-    return `<div class="tx ${t.kind}${goalT ? " goalMove" : ""}${trT ? " transfer" : ""}${t.paid ? "" : " pending"}${payment ? " payment" : ""}${prev ? " projected" : ""}" data-act="${prev ? "edit-recurring" : "edit-tx"}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? "previsto, " : ""}${what}${goalT ? "," : " de"} ${attr(money(t.value))} em ${brDate(t.date)}">
+    const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon("repeat", 18)}</span>` : goalT ? `<span class="chk ghost" title="${t.kind === "expense" ? "Guardado na meta" : "Retirado da meta"}">${icon("flag", 18)}</span>` : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon("transfer", 18)}</span>` : cardT || payment ? `<span class="chk ghost" title="${payment ? "Pagamento de fatura" : refT ? "Estorno no cartão" : "Compra no cartão"}">${icon("credit-card", 18)}</span>` : `<button type="button" class="chk${t.paid ? " on" : ""}" data-act="toggle-paid" data-id="${attr(t.id)}" aria-label="${t.paid ? `Desfazer confirmação: ${t.kind === "income" ? "recebido" : "pago"}` : t.kind === "income" ? "Marcar como recebido" : "Marcar como pago"}: ${attr(t.desc)}">${icon("check", 16)}</button>`;
+    const what = goalT ? t.kind === "expense" ? "guardado na meta" : "retirado da meta" : trT ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : refT ? "estorno no cartão" : t.kind === "income" ? "receita" : "despesa";
+    const sign = t.kind === "expense" && !refT ? "−" : "+";
+    const amtCls = trT ? "" : refT ? "green" : goalT && t.kind === "expense" ? "goalTxt" : t.kind === "expense" ? "red" : "green";
+    return `<div class="tx ${t.kind}${goalT ? " goalMove" : ""}${trT ? " transfer" : ""}${t.paid ? "" : " pending"}${payment ? " payment" : ""}${prev ? " projected" : ""}" data-act="${prev ? "edit-recurring" : "edit-tx"}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? "previsto, " : ""}${what}${goalT ? "," : " de"} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}">
     ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ""}</small></span>
-    <span class="amount num ${amtCls}">${sign} ${money(t.value)}</span>${toggle}</div>`;
+    <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
   }
   function summaryInfo() {
     const items = [

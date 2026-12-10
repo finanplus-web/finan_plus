@@ -4,7 +4,7 @@
 // Regras da tela de lançamento (Receita e Despesa) que não dependem da interface: valor digitado em pt-BR,
 // categorias, recentes, sugestões de descrição e a migração das categorias antigas. Tradução de core/TxForm.kt
 // do Finan+ Android (mesmos testes em tests/txform.test.mjs). Ver LANCAMENTO.md e REDESIGN-COERENCIA.md.
-import { Money, Ops, isFlow } from './core.js';
+import { Money, Ops, isFlow, isRefund, PAYMENT_LIKE_NAMES } from './core.js';
 import { Text } from './assist.js';
 import { Debts } from './debts.js';
 
@@ -45,7 +45,7 @@ export const AmountInput = {
 };
 
 /** formas de pagamento que eram categorias: cartão é forma de pagamento; limite especial é da conta */
-const PAYMENT_LIKE = new Set(['cartao de credito', 'cartao', 'limite especial', 'cheque especial']);
+const PAYMENT_LIKE = PAYMENT_LIKE_NAMES;
 const isLegacyCard = c => PAYMENT_LIKE.has(Text.fold(String(c ?? '').trim()));
 const cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const isBlank = s => !String(s ?? '').trim();
@@ -124,7 +124,7 @@ export const TxForm = {
   descriptionSuggestions(txs, kind, n = 8) {
     const groups = new Map();
     txs.forEach((t, i) => {
-      if (t.kind !== kind || !isFlow(t) || isBlank(t.desc) || t.desc.trim() === String(t.category).trim()) return;
+      if (t.kind !== kind || !isFlow(t) || isRefund(t) || isBlank(t.desc) || t.desc.trim() === String(t.category).trim()) return;
       const k = Text.fold(t.desc.trim());
       const g = groups.get(k);
       if (g) g.push([t, i]); else groups.set(k, [[t, i]]);

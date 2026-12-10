@@ -1,5 +1,20 @@
 # Changelog — Finan+ web (PWA)
 
+## 1.7.0 — Estorno no cartão, como no Android 1.14 (10/12/2026)
+
+### Resumo para quem usa
+
+- **Estorno no cartão** (Android 1.14, [issue #39 do Android](https://github.com/finanplus-web/finan_plus_android/issues/39)): lance o valor devolvido na fatura (ex.: produto com defeito) pelo botão **Lançar estorno neste cartão** no detalhe do cartão, ou pelo interruptor **Estorno no cartão** em Mais opções da nova despesa (com um cartão em "Pagar com"). O estorno abate a fatura do mês em que aconteceu (o que sobrar passa para a fatura seguinte), volta para o limite e abate o gasto da categoria no Resumo, nos limites, nos relatórios e no Assistente. O saldo das contas não muda. Na lista aparece como "Estorno no cartão", com "+" em verde. Sem parcelas nem repetição.
+- **Correção — categoria de despesa que "não salvava"** (Android PR #38): criar ou renomear uma categoria de despesa com nome de dívida ("Empréstimo", "Financiamento") ou de forma de pagamento ("Cartão", "Cartão de crédito", "Limite especial", "Cheque especial") parecia funcionar, mas a migração de categorias apagava o nome logo depois. Agora o app recusa esses nomes na hora e explica o motivo. Categorias de receita não mudam.
+
+### Detalhes
+
+- `core.js`: `isRefund` (despesa no cartão com valor negativo, o mesmo formato do Android); `Ops.saveTx` aceita `refund` (só no cartão, sem parcelas nem repetição) e grava o valor negativo; `Finance.cardStatus` passa o crédito que sobra para a fatura seguinte (fatura nunca negativa); `categoryTotals` não mostra gasto negativo; CSV com o tipo "estorno no cartão".
+- **Backup:** aceita valor negativo só numa despesa de um cartão que existe, sem parcela (igual ao Android 1.14). Antes, restaurar um backup do Android com estorno descartava o lançamento.
+- Resumo, relatório e Assistente: sem categoria negativa; estorno fora de duplicados, mensalidades, gastos pequenos e sugestões de descrição. PDF mostra "Estorno" com "+".
+- `Ops.reservedCategoryName` em `addCategory` e `renameCategory`. Os nomes de dívida e de forma de pagamento agora ficam em `core.js` (`DEBT_NAMES`, `PAYMENT_LIKE_NAMES`) e são usados por `debts.js` e `txform.js`.
+- Testes: `tests/refunds.test.mjs` (mesmos casos de `RefundTest.kt` e do teste das categorias reservadas do Android).
+
 ## 1.6.0 — Transferência entre contas e ícones Phosphor, como no Android 1.12 e 1.13 (26/11/2026)
 
 ### Resumo para quem usa
