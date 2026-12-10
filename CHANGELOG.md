@@ -4,6 +4,7 @@
 
 ### Resumo para quem usa
 
+- **Anotações nos lançamentos:** novo campo **Anotações (opcional)** na tela de despesa e receita, logo abaixo da descrição, para observações sobre a transação (a descrição continua sendo o nome da loja, da pessoa ou da instituição). Aceita várias linhas, até 1.000 caracteres. A primeira linha aparece na lista, embaixo do nome; a busca de Lançamentos também procura nas anotações. Parcelas levam a mesma anotação. Não muda nenhum cálculo.
 - **Estorno no cartão** (Android 1.14, [issue #39 do Android](https://github.com/finanplus-web/finan_plus_android/issues/39)): lance o valor devolvido na fatura (ex.: produto com defeito) pelo botão **Lançar estorno neste cartão** no detalhe do cartão, ou pelo interruptor **Estorno no cartão** em Mais opções da nova despesa (com um cartão em "Pagar com"). O estorno abate a fatura do mês em que aconteceu (o que sobrar passa para a fatura seguinte), volta para o limite e abate o gasto da categoria no Resumo, nos limites, nos relatórios e no Assistente. O saldo das contas não muda. Na lista aparece como "Estorno no cartão", com "+" em verde. Sem parcelas nem repetição.
 - **Correção — categoria de despesa que "não salvava"** (Android PR #38): criar ou renomear uma categoria de despesa com nome de dívida ("Empréstimo", "Financiamento") ou de forma de pagamento ("Cartão", "Cartão de crédito", "Limite especial", "Cheque especial") parecia funcionar, mas a migração de categorias apagava o nome logo depois. Agora o app recusa esses nomes na hora e explica o motivo. Categorias de receita não mudam.
 
@@ -13,6 +14,7 @@
 - **Backup:** aceita valor negativo só numa despesa de um cartão que existe, sem parcela (igual ao Android 1.14). Antes, restaurar um backup do Android com estorno descartava o lançamento.
 - Resumo, relatório e Assistente: sem categoria negativa; estorno fora de duplicados, mensalidades, gastos pequenos e sugestões de descrição. PDF mostra "Estorno" com "+".
 - `Ops.reservedCategoryName` em `addCategory` e `renameCategory`. Os nomes de dívida e de forma de pagamento agora ficam em `core.js` (`DEBT_NAMES`, `PAYMENT_LIKE_NAMES`) e são usados por `debts.js` e `txform.js`.
+- **Anotações:** campo `note` no lançamento (`cleanNote`, `NOTE_MAX` = 1.000 em `core.js`). `Ops.saveTx` grava `note` quando o rascunho traz o campo; quem não manda (ex.: leitura de boleto) não apaga a anotação ao editar. Backup grava `note` só quando há texto; versões antigas e o app Android ignoram o campo. CSV ganhou a coluna `anotacoes` no fim. Testes em `tests/notes.test.mjs`.
 - Testes: `tests/refunds.test.mjs` (mesmos casos de `RefundTest.kt` e do teste das categorias reservadas do Android).
 
 ## 1.6.0 — Transferência entre contas e ícones Phosphor, como no Android 1.12 e 1.13 (26/11/2026)

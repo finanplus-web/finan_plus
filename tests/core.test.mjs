@@ -238,7 +238,8 @@ test('finanças: CSV com BOM, ponto e vírgula e proteção contra fórmulas', (
   assert.ok(csv.includes('"\'=HYPERLINK(""x"")"'));
   assert.ok(csv.includes('"Ca;sa ""1"""'));
   assert.ok(csv.includes('"10,50"'));
-  assert.ok(csv.endsWith('"Nu"'));
+  // 1.7: coluna "anotacoes" no fim (vazia neste lançamento)
+  assert.ok(csv.endsWith('"Nu";""'));
 });
 
 // ------------------------------------------------------------------ operações

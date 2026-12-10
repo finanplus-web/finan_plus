@@ -37,6 +37,7 @@
     MONTHS: () => MONTHS,
     MONTHS_SHORT: () => MONTHS_SHORT,
     Money: () => Money,
+    NOTE_MAX: () => NOTE_MAX,
     Ops: () => Ops,
     PAYMENT_LIKE_NAMES: () => PAYMENT_LIKE_NAMES,
     PROJECTED_PREFIX: () => PROJECTED_PREFIX,
@@ -54,6 +55,7 @@
     brMonthYear: () => brMonthYear,
     card: () => card,
     centsFromDecimal: () => centsFromDecimal,
+    cleanNote: () => cleanNote,
     clone: () => clone,
     dayNum: () => dayNum,
     dom: () => dom,
@@ -229,9 +231,14 @@
       goalId: o.goalId ?? "",
       /** Transferência entre contas (Android 1.13): os dois lados (saída da origem e entrada no destino) têm o mesmo
        *  transferId. Mexe no saldo de cada conta, mas o total não muda (TRANSFERENCIAS.md do Android). */
-      transferId: o.transferId ?? ""
+      transferId: o.transferId ?? "",
+      /** Anotações (web 1.7): observação livre sobre o lançamento, além da descrição (que costuma ser o nome da loja ou
+       *  da pessoa). Até NOTE_MAX caracteres, com quebras de linha. Não entra em nenhum cálculo. */
+      note: o.note ?? ""
     };
   }
+  var NOTE_MAX = 1e3;
+  var cleanNote = (v) => [...String(typeof v === "string" ? v : "").replace(/\r\n?/g, "\n").trim()].slice(0, NOTE_MAX).join("").trimEnd();
   var isFlow = (t) => !t.cardPayment && !t.goalId && !t.transferId;
   var isCard = (t) => !!t.cardId;
   var isGoal = (t) => !!t.goalId;
@@ -528,7 +535,7 @@
       return '"' + s.replace(/"/g, '""') + '"';
     },
     build(s) {
-      const head = ["data", "tipo", "categoria", "descricao", "valor", "situacao", "conta", "cartao"];
+      const head = ["data", "tipo", "categoria", "descricao", "valor", "situacao", "conta", "cartao", "anotacoes"];
       const rows = [...s.txs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map((t) => [
         Csv.cell(t.date),
         Csv.cell(isRefund(t) ? "estorno no cartão" : isGoal(t) ? t.kind === "expense" ? "reserva para meta" : "retirada de meta" : isTransfer(t) ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : t.kind === "income" ? "receita" : "despesa"),
@@ -537,7 +544,8 @@
         Csv.cell(Money.input(t.value)),
         Csv.cell(t.paid ? "realizado" : "pendente"),
         Csv.cell(isCard(t) ? "" : account(s, t.accountId)?.name ?? ""),
-        Csv.cell(card(s, t.cardId || t.cardPayment)?.name ?? "")
+        Csv.cell(card(s, t.cardId || t.cardPayment)?.name ?? ""),
+        Csv.cell(t.note ?? "")
       ].join(";"));
       return "\uFEFF" + head.join(";") + "\r\n" + rows.join("\r\n");
     }
@@ -604,6 +612,7 @@
       const desc = clean(d.desc, 200) || category;
       const cardId = isC ? d.cardId : "";
       const paid = isC || !!d.paid;
+      const note3 = d.note === void 0 ? null : cleanNote(d.note);
       if (editId != null) {
         const t = s.txs.find((x) => x.id === editId);
         if (!t) return err("Lançamento não encontrado.");
@@ -615,12 +624,13 @@
           const [date, scheduledDate2] = transactionDates(t, d.date, paid, isC, today2);
           upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate: scheduledDate2 };
         }
+        if (note3 != null) upd.note = note3;
         return ok({ ...s, txs: s.txs.map((x) => x.id === editId ? upd : x) });
       }
       const n = Math.min(60, Math.max(1, d.reps || 1));
       if (n > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
       const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today2);
-      const base2 = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
+      const base2 = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note3 ?? "" });
       let added;
       if (n > 1) {
         const values = d.repsMode === "EACH" ? Array(n).fill(value) : Finance.splitInstallments(value, n);
@@ -1083,7 +1093,8 @@
         parcelTotal: okP ? pTotal : 0,
         scheduledDate,
         goalId,
-        transferId
+        transferId,
+        note: cleanNote(o.note)
       }));
     }
     const goals = [];
@@ -1204,6 +1215,7 @@
         if (t.scheduledDate) x.scheduledDate = t.scheduledDate;
         if (t.goalId) x.goalId = t.goalId;
         if (t.transferId) x.transferId = t.transferId;
+        if (t.note) x.note = t.note;
         return x;
       }),
       goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || "", monthly: R(g.monthly) })),
@@ -6965,6 +6977,7 @@ ${xref}
       amount: t ? AmountInput.fromCents(t.value) : "",
       date: t?.date ?? o.date ?? today2,
       desc: t?.desc ?? "",
+      note: t?.note ?? "",
       accountId: t?.accountId ?? s.accounts[0].id,
       cardId: t?.cardId || s.cards[0]?.id || "",
       useCard: !!t?.cardId,
@@ -6975,7 +6988,7 @@ ${xref}
     init.category = t?.category ?? o.category ?? recent1(init.kind);
     init.paid = t ? t.paid : Ops.defaultPaid(init.date, today2);
     const st2 = { ...init, paidTouched: false, reps: 1, repsMode: "TOTAL", recurring: false, more: !!refundCard };
-    const dirty = () => ["kind", "amount", "category", "date", "desc", "paid", "accountId", "cardId", "useCard", "refund"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
+    const dirty = () => ["kind", "amount", "category", "date", "desc", "note", "paid", "accountId", "cardId", "useCard", "refund"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
     const canClose = async () => !dirty() || await ask("Descartar alterações?", "O que você digitou neste formulário será perdido.", { ok: "Descartar", cancel: "Continuar editando", danger: true });
     const isExp = () => st2.kind === "expense";
     const canCard = () => isExp() && s.cards.length > 0;
@@ -7006,6 +7019,9 @@ ${xref}
       <input id="txDesc" name="desc" class="txDesc" maxlength="${Ops.TX_DESC_MAX ?? 200}" autocomplete="off" placeholder="Ex.: mercado da semana" value="${attr(st2.desc)}">
       <div class="sugRow" id="txSug" role="group" aria-label="Descrições mais usadas"></div>
       <div id="catHint"></div>
+      <label class="fLabel" for="txNote">Anotações (opcional)</label>
+      <textarea id="txNote" name="note" class="txDesc txNote" rows="2" maxlength="${NOTE_MAX}" placeholder="Ex.: troca combinada com a loja até 20/12" aria-describedby="txNoteCount">${esc(st2.note)}</textarea>
+      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small>
       <section class="moreCard glass">
         <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon("expand-more", 22)}</button>
         <div class="moreBody" id="txMore"${refundCard ? "" : " hidden"}>
@@ -7174,6 +7190,18 @@ ${xref}
       st2.desc = descEl.value;
       hint();
     };
+    const noteEl = d.querySelector("#txNote"), noteCount = d.querySelector("#txNoteCount");
+    const fitNote = () => {
+      noteEl.style.height = "auto";
+      noteEl.style.height = `${Math.min(noteEl.scrollHeight + 2, 240)}px`;
+      const n = [...noteEl.value].length;
+      noteCount.textContent = n >= NOTE_MAX * 0.8 ? `${n} de ${NOTE_MAX} caracteres` : "";
+    };
+    noteEl.oninput = () => {
+      st2.note = noteEl.value;
+      fitNote();
+    };
+    fitNote();
     d.querySelector("#txSug").onclick = (e) => {
       const b = e.target.closest("[data-sug]");
       if (b) {
@@ -7232,6 +7260,7 @@ ${xref}
       const draft = {
         kind: st2.kind,
         desc: st2.desc,
+        note: st2.note,
         value: st2.amount,
         category: cat,
         date: st2.date,
@@ -7939,6 +7968,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      "1.7.0 — anotações nos lançamentos: um campo livre na tela de despesa e receita para observações além da descrição (aparecem na lista e entram na busca, no backup e no CSV).",
       '1.7.0 — paridade com o app Android 1.14: estorno no cartão (botão "Lançar estorno neste cartão" no detalhe do cartão ou interruptor "Estorno no cartão" na nova despesa; abate a fatura, volta para o limite e abate o gasto da categoria, sem mexer no saldo das contas) e aviso ao criar categoria de despesa com nome de dívida ou de cartão, que antes sumia sem explicação.',
       "1.6.0 — paridade com o app Android 1.12 e 1.13: transferência entre contas (pelo +, pelo menu ⋯ ou em Contas e cartões; muda o saldo de cada conta sem contar como receita nem despesa) e ícones Phosphor.",
       '1.5.0 — paridade com o redesign do app Android 1.10 e 1.11: um número, um nome, uma regra (Início, Lançamentos, calendário, Resumo e a barra lateral usam o mesmo cálculo de A receber, A pagar, Reservado para metas e Previsto, com a conta no botão "info"). Início com um aviso só do Assistente e próximos vencimentos agrupados; Resumo com selo do mês, fluxo "Entrou" e "Saiu ou foi para o cartão", até 5 categorias e evolução com o valor de cada mês; nova tela de lançamento (valor em destaque, categorias e data em chips, "Mais opções" recolhido e Desfazer ao salvar); Meu dinheiro com resumo, alerta de meta e páginas próprias (Contas e cartões, Dívidas, Limites, Metas e Categorias, com arrastar para ordenar e arquivar com Desfazer); Ajustes em listas que abrem páginas; seletores em folha, interruptores, stepper e sinal de menos nas reservas para meta, em âmbar.',
@@ -8968,7 +8998,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function filteredTxs() {
     const f = ctx.moves, q = Text.fold(f.q);
     const projected = f.to ? Projection.between(ctx.state, f.from || ctx.today, f.to, ctx.today) : [];
-    return [...ctx.state.txs, ...projected].filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to) && (!f.kind || t.kind === f.kind) && (!f.st || (f.st === "paid" ? t.paid : !t.paid)) && (!q || Text.fold(t.desc + " " + t.category).includes(q))).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+    return [...ctx.state.txs, ...projected].filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to) && (!f.kind || t.kind === f.kind) && (!f.st || (f.st === "paid" ? t.paid : !t.paid)) && (!q || Text.fold(t.desc + " " + t.category + " " + (t.note ?? "")).includes(q))).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   }
   function viewSwitch() {
     const v = ctx.movesView;
@@ -8992,7 +9022,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
     if (ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
     const panel = `${periodBar()}
-    <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição ou categoria" aria-label="Buscar lançamentos (descrição ou categoria)" value="${attr(f.q)}" maxlength="60"></div>
+    <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
     const list2 = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
     return title + viewSwitch() + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
@@ -9012,7 +9042,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return {
       totals,
       count: all.length,
-      list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f.q || "").trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição e na categoria.</span></div>` : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
+      list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f.q || "").trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>` : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
         <div class="btnGrid">${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", iconSize: 18 })}${btn("Receita", { act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", iconSize: 18 })}</div></div>`
     };
   }
@@ -9076,12 +9106,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const when = [o.noDate ? "" : brDate(t.date), t.paid && t.scheduledDate ? `previsto ${brDate(t.scheduledDate)}` : ""].filter(Boolean).join(" · ");
     const where = cardT ? `Cartão ${card(s, t.cardId)?.name ?? ""}` : s.accounts.length > 1 ? account(s, t.accountId)?.name ?? "Conta" : null;
     const sub = [Words.ordinal(TxForm.displayCategory(t.category)), where].filter(Boolean).join(" · ");
+    const noteLine = String(t.note ?? "").split("\n").find((l) => l.trim())?.trim() ?? "";
     const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon("repeat", 18)}</span>` : goalT ? `<span class="chk ghost" title="${t.kind === "expense" ? "Guardado na meta" : "Retirado da meta"}">${icon("flag", 18)}</span>` : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon("transfer", 18)}</span>` : cardT || payment ? `<span class="chk ghost" title="${payment ? "Pagamento de fatura" : refT ? "Estorno no cartão" : "Compra no cartão"}">${icon("credit-card", 18)}</span>` : `<button type="button" class="chk${t.paid ? " on" : ""}" data-act="toggle-paid" data-id="${attr(t.id)}" aria-label="${t.paid ? `Desfazer confirmação: ${t.kind === "income" ? "recebido" : "pago"}` : t.kind === "income" ? "Marcar como recebido" : "Marcar como pago"}: ${attr(t.desc)}">${icon("check", 16)}</button>`;
     const what = goalT ? t.kind === "expense" ? "guardado na meta" : "retirado da meta" : trT ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : refT ? "estorno no cartão" : t.kind === "income" ? "receita" : "despesa";
     const sign = t.kind === "expense" && !refT ? "−" : "+";
     const amtCls = trT ? "" : refT ? "green" : goalT && t.kind === "expense" ? "goalTxt" : t.kind === "expense" ? "red" : "green";
-    return `<div class="tx ${t.kind}${goalT ? " goalMove" : ""}${trT ? " transfer" : ""}${t.paid ? "" : " pending"}${payment ? " payment" : ""}${prev ? " projected" : ""}" data-act="${prev ? "edit-recurring" : "edit-tx"}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? "previsto, " : ""}${what}${goalT ? "," : " de"} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}">
-    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ""}</small></span>
+    return `<div class="tx ${t.kind}${goalT ? " goalMove" : ""}${trT ? " transfer" : ""}${t.paid ? "" : " pending"}${payment ? " payment" : ""}${prev ? " projected" : ""}" data-act="${prev ? "edit-recurring" : "edit-tx"}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? "previsto, " : ""}${what}${goalT ? "," : " de"} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}${noteLine ? `, anotação: ${attr(noteLine)}` : ""}">
+    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ""}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ""}</small></span>
     <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
   }
   function summaryInfo() {
