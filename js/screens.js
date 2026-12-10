@@ -162,7 +162,7 @@ export function filteredTxs() {
   const projected = f.to ? Projection.between(ctx.state, f.from || ctx.today, f.to, ctx.today) : [];
   return [...ctx.state.txs, ...projected].filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to)
     && (!f.kind || t.kind === f.kind) && (!f.st || (f.st === 'paid' ? t.paid : !t.paid))
-    && (!q || Text.fold(t.desc + ' ' + t.category).includes(q)))
+    && (!q || Text.fold(t.desc + ' ' + t.category + ' ' + (t.note ?? '')).includes(q)))
     .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 }
 
@@ -194,7 +194,7 @@ export function movesView() {
   const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
   if (ctx.movesView === 'calendar') return title + viewSwitch() + calendarView();
   const panel = `${periodBar()}
-    <div class="searchField">${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição ou categoria" aria-label="Buscar lançamentos (descrição ou categoria)" value="${attr(f.q)}" maxlength="60"></div>
+    <div class="searchField">${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
   const list = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
   return title + viewSwitch() + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
@@ -213,7 +213,7 @@ export function movesData() {
   return {
     totals, count: all.length,
     list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: 'moves-more', cls: 'soft wide' }) : '')
-      : String(f.q || '').trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição e na categoria.</span></div>`
+      : String(f.q || '').trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>`
         : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
         <div class="btnGrid">${btn('Despesa', { act: 'new-tx', data: { kind: 'expense' }, icon: 'arrow-downward', iconSize: 18 })}${btn('Receita', { act: 'new-tx', data: { kind: 'income' }, icon: 'arrow-upward', iconSize: 18 })}</div></div>`,
   };
@@ -304,6 +304,8 @@ export function txRow(t, o = {}) {
   // a conta só aparece quando existe mais de uma; o cartão aparece sempre (é a forma de pagamento)
   const where = cardT ? `Cartão ${card(s, t.cardId)?.name ?? ''}` : s.accounts.length > 1 ? account(s, t.accountId)?.name ?? 'Conta' : null;
   const sub = [Words.ordinal(TxForm.displayCategory(t.category)), where].filter(Boolean).join(' · ');
+  // anotações (web 1.7): a primeira linha aparece embaixo do nome, cortada; o texto todo fica na tela do lançamento
+  const noteLine = String(t.note ?? '').split('\n').find(l => l.trim())?.trim() ?? '';
   const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon('repeat', 18)}</span>`
     : goalT ? `<span class="chk ghost" title="${t.kind === 'expense' ? 'Guardado na meta' : 'Retirado da meta'}">${icon('flag', 18)}</span>`
     : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon('transfer', 18)}</span>`
@@ -314,8 +316,8 @@ export function txRow(t, o = {}) {
   // estorno no cartão: valor que volta na fatura ("+" em verde; o dado é negativo, ESTORNOS.md)
   const sign = t.kind === 'expense' && !refT ? '−' : '+';
   const amtCls = trT ? '' : refT ? 'green' : goalT && t.kind === 'expense' ? 'goalTxt' : t.kind === 'expense' ? 'red' : 'green';
-  return `<div class="tx ${t.kind}${goalT ? ' goalMove' : ''}${trT ? ' transfer' : ''}${t.paid ? '' : ' pending'}${payment ? ' payment' : ''}${prev ? ' projected' : ''}" data-act="${prev ? 'edit-recurring' : 'edit-tx'}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? 'previsto, ' : ''}${what}${goalT ? ',' : ' de'} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}">
-    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ''}</small></span>
+  return `<div class="tx ${t.kind}${goalT ? ' goalMove' : ''}${trT ? ' transfer' : ''}${t.paid ? '' : ' pending'}${payment ? ' payment' : ''}${prev ? ' projected' : ''}" data-act="${prev ? 'edit-recurring' : 'edit-tx'}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? 'previsto, ' : ''}${what}${goalT ? ',' : ' de'} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}${noteLine ? `, anotação: ${attr(noteLine)}` : ''}">
+    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ''}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ''}</small></span>
     <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
 }
 

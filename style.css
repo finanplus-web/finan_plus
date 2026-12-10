@@ -1054,6 +1054,10 @@ textarea{resize:vertical}
 .txDesc{width:100%;min-height:56px;padding:14px 16px;border-radius:20px;border:1px solid var(--line);background:var(--surface);font-size:16px}
 :root[data-theme=light] .txDesc{background:#fff;border-color:transparent}
 .txDesc:focus{outline:none;border-color:var(--accent)}
+/* anotações do lançamento (web 1.7): cresce com o texto até ~240px; a primeira linha aparece na lista */
+.txNote{display:block;min-height:64px;line-height:1.4;resize:none;overflow-y:auto}
+.txNoteCount{display:block;min-height:0;text-align:right;margin-top:4px}
+.tx .meta small.txNoteLine{white-space:nowrap;font-style:italic;color:var(--muted)}
 .sugRow{display:flex;gap:8px;overflow-x:auto;padding:10px 1px 4px;scrollbar-width:none}
 .sugRow::-webkit-scrollbar{display:none}
 .sugChip{flex:none;min-height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--muted);color:var(--text);font-weight:600;white-space:nowrap}

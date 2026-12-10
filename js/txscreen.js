@@ -6,7 +6,7 @@
 // destaque com formatação pt-BR enquanto digita, categorias e data em chips, descrição com sugestões e "Mais opções"
 // recolhido com resumo. Salva pelo mesmo Ops.saveTx de antes (nenhum campo novo) e avisa com "Desfazer".
 // Reserva para meta e pagamento de fatura continuam nos editores de antes (editors.js).
-import { Ops, Money, addDays, brDate, isFlow, isRefund } from './core.js';
+import { Ops, Money, addDays, brDate, isFlow, isRefund, NOTE_MAX } from './core.js';
 import { Categorizer } from './assist.js';
 import { AmountInput, TxForm } from './txform.js';
 import { Words } from './words.js';
@@ -31,6 +31,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     amount: t ? AmountInput.fromCents(t.value) : '',
     date: t?.date ?? o.date ?? today,
     desc: t?.desc ?? '',
+    note: t?.note ?? '',
     accountId: t?.accountId ?? s.accounts[0].id,
     cardId: t?.cardId || s.cards[0]?.id || '',
     useCard: !!t?.cardId,
@@ -42,7 +43,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   init.category = t?.category ?? o.category ?? recent1(init.kind);
   init.paid = t ? t.paid : Ops.defaultPaid(init.date, today);
   const st = { ...init, paidTouched: false, reps: 1, repsMode: 'TOTAL', recurring: false, more: !!refundCard };
-  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'paid', 'accountId', 'cardId', 'useCard', 'refund'].some(k => st[k] !== init[k])
+  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'note', 'paid', 'accountId', 'cardId', 'useCard', 'refund'].some(k => st[k] !== init[k])
     || (!t && (st.reps !== 1 || st.repsMode !== 'TOTAL' || st.recurring));
   const canClose = async () => !dirty() || await ask('Descartar alterações?', 'O que você digitou neste formulário será perdido.', { ok: 'Descartar', cancel: 'Continuar editando', danger: true });
 
@@ -77,6 +78,9 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       <input id="txDesc" name="desc" class="txDesc" maxlength="${Ops.TX_DESC_MAX ?? 200}" autocomplete="off" placeholder="Ex.: mercado da semana" value="${attr(st.desc)}">
       <div class="sugRow" id="txSug" role="group" aria-label="Descrições mais usadas"></div>
       <div id="catHint"></div>
+      <label class="fLabel" for="txNote">Anotações (opcional)</label>
+      <textarea id="txNote" name="note" class="txDesc txNote" rows="2" maxlength="${NOTE_MAX}" placeholder="Ex.: troca combinada com a loja até 20/12" aria-describedby="txNoteCount">${esc(st.note)}</textarea>
+      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small>
       <section class="moreCard glass">
         <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon('expand-more', 22)}</button>
         <div class="moreBody" id="txMore"${refundCard ? '' : ' hidden'}>
@@ -196,6 +200,15 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   };
   dateInput.onchange = () => setDate(dateInput.value);
   descEl.oninput = () => { st.desc = descEl.value; hint(); };
+  // anotações: crescem com o texto; o contador só aparece perto do limite
+  const noteEl = d.querySelector('#txNote'), noteCount = d.querySelector('#txNoteCount');
+  const fitNote = () => {
+    noteEl.style.height = 'auto'; noteEl.style.height = `${Math.min(noteEl.scrollHeight + 2, 240)}px`;
+    const n = [...noteEl.value].length;
+    noteCount.textContent = n >= NOTE_MAX * 0.8 ? `${n} de ${NOTE_MAX} caracteres` : '';
+  };
+  noteEl.oninput = () => { st.note = noteEl.value; fitNote(); };
+  fitNote();
   d.querySelector('#txSug').onclick = e => { const b = e.target.closest('[data-sug]'); if (b) { st.desc = b.dataset.sug.slice(0, 200); descEl.value = st.desc; hint(); descEl.focus(); } };
   const moreBtn = d.querySelector('#txMoreBtn');
   moreBtn.onclick = () => { st.more = !st.more; d.querySelector('#txMore').hidden = !st.more; moreBtn.setAttribute('aria-expanded', st.more); moreBtn.classList.toggle('open', st.more); };
@@ -220,7 +233,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     // sem categoria escolhida, salva em "Outros" (ou na primeira do tipo, se não houver "Outros")
     const cats = ctx.state.cats[st.kind];
     const cat = String(st.category ?? '').trim() ? st.category : cats.find(c => c === TxForm.OTHERS) ?? cats[0];
-    const draft = { kind: st.kind, desc: st.desc, value: st.amount, category: cat, date: st.date, paid: st.paid, accountId: st.accountId,
+    const draft = { kind: st.kind, desc: st.desc, note: st.note, value: st.amount, category: cat, date: st.date, paid: st.paid, accountId: st.accountId,
       cardId: card() ? st.cardId : '', reps: refund() ? 1 : st.reps, repsMode: st.repsMode, recurring: st.recurring && !refund(), refund: refund() };
     const before = ctx.state;
     const r = Ops.saveTx(before, t?.id ?? null, draft, today);

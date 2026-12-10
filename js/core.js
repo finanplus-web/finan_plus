@@ -137,8 +137,15 @@ export function tx(o) {
     /** Transferência entre contas (Android 1.13): os dois lados (saída da origem e entrada no destino) têm o mesmo
      *  transferId. Mexe no saldo de cada conta, mas o total não muda (TRANSFERENCIAS.md do Android). */
     transferId: o.transferId ?? '',
+    /** Anotações (web 1.7): observação livre sobre o lançamento, além da descrição (que costuma ser o nome da loja ou
+     *  da pessoa). Até NOTE_MAX caracteres, com quebras de linha. Não entra em nenhum cálculo. */
+    note: o.note ?? '',
   };
 }
+/** tamanho máximo das anotações de um lançamento */
+export const NOTE_MAX = 1000;
+/** anotação limpa: sem espaços nas pontas, quebras de linha do Windows viram \n, no máximo NOTE_MAX caracteres */
+export const cleanNote = v => [...String(typeof v === 'string' ? v : '').replace(/\r\n?/g, '\n').trim()].slice(0, NOTE_MAX).join('').trimEnd();
 /** receita ou despesa de verdade (ficam de fora: pagamento de fatura, reserva para meta e transferência) */
 export const isFlow = t => !t.cardPayment && !t.goalId && !t.transferId;
 export const isCard = t => !!t.cardId;
@@ -422,11 +429,12 @@ export const Finance = {
 export const Csv = {
   cell(v) { let s = v == null ? '' : String(v); if (s && '=+-@\t\r'.includes(s[0])) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; },
   build(s) {
-    const head = ['data', 'tipo', 'categoria', 'descricao', 'valor', 'situacao', 'conta', 'cartao'];
+    const head = ['data', 'tipo', 'categoria', 'descricao', 'valor', 'situacao', 'conta', 'cartao', 'anotacoes'];
     const rows = [...s.txs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map(t => [
       Csv.cell(t.date), Csv.cell(isRefund(t) ? 'estorno no cartão' : isGoal(t) ? (t.kind === 'expense' ? 'reserva para meta' : 'retirada de meta') : isTransfer(t) ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : t.kind === 'income' ? 'receita' : 'despesa'), Csv.cell(t.category), Csv.cell(t.desc),
       Csv.cell(Money.input(t.value)), Csv.cell(t.paid ? 'realizado' : 'pendente'),
       Csv.cell(isCard(t) ? '' : account(s, t.accountId)?.name ?? ''), Csv.cell(card(s, t.cardId || t.cardPayment)?.name ?? ''),
+      Csv.cell(t.note ?? ''),
     ].join(';'));
     return '\uFEFF' + head.join(';') + '\r\n' + rows.join('\r\n');
   },
@@ -494,6 +502,8 @@ export const Ops = {
     const desc = clean(d.desc, 200) || category;
     const cardId = isC ? d.cardId : '';
     const paid = isC || !!d.paid;
+    // anotações: quem não manda o campo (ex.: leitura de boleto) não apaga a anotação de um lançamento editado
+    const note = d.note === undefined ? null : cleanNote(d.note);
     if (editId != null) {
       const t = s.txs.find(x => x.id === editId);
       if (!t) return err('Lançamento não encontrado.');
@@ -505,12 +515,13 @@ export const Ops = {
         const [date, scheduledDate] = transactionDates(t, d.date, paid, isC, today);
         upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate };
       }
+      if (note != null) upd.note = note;
       return ok({ ...s, txs: s.txs.map(x => x.id === editId ? upd : x) });
     }
     const n = Math.min(60, Math.max(1, d.reps || 1));
     if (n > 1 && d.recurring) return err('Escolha parcelas ou repetição mensal, não os dois.', 'Revise o lançamento');
     const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today);
-    const base = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
+    const base = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note ?? '' });
     let added;
     if (n > 1) {
       const values = d.repsMode === 'EACH' ? Array(n).fill(value) : Finance.splitInstallments(value, n);
@@ -874,7 +885,8 @@ export function normalize(raw, { enforceLimits = true } = {}) {
     txs.push(tx({ id: idFor(o.id), kind, value, date, desc: str(o.desc, 200) || 'Sem descrição',
       category: str(o.category, 40) || (cardPayment ? CARD_PAYMENT_CAT : goalId ? GOAL_CAT : transferId ? TRANSFER_CAT : 'Outros'),
       paid: paid || !!goalId || !!transferId, accountId: accOf(o.accountId), cardId, cardPayment,
-      recurringId: safeId(o.recurringId), groupId: safeId(o.groupId), parcelN: okP ? pN : 0, parcelTotal: okP ? pTotal : 0, scheduledDate, goalId, transferId }));
+      recurringId: safeId(o.recurringId), groupId: safeId(o.groupId), parcelN: okP ? pN : 0, parcelTotal: okP ? pTotal : 0, scheduledDate, goalId, transferId,
+      note: cleanNote(o.note) }));
   }
 
   const goals = [];
@@ -980,6 +992,7 @@ export function toJson(s, meta, opts = {}) {
       if (t.scheduledDate) x.scheduledDate = t.scheduledDate;
       if (t.goalId) x.goalId = t.goalId;
       if (t.transferId) x.transferId = t.transferId;
+      if (t.note) x.note = t.note;
       return x;
     }),
     goals: s.goals.map(g => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || '', monthly: R(g.monthly) })),
