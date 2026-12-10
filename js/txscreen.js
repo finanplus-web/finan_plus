@@ -6,7 +6,7 @@
 // destaque com formatação pt-BR enquanto digita, categorias e data em chips, descrição com sugestões e "Mais opções"
 // recolhido com resumo. Salva pelo mesmo Ops.saveTx de antes (nenhum campo novo) e avisa com "Desfazer".
 // Reserva para meta e pagamento de fatura continuam nos editores de antes (editors.js).
-import { Ops, Money, addDays, brDate, isFlow } from './core.js';
+import { Ops, Money, addDays, brDate, isFlow, isRefund } from './core.js';
 import { Categorizer } from './assist.js';
 import { AmountInput, TxForm } from './txform.js';
 import { Words } from './words.js';
@@ -19,7 +19,8 @@ import { billImportSheet } from './billsheet.js';
 
 /**
  * [kind]: 'expense' | 'income'; [t]: lançamento a editar (receita ou despesa comum); o: { date, category }
- * (data e categoria iniciais de um lançamento novo, ex.: o dia do calendário ou "Nova dívida").
+ * (data e categoria iniciais de um lançamento novo, ex.: o dia do calendário ou "Nova dívida");
+ * o.refundCard: abrir já como estorno neste cartão ("Lançar estorno neste cartão", ESTORNOS.md).
  */
 export function txScreen(kind = 'expense', t = null, o = {}) {
   const s = ctx.state, today = ctx.today;
@@ -33,18 +34,24 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     accountId: t?.accountId ?? s.accounts[0].id,
     cardId: t?.cardId || s.cards[0]?.id || '',
     useCard: !!t?.cardId,
+    refund: !!t && isRefund(t),
   };
+  // aberto por "Lançar estorno neste cartão": já no cartão e marcado como estorno
+  const refundCard = !t && o.refundCard && s.cards.some(c => c.id === o.refundCard) ? o.refundCard : null;
+  if (refundCard) Object.assign(init, { cardId: refundCard, useCard: true, refund: true });
   init.category = t?.category ?? o.category ?? recent1(init.kind);
   init.paid = t ? t.paid : Ops.defaultPaid(init.date, today);
-  const st = { ...init, paidTouched: false, reps: 1, repsMode: 'TOTAL', recurring: false, more: false };
-  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'paid', 'accountId', 'cardId', 'useCard'].some(k => st[k] !== init[k])
+  const st = { ...init, paidTouched: false, reps: 1, repsMode: 'TOTAL', recurring: false, more: !!refundCard };
+  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'paid', 'accountId', 'cardId', 'useCard', 'refund'].some(k => st[k] !== init[k])
     || (!t && (st.reps !== 1 || st.repsMode !== 'TOTAL' || st.recurring));
   const canClose = async () => !dirty() || await ask('Descartar alterações?', 'O que você digitou neste formulário será perdido.', { ok: 'Descartar', cancel: 'Continuar editando', danger: true });
 
   const isExp = () => st.kind === 'expense';
   const canCard = () => isExp() && s.cards.length > 0;
   const card = () => st.useCard && canCard();
-  const title = () => t ? 'Editar lançamento' : isExp() ? 'Nova despesa' : 'Nova receita';
+  // estorno só existe no cartão: trocar para conta ou receita desliga sem perder a escolha
+  const refund = () => st.refund && card();
+  const title = () => t ? 'Editar lançamento' : refund() ? 'Estorno no cartão' : isExp() ? 'Nova despesa' : 'Nova receita';
   const payOptions = () => [
     ...s.accounts.map(a => [`a:${a.id}`, a.name, 'account-balance', canCard() ? 'Contas' : undefined]),
     ...(canCard() ? s.cards.map(c => [`c:${c.id}`, c.name, 'credit-card', 'Cartões']) : []),
@@ -72,13 +79,14 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       <div id="catHint"></div>
       <section class="moreCard glass">
         <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon('expand-more', 22)}</button>
-        <div class="moreBody" id="txMore" hidden>
+        <div class="moreBody" id="txMore"${refundCard ? '' : ' hidden'}>
           <div id="txPayWrap"></div>
+          <label class="switchRow" id="txRefundRow"><span><b>Estorno no cartão</b><small class="muted">Valor devolvido na fatura (ex.: produto com defeito). Abate a fatura e o gasto da categoria.</small></span><input type="checkbox" role="switch" name="refund"${init.refund ? ' checked' : ''}></label>
           <div id="txPaidWrap"><h4 class="fLabel" id="txPaidLabel"></h4><div id="txPaidSeg"></div></div>
           ${t?.scheduledDate ? `<p class="muted small">Data prevista original: ${brDate(t.scheduledDate)}. Ela será restaurada se o lançamento voltar a ficar pendente.</p>` : ''}
-          ${t ? '' : `${stepper('reps', 'Parcelas', 1, 1, 48, v => v === 1 ? 'À vista' : `${v}x`)}
+          ${t ? '' : `<div id="txRepsWrap">${stepper('reps', 'Parcelas', 1, 1, 48, v => v === 1 ? 'À vista' : `${v}x`)}
             <div id="txRepsMode" hidden>${segmented('repsMode', [['TOTAL', 'Valor total'], ['EACH', 'Valor de cada parcela']], 'TOTAL', { label: 'O valor informado é' })}</div>
-            <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label>`}
+            <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label></div>`}
         </div>
       </section>
       ${t ? `<div class="txDanger">${dangerText('Excluir lançamento', { id: 'txDelete' })}</div>` : ''}
@@ -116,13 +124,16 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   const sync = () => {
     const pos = AmountInput.isPositive(st.amount);
     d.querySelector('#txSave').disabled = !pos;
-    d.querySelector('#txSave').textContent = isExp() ? 'Salvar despesa' : 'Salvar receita';
+    d.querySelector('#txSave').textContent = refund() ? 'Salvar estorno' : isExp() ? 'Salvar despesa' : 'Salvar receita';
     d.querySelector('#txAmtErr').textContent = AmountInput.isZeroTyped(st.amount) ? 'Informe um valor maior que zero.' : '';
-    d.querySelector('.amountBox').classList.toggle('inc', !isExp());
+    d.querySelector('.amountBox').classList.toggle('inc', !isExp() || refund());
     d.querySelector('#sheetTitle').textContent = title();
     const bill = d.querySelector('#txBill');
-    if (bill) bill.hidden = !isExp();
-    d.querySelector('#txMoreSum').textContent = ScreenRules.moreSummary({ payName: payName(), card: card(), paid: st.paid, income: !isExp(), reps: st.reps });
+    if (bill) bill.hidden = !isExp() || refund();
+    d.querySelector('#txMoreSum').textContent = ScreenRules.moreSummary({ payName: payName(), card: card(), paid: st.paid, income: !isExp(), reps: st.reps, refund: refund() });
+    d.querySelector('#txRefundRow').hidden = !card();
+    const repsWrap = d.querySelector('#txRepsWrap');
+    if (repsWrap) repsWrap.hidden = refund();
     const rl = d.querySelector('#txRepeatLabel');
     if (rl) rl.textContent = isExp() ? 'Repetir esta despesa todo mês' : 'Repetir esta receita todo mês';
     const rm = d.querySelector('#txRepsMode');
@@ -195,6 +206,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       d.querySelector('#txPaidWrap').hidden = card();
       sync();
     } else if (e.target.name === 'recurring') { st.recurring = e.target.checked; }
+    else if (e.target.name === 'refund') { st.refund = e.target.checked; sync(); }
   });
   bindStepper(d, 'reps', v => v === 1 ? 'À vista' : `${v}x`, v => { st.reps = v; sync(); });
   bindSegmented(d, 'repsMode', v => { st.repsMode = v; });
@@ -209,14 +221,14 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     const cats = ctx.state.cats[st.kind];
     const cat = String(st.category ?? '').trim() ? st.category : cats.find(c => c === TxForm.OTHERS) ?? cats[0];
     const draft = { kind: st.kind, desc: st.desc, value: st.amount, category: cat, date: st.date, paid: st.paid, accountId: st.accountId,
-      cardId: card() ? st.cardId : '', reps: st.reps, repsMode: st.repsMode, recurring: st.recurring };
+      cardId: card() ? st.cardId : '', reps: refund() ? 1 : st.reps, repsMode: st.repsMode, recurring: st.recurring && !refund(), refund: refund() };
     const before = ctx.state;
     const r = Ops.saveTx(before, t?.id ?? null, draft, today);
     if (!r.ok) { notice(r.title, r.message); return; }
     ctx.replace(r.state);
     const after = ctx.state;
     closeSheet();
-    toast(isExp() ? 'Despesa salva' : 'Receita salva', 6000, { action: 'Desfazer', onAction: () => {
+    toast(draft.refund ? 'Estorno salvo' : isExp() ? 'Despesa salva' : 'Receita salva', 6000, { action: 'Desfazer', onAction: () => {
       if (ctx.state === after) ctx.replace(before); else notice('Não foi possível desfazer', 'Os dados mudaram depois de salvar.');
     } });
   };

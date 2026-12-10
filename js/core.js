@@ -144,6 +144,9 @@ export const isFlow = t => !t.cardPayment && !t.goalId && !t.transferId;
 export const isCard = t => !!t.cardId;
 export const isGoal = t => !!t.goalId;
 export const isTransfer = t => !!t.transferId;
+/** Estorno no cartão (Android 1.14, ESTORNOS.md): crédito na fatura, gravado como despesa no cartão com valor negativo.
+ *  Abate a fatura e o gasto da categoria; não mexe no saldo das contas. */
+export const isRefund = t => !!t.cardId && t.kind === 'expense' && t.value < 0;
 
 /**
  * Transferência entre contas (tradução de core/Transfers.kt do Android 1.13). Dois lançamentos com o mesmo transferId:
@@ -265,8 +268,11 @@ export const Finance = {
     const by = new Map();
     for (const p of purchases) { const k = Finance.invoiceYm(c, p.date); by.set(k, (by.get(k) || 0) + p.value); }
     let left = paid;
+    // estorno maior que as compras da fatura: o crédito que sobra passa para a fatura seguinte, como no banco
+    let carry = 0;
     const invoices = [...by.keys()].sort((a, b) => a - b).map(ym => {
-      const total = by.get(ym), pay = Math.min(left, total); left -= pay;
+      const sum = by.get(ym) + carry, total = Math.max(0, sum); carry = Math.min(0, sum);
+      const pay = Math.min(left, total); left -= pay;
       const close = Finance.invoiceClose(c, ym);
       return { ym, total, paid: pay, open: total - pay, close, due: Finance.invoiceDue(c, ym), closed: today > close };
     });
@@ -381,7 +387,8 @@ export const Finance = {
   categoryTotals(s, from, to) {
     const m = new Map();
     for (const t of s.txs) if (t.kind === 'expense' && t.paid && isFlow(t) && (!from || t.date >= from) && (!to || t.date <= to)) m.set(t.category, (m.get(t.category) || 0) + t.value);
-    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+    // estorno sem compra da mesma categoria no período não vira gasto negativo
+    return [...m.entries()].filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]);
   },
   lastMonths: (s, today, n = 6) => Array.from({ length: n }, (_, i) => { const ym = ymOf(today) - (n - 1 - i); return [ym, Finance.monthFlow(s, ym)]; }),
 
@@ -417,7 +424,7 @@ export const Csv = {
   build(s) {
     const head = ['data', 'tipo', 'categoria', 'descricao', 'valor', 'situacao', 'conta', 'cartao'];
     const rows = [...s.txs].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).map(t => [
-      Csv.cell(t.date), Csv.cell(isGoal(t) ? (t.kind === 'expense' ? 'reserva para meta' : 'retirada de meta') : isTransfer(t) ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : t.kind === 'income' ? 'receita' : 'despesa'), Csv.cell(t.category), Csv.cell(t.desc),
+      Csv.cell(t.date), Csv.cell(isRefund(t) ? 'estorno no cartão' : isGoal(t) ? (t.kind === 'expense' ? 'reserva para meta' : 'retirada de meta') : isTransfer(t) ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : t.kind === 'income' ? 'receita' : 'despesa'), Csv.cell(t.category), Csv.cell(t.desc),
       Csv.cell(Money.input(t.value)), Csv.cell(t.paid ? 'realizado' : 'pendente'),
       Csv.cell(isCard(t) ? '' : account(s, t.accountId)?.name ?? ''), Csv.cell(card(s, t.cardId || t.cardPayment)?.name ?? ''),
     ].join(';'));
@@ -457,8 +464,17 @@ function goalTx(goalName, goalId, moved, accountId, date, prefix = null) {
     desc: [...`${label} › ${goalName}`].slice(0, 200).join(''), category: GOAL_CAT, paid: true, accountId, goalId });
 }
 
+/** Mesma normalização de Text.fold (assist.js): sem acento, minúsculas, só letras e números. */
+export const foldName = s => String(s ?? '').normalize('NFD').replace(/\p{Mn}+/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** Categoria única das dívidas e os nomes que a migração junta nela (usados por debts.js e por Ops.reservedCategoryName). */
+export const DEBT_CATEGORY = 'Dívidas';
+export const DEBT_NAMES = new Set(['dividas', 'divida', 'emprestimo', 'emprestimos', 'financiamento', 'financiamentos']);
+/** Formas de pagamento que eram categorias de despesa (usados por txform.js e por Ops.reservedCategoryName). */
+export const PAYMENT_LIKE_NAMES = new Set(['cartao de credito', 'cartao', 'limite especial', 'cheque especial']);
+
 export const Ops = {
-  /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring} */
+  /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring, refund}
+   *  refund = estorno no cartão (ESTORNOS.md): só despesa no cartão, sem parcelas nem repetição; gravado com valor negativo */
   /** Novos lançamentos só vêm como realizados por padrão quando a data é hoje. */
   defaultPaid: (date, today) => date === today,
 
@@ -468,6 +484,10 @@ export const Ops = {
     if (value == null || value <= 0) return err('Informe um valor maior que zero. Ex.: 59,90', 'Valor inválido');
     if (!validDate(d.date)) return err('Informe uma data válida.', 'Data inválida');
     if (isC && !card(s, d.cardId)) return err('Cadastre um cartão em Meu dinheiro antes de lançar no cartão.', 'Sem cartão');
+    if (d.refund && !isC) return err('O estorno é um valor devolvido na fatura: escolha o cartão em "Pagar com".', 'Estorno no cartão');
+    if (d.refund && ((d.reps || 1) > 1 || d.recurring)) return err('Estorno não tem parcelas nem repetição. Lance cada estorno no dia em que ele apareceu na fatura.', 'Estorno no cartão');
+    // estorno: valor negativo na fatura (abate as compras do cartão e o gasto da categoria)
+    const signed = d.refund ? -value : value;
     const accountId = account(s, d.accountId) ? d.accountId : s.accounts[0].id;
     const category = blank(d.category) ? catsOf(s, d.kind)[0] : d.category;
     // descrição é opcional: em branco, a categoria serve de rótulo na lista
@@ -483,14 +503,14 @@ export const Ops = {
       if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true };
       else {
         const [date, scheduledDate] = transactionDates(t, d.date, paid, isC, today);
-        upd = { ...t, kind: d.kind, desc, value, category, date, paid, accountId, cardId, scheduledDate };
+        upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate };
       }
       return ok({ ...s, txs: s.txs.map(x => x.id === editId ? upd : x) });
     }
     const n = Math.min(60, Math.max(1, d.reps || 1));
     if (n > 1 && d.recurring) return err('Escolha parcelas ou repetição mensal, não os dois.', 'Revise o lançamento');
     const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today);
-    const base = tx({ id: newId(), kind: d.kind, value, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
+    const base = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate });
     let added;
     if (n > 1) {
       const values = d.repsMode === 'EACH' ? Array(n).fill(value) : Finance.splitInstallments(value, n);
@@ -683,9 +703,21 @@ export const Ops = {
   },
   deleteLimit: (s, category) => { const m = new Map(s.limits); m.delete(category); return { ...s, limits: m }; },
 
+  /**
+   * Nomes que a migração de categorias (TxForm.migrate) tiraria da lista de despesas logo depois de salvar:
+   * a categoria "sumia" sem aviso (Android 1.14, PR #38). Agora o app explica na hora. null = nome permitido.
+   */
+  reservedCategoryName(kind, name) {
+    if (kind !== 'expense') return null;
+    const f = foldName(name);
+    if (DEBT_NAMES.has(f) && f !== foldName(DEBT_CATEGORY)) return err(`Use a categoria ${DEBT_CATEGORY} para empréstimos e financiamentos.`, 'Nome reservado');
+    if (PAYMENT_LIKE_NAMES.has(f)) return err('Cartão e limite especial agora são formas de pagamento. Escolha o cartão em “Pagar com” na hora do lançamento.', 'Nome reservado');
+    return null;
+  },
   addCategory(s, kind, name) {
     const n = clean(name, 40);
     if (!n) return err('Digite o nome da categoria.', 'Nome vazio');
+    const reserved = Ops.reservedCategoryName(kind, n); if (reserved) return reserved;
     if (catsOf(s, kind).some(c => sameName(c, n))) return err('Essa categoria já existe.', 'Categoria duplicada');
     return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n]));
   },
@@ -693,6 +725,7 @@ export const Ops = {
     const n = clean(name, 40);
     if (!n) return err('Informe um nome.', 'Nome vazio');
     if (n === old) return ok(s);
+    const reserved = Ops.reservedCategoryName(kind, n); if (reserved) return reserved;
     if (catsOf(s, kind).some(c => c !== old && sameName(c, n))) return err('Essa categoria já existe.', 'Categoria duplicada');
     let limits = s.limits;
     if (kind === 'expense' && s.limits.has(old)) { limits = new Map(s.limits); const v = limits.get(old); limits.delete(old); limits.set(n, v); }
@@ -824,8 +857,10 @@ export function normalize(raw, { enforceLimits = true } = {}) {
   const txs = [];
   for (const o of raw.txs) {
     const kind = isObj(o) ? kindOf(o.kind) : null, value = isObj(o) ? cents(o.value) : 0, date = isObj(o) ? parseDate(o.date) : null;
-    if (!isObj(o) || !kind || value <= 0 || !date) { d.txs++; continue; }
+    if (!isObj(o) || !kind || value === 0 || !date) { d.txs++; continue; }
     const cardId = kind === 'expense' ? cardOf(o.cardId) : '';
+    // valor negativo só existe como estorno no cartão (Android 1.14, ESTORNOS.md): despesa num cartão que existe, sem parcela
+    if (value < 0 && (!cardId || o.parcel != null)) { d.txs++; continue; }
     const cardPayment = kind === 'expense' && !cardId ? cardOf(o.cardPayment) : '';
     const p = isObj(o.parcel) ? o.parcel : null;
     const pTotal = p ? intIn(p.total, 1, 120, 0) : 0, pN = p ? intIn(p.n, 1, 120, 0) : 0;

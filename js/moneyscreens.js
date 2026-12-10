@@ -16,6 +16,7 @@ import { esc, attr, btn, eyebrow, openSheet, closeSheet, notice, toast, promptDl
 import { ctx, money, hidden, catIcon } from './ctx.js';
 import { sharedCardSubtitle } from './sharedview.js';
 import { txRow, navRow } from './screens.js';
+import { txScreen } from './txscreen.js';
 
 const pct0 = v => String(Math.round(v));
 const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -102,10 +103,12 @@ export function cardDetailSheet(id) {
         <div class="sheetActions">${btn('Pagar fatura', { cls: 'primary', id: 'cdPay' })}</div>` : '<p class="muted">Sem fatura em aberto</p>'}</section>
     <h4 class="subhead">Compras desta fatura</h4><div class="list">${buys.length ? buys.map(t => txRow(t)).join('') : '<p class="muted small">Nenhuma compra nesta fatura.</p>'}</div>
     ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="glass monthSummary">${hist}</section>` : ''}
-    <div class="sheetActions">${btn('Editar cartão', { cls: 'soft', id: 'cdEdit', icon: 'edit', iconSize: 18 })}</div>`;
+    <div class="sheetActions">${btn('Lançar estorno neste cartão', { cls: 'soft', id: 'cdRefund', icon: 'north-east', iconSize: 18 })}${btn('Editar cartão', { cls: 'soft', id: 'cdEdit', icon: 'edit', iconSize: 18 })}</div>`;
   openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, body, onMount: d => {
     d.querySelector('#cdPay')?.addEventListener('click', () => ctx.actions['pay-invoice']({ dataset: { id: c.id } }));
     d.querySelector('#cdEdit').onclick = () => ctx.actions['edit-card']({ dataset: { id: c.id } });
+    // estorno no cartão (ESTORNOS.md): abre a tela de lançamento já no cartão e marcada como estorno
+    d.querySelector('#cdRefund').onclick = () => { closeSheet(); txScreen('expense', null, { refundCard: c.id }); };
   } });
 }
 

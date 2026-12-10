@@ -5,7 +5,7 @@
 // Cada tela só gera HTML; os cliques passam por data-act (tratados em app.js).
 // No computador as telas se dividem em 2 ou 3 colunas (ctx.cols); no celular, uma.
 import {
-  Finance, isCard, isFlow, isGoal, isTransfer, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, ymLen, addDays, brDate, brDayMonth, brMonthLabel, brMonthYear, fullDate,
+  Finance, isCard, isFlow, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, ymLen, addDays, brDate, brDayMonth, brMonthLabel, brMonthYear, fullDate,
   MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money,
 } from './core.js';
 import { Insights, Ask, ASK_EXAMPLES, Categorizer, Text, INSIGHT_LABELS } from './assist.js';
@@ -291,12 +291,12 @@ export function dayTotalHtml(t) {
 
 /** linha de lançamento (Root.kt TxRow, 1.11); o: { noDate } quando o dia já aparece no título (lista por dia e calendário) */
 export function txRow(t, o = {}) {
-  const s = ctx.state, goalT = isGoal(t), payment = !!t.cardPayment, cardT = isCard(t), prev = isProjected(t), trT = isTransfer(t);
+  const s = ctx.state, goalT = isGoal(t), payment = !!t.cardPayment, cardT = isCard(t), prev = isProjected(t), trT = isTransfer(t), refT = isRefund(t);
   const late = !t.paid && !cardT && t.date < ctx.today;
   // transferência entre contas (Android 1.13): cada lado diz para onde foi ou de onde veio, em cor neutra
   const legs = trT ? Transfers.legsOf(s, t) : null;
   const trTxt = !trT ? '' : !legs ? 'Transferência' : t.kind === 'expense' ? `Enviada para ${account(s, legs.toId)?.name ?? 'Conta'}` : `Recebida de ${account(s, legs.fromId)?.name ?? 'Conta'}`;
-  const statusTxt = prev ? 'Prevista · recorrência' : goalT ? (t.kind === 'expense' ? 'Guardado na meta' : 'Retirado da meta') : trT ? trTxt : payment ? 'Pagamento de fatura' : cardT ? 'No cartão'
+  const statusTxt = prev ? 'Prevista · recorrência' : goalT ? (t.kind === 'expense' ? 'Guardado na meta' : 'Retirado da meta') : trT ? trTxt : payment ? 'Pagamento de fatura' : refT ? 'Estorno no cartão' : cardT ? 'No cartão'
     : !t.paid ? (late ? (t.kind === 'income' ? 'Vencida · a receber' : 'Vencida · a pagar') : (t.kind === 'income' ? 'A receber' : 'A pagar'))
     : t.kind === 'income' ? 'Recebida' : 'Paga';
   const stCls = goalT ? 'goalTxt' : trT ? 'muted' : late ? 'red' : cardT ? 'cardTxt' : t.paid && !prev ? 'green' : 'muted';
@@ -307,15 +307,16 @@ export function txRow(t, o = {}) {
   const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon('repeat', 18)}</span>`
     : goalT ? `<span class="chk ghost" title="${t.kind === 'expense' ? 'Guardado na meta' : 'Retirado da meta'}">${icon('flag', 18)}</span>`
     : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon('transfer', 18)}</span>`
-    : cardT || payment ? `<span class="chk ghost" title="${payment ? 'Pagamento de fatura' : 'Compra no cartão'}">${icon('credit-card', 18)}</span>`
+    : cardT || payment ? `<span class="chk ghost" title="${payment ? 'Pagamento de fatura' : refT ? 'Estorno no cartão' : 'Compra no cartão'}">${icon('credit-card', 18)}</span>`
       : `<button type="button" class="chk${t.paid ? ' on' : ''}" data-act="toggle-paid" data-id="${attr(t.id)}" aria-label="${t.paid ? `Desfazer confirmação: ${t.kind === 'income' ? 'recebido' : 'pago'}` : (t.kind === 'income' ? 'Marcar como recebido' : 'Marcar como pago')}: ${attr(t.desc)}">${icon('check', 16)}</button>`;
   // 1.11: a reserva para meta sai do saldo ("−", no âmbar das metas); a retirada volta ("+", em verde)
-  const what = goalT ? (t.kind === 'expense' ? 'guardado na meta' : 'retirado da meta') : trT ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : t.kind === 'income' ? 'receita' : 'despesa';
-  const sign = t.kind === 'expense' ? '−' : '+';
-  const amtCls = trT ? '' : goalT && t.kind === 'expense' ? 'goalTxt' : t.kind === 'expense' ? 'red' : 'green';
-  return `<div class="tx ${t.kind}${goalT ? ' goalMove' : ''}${trT ? ' transfer' : ''}${t.paid ? '' : ' pending'}${payment ? ' payment' : ''}${prev ? ' projected' : ''}" data-act="${prev ? 'edit-recurring' : 'edit-tx'}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? 'previsto, ' : ''}${what}${goalT ? ',' : ' de'} ${attr(money(t.value))} em ${brDate(t.date)}">
+  const what = goalT ? (t.kind === 'expense' ? 'guardado na meta' : 'retirado da meta') : trT ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : refT ? 'estorno no cartão' : t.kind === 'income' ? 'receita' : 'despesa';
+  // estorno no cartão: valor que volta na fatura ("+" em verde; o dado é negativo, ESTORNOS.md)
+  const sign = t.kind === 'expense' && !refT ? '−' : '+';
+  const amtCls = trT ? '' : refT ? 'green' : goalT && t.kind === 'expense' ? 'goalTxt' : t.kind === 'expense' ? 'red' : 'green';
+  return `<div class="tx ${t.kind}${goalT ? ' goalMove' : ''}${trT ? ' transfer' : ''}${t.paid ? '' : ' pending'}${payment ? ' payment' : ''}${prev ? ' projected' : ''}" data-act="${prev ? 'edit-recurring' : 'edit-tx'}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? 'previsto, ' : ''}${what}${goalT ? ',' : ' de'} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}">
     ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ''}</small></span>
-    <span class="amount num ${amtCls}">${sign} ${money(t.value)}</span>${toggle}</div>`;
+    <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
 }
 
 // ================================================================== Resumo (Android 1.10/1.11; RESUMO.md)
