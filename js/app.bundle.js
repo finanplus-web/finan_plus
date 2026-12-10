@@ -7348,9 +7348,12 @@ ${xref}
   function addChoiceSheet() {
     const row2 = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ""}>
     <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 20)}</button>`;
-    const d = openSheet({ title: "Adicionar movimentação", subtitle: "Escolha o que deseja registrar.", body: `<div class="choiceList">
+    const firstCard = ctx.state.cards[0];
+    const d = openSheet({ title: "Adicionar movimentação", subtitle: "Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.", body: `<div class="choiceList">
     ${row2("tx", "expense", "arrow-downward", "out", "Despesa", "Dinheiro que saiu")}
     ${row2("tx", "income", "arrow-upward", "in", "Receita", "Dinheiro que entrou")}
+    ${firstCard ? row2("refund", "", "north-east", "", "Estorno no cartão", "Valor devolvido na fatura") : ""}
+    ${row2("bill", "", "receipt-long", "", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}
     ${row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete")}
     ${row2("transfer", "", "transfer", "", "Transferência entre contas", "Mova dinheiro de uma conta para outra")}
     ${row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou")}</div>` });
@@ -7359,6 +7362,8 @@ ${xref}
       if (c === "recurring") recurringEditor();
       else if (c === "shared") sharedEditor();
       else if (c === "transfer") transferEditor();
+      else if (c === "refund") txScreen("expense", null, { refundCard: firstCard.id });
+      else if (c === "bill") billImportSheet();
       else txEditor(b.dataset.kind);
     });
   }
@@ -9461,7 +9466,8 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   function mobileHeaderHtml() {
     const s = ctx.state;
     return `<div><h1>Finan+</h1><small class="headDate">${esc(MonthCalendar.dayTitle(ctx.today, ctx.today))}</small></div><div class="headTools">
-    <button type="button" class="privacyPill${s.privacy ? " on" : ""}" data-act="toggle-privacy" aria-label="${s.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"}">${icon("shield", 15)}<span>${s.privacy ? "Mostrar valores" : "Ocultar valores"}</span></button></div>`;
+    <button type="button" class="privacyPill${s.privacy ? " on" : ""}" data-act="toggle-privacy" aria-label="${s.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"}">${icon("shield", 15)}<span>${s.privacy ? "Mostrar valores" : "Ocultar valores"}</span></button>
+    <button type="button" class="headGear" data-act="go" data-view="prefs" aria-label="Ajustes">${icon("settings", 20)}</button></div>`;
   }
   function bottomNavHtml() {
     const item = (id) => {
@@ -9469,10 +9475,12 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       const on = ctx.view === id || id === "home" && ctx.view === "assist";
       return `<button type="button" class="${on ? "active" : ""}" data-act="go" data-view="${id}" aria-current="${on ? "page" : "false"}">${icon(on ? icOn : ic, 22)}<span>${label}</span></button>`;
     };
-    return `${item("home")}${item("moves")}${item("money")}${item("reports")}${item("prefs")}`;
+    const plus = `<button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon("add", 28)}</button>`;
+    const top = `<button type="button" class="navTop" data-act="scroll-top" aria-label="Voltar ao topo">${icon("arrow-upward", 22)}</button>`;
+    return `${item("home")}${item("moves")}${plus}${item("money")}${item("reports")}${top}`;
   }
   function fabHtml() {
-    return ctx.view === "home" || ctx.view === "moves" ? `<button type="button" class="fab floatFab" data-act="add-choice" aria-label="Adicionar movimentação">${icon("add", 26)}</button>` : "";
+    return "";
   }
 
   // js/remote.js
@@ -9949,6 +9957,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   function showView(view, o = {}) {
     const changed = ctx.view !== view || o.page !== void 0 || o.pageNav;
     ctx.view = view;
+    document.body.classList.remove("navCollapsed");
     render();
     if (changed) window.scrollTo({ top: 0 });
     if (o.focus === "ask") $("#askInput")?.focus();
@@ -10120,7 +10129,14 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         { action: "Desfazer", onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) }
       );
     },
-    "add-choice": () => addChoiceSheet(),
+    "add-choice": () => {
+      if (suppressPlusClick) return;
+      addChoiceSheet();
+    },
+    "scroll-top": () => {
+      document.body.classList.remove("navCollapsed");
+      window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    },
     "new-goal": () => goalEditor(),
     "edit-goal": (el) => goalEditor(el.dataset.id),
     // despesas compartilhadas (Meu dinheiro, botão + e menu ⋯)
@@ -10298,6 +10314,38 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     ctx.cal.day = ym === ymOf(ctx.today) ? ctx.today : null;
     render();
   }
+  var plusHold = null;
+  var suppressPlusClick = false;
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target.closest?.(".navFab");
+    clearTimeout(plusHold);
+    plusHold = null;
+    if (!el || e.button > 0) return;
+    plusHold = setTimeout(() => {
+      plusHold = null;
+      suppressPlusClick = true;
+      navigator.vibrate?.(15);
+      txEditor("expense");
+      setTimeout(() => {
+        suppressPlusClick = false;
+      }, 800);
+    }, 500);
+  }, { passive: true });
+  ["pointerup", "pointercancel", "pointerleave"].forEach((ev) => document.addEventListener(ev, () => {
+    clearTimeout(plusHold);
+    plusHold = null;
+  }, { passive: true }));
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target.closest?.(".navFab")) e.preventDefault();
+  });
+  var lastScrollY = window.scrollY;
+  window.addEventListener("scroll", () => {
+    const y = window.scrollY, dy = y - lastScrollY;
+    if (Math.abs(dy) < 8) return;
+    lastScrollY = y;
+    if (dialogOpen()) return;
+    document.body.classList.toggle("navCollapsed", dy > 0 && y > 80);
+  }, { passive: true });
   var calHold = null;
   var suppressCalClick = false;
   document.addEventListener("pointerdown", (e) => {
