@@ -698,16 +698,21 @@ export function topbarHtml() {
 export function mobileHeaderHtml() {
   const s = ctx.state;
   return `<div><h1>Finan+</h1><small class="headDate">${esc(MonthCalendar.dayTitle(ctx.today, ctx.today))}</small></div><div class="headTools">
-    <button type="button" class="privacyPill${s.privacy ? ' on' : ''}" data-act="toggle-privacy" aria-label="${s.privacy ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}">${icon('shield', 15)}<span>${s.privacy ? 'Mostrar valores' : 'Ocultar valores'}</span></button></div>`;
+    <button type="button" class="privacyPill${s.privacy ? ' on' : ''}" data-act="toggle-privacy" aria-label="${s.privacy ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}">${icon('shield', 15)}<span>${s.privacy ? 'Mostrar valores' : 'Ocultar valores'}</span></button>
+    <button type="button" class="headGear" data-act="go" data-view="prefs" aria-label="Ajustes">${icon('settings', 20)}</button></div>`;
 }
+/**
+ * Barra do celular (Android 1.15, NAVEGACAO.md): Início, Lançamentos, o + no centro, Meu dinheiro e Resumo.
+ * Ajustes fica na engrenagem do topo do Início. Tocar no + abre o menu; segurar abre uma despesa nova (app.js).
+ * Ao rolar para baixo, a barra recolhe (body.navCollapsed): aba atual, + e "voltar ao topo".
+ */
 export function bottomNavHtml() {
   const item = id => { const [, label, ic, icOn] = NAV.find(n => n[0] === id); const on = ctx.view === id || (id === 'home' && ctx.view === 'assist'); return `<button type="button" class="${on ? 'active' : ''}" data-act="go" data-view="${id}" aria-current="${on ? 'page' : 'false'}">${icon(on ? icOn : ic, 22)}<span>${label}</span></button>`; };
-  return `${item('home')}${item('moves')}${item('money')}${item('reports')}${item('prefs')}`;
+  const plus = `<button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon('add', 28)}</button>`;
+  const top = `<button type="button" class="navTop" data-act="scroll-top" aria-label="Voltar ao topo">${icon('arrow-upward', 22)}</button>`;
+  return `${item('home')}${item('moves')}${plus}${item('money')}${item('reports')}${top}`;
 }
-/** botão + flutuante (celular), só em Início e Lançamentos: abre Despesa, Receita ou Nova recorrência */
-export function fabHtml() {
-  return ctx.view === 'home' || ctx.view === 'moves'
-    ? `<button type="button" class="fab floatFab" data-act="add-choice" aria-label="Adicionar movimentação">${icon('add', 26)}</button>` : '';
-}
+/** o + não flutua mais sobre a lista: fica no centro da barra (bottomNavHtml) */
+export function fabHtml() { return ''; }
 
 export { cap, MONTHS, CARD_PAYMENT_CAT };

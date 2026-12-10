@@ -351,6 +351,19 @@ dialog{color:var(--text)}
 .bottomNav button.active{color:var(--accent);font-weight:800}
 .bottomNav button.active::before{opacity:1;transform:scale(1)}
 .bottomNav .fab{width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--onAccent);box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 40%,transparent);min-height:0;justify-self:center}
+/* + no centro da barra (NAVEGACAO.md do Android): sobe um pouco acima dela; segurar abre uma despesa nova */
+.bottomNav .navFab{width:60px;height:60px;margin-top:-26px;border:4px solid var(--bg);-webkit-touch-callout:none;user-select:none;touch-action:manipulation}
+.bottomNav .navTop{display:none}
+/* barra recolhida ao rolar: aba atual, + e voltar ao topo */
+.bottomNav{transition:width .22s ease,padding .22s ease}
+body.navCollapsed .bottomNav{width:auto;grid-template-columns:repeat(3,auto);gap:10px;padding:4px 6px;border-radius:26px}
+body.navCollapsed .bottomNav button[data-view]:not(.active){display:none}
+body.navCollapsed .bottomNav button[data-view].active{min-height:48px;width:48px;border-radius:50%}
+body.navCollapsed .bottomNav button[data-view].active span{display:none}
+body.navCollapsed .bottomNav .navFab{width:44px;height:44px;margin-top:0;border:0}
+body.navCollapsed .bottomNav .navTop{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.bottomNav{transition:none}}
+.headGear{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--accent2);color:var(--accent)}
 .fab:active{transform:scale(.94)!important}
 
 /* "Liquid Glass": brilho no toque */
@@ -677,7 +690,8 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .dueRow .meta small.dueGo{color:var(--accent);font-weight:700;margin-top:4px}
 /* botão + flutuante (só celular, em Início e Lançamentos) */
 .floatFab{position:fixed;z-index:6;right:18px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px);display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--onAccent);box-shadow:0 10px 24px color-mix(in srgb,var(--accent) 40%,transparent)}
-@media (max-width:899px){body[data-view=home] .app,body[data-view=moves] .app{padding-bottom:180px}.toasts{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px)}}
+/* respiro igual no fim de toda aba: o último item sempre rola para cima da barra (e do + no centro dela) */
+@media (max-width:899px){.app{padding-bottom:calc(140px + env(safe-area-inset-bottom))}.toasts{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px)}}
 /* aviso com ação (Desfazer) */
 .toast.withAction{display:flex;align-items:center;gap:12px;text-align:left;pointer-events:auto}
 .toast.withAction span{flex:1}

@@ -129,6 +129,7 @@ window.addEventListener('popstate', () => { closeSheet(); showView(viewFromHash(
 function showView(view, o = {}) {
   const changed = ctx.view !== view || o.page !== undefined || o.pageNav;
   ctx.view = view;
+  document.body.classList.remove('navCollapsed'); // trocar de aba (ou tocar na aba atual) mostra a barra inteira
   render();
   if (changed) window.scrollTo({ top: 0 });
   if (o.focus === 'ask') $('#askInput')?.focus();
@@ -270,7 +271,8 @@ const ACTIONS = {
     toast(t.paid ? 'Movimentação voltou para pendente.' : `Movimentação marcada como ${action}.`, 6000,
       { action: 'Desfazer', onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) });
   },
-  'add-choice': () => E.addChoiceSheet(),
+  'add-choice': () => { if (suppressPlusClick) return; E.addChoiceSheet(); },
+  'scroll-top': () => { document.body.classList.remove('navCollapsed'); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   'new-goal': () => E.goalEditor(), 'edit-goal': el => E.goalEditor(el.dataset.id),
   // despesas compartilhadas (Meu dinheiro, botão + e menu ⋯)
   'shared-list': () => sharedListSheet(), 'shared-new': () => sharedEditor(),
@@ -372,6 +374,32 @@ function calShift(delta) {
   ctx.cal.day = ym === ymOf(ctx.today) ? ctx.today : null; // no mês atual, o dia escolhido volta a ser hoje
   render();
 }
+
+// segurar o + da barra (NAVEGACAO.md do Android): despesa nova direto, sem o menu
+let plusHold = null, suppressPlusClick = false;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest?.('.navFab');
+  clearTimeout(plusHold); plusHold = null;
+  if (!el || e.button > 0) return;
+  plusHold = setTimeout(() => {
+    plusHold = null; suppressPlusClick = true;
+    navigator.vibrate?.(15);
+    E.txEditor('expense');
+    setTimeout(() => { suppressPlusClick = false; }, 800);
+  }, 500);
+}, { passive: true });
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => document.addEventListener(ev, () => { clearTimeout(plusHold); plusHold = null; }, { passive: true }));
+document.addEventListener('contextmenu', e => { if (e.target.closest?.('.navFab')) e.preventDefault(); });
+
+// barra que recolhe ao rolar para baixo e volta ao rolar para cima (só no celular, onde ela aparece)
+let lastScrollY = window.scrollY;
+window.addEventListener('scroll', () => {
+  const y = window.scrollY, dy = y - lastScrollY;
+  if (Math.abs(dy) < 8) return;
+  lastScrollY = y;
+  if (dialogOpen()) return;
+  document.body.classList.toggle('navCollapsed', dy > 0 && y > 80);
+}, { passive: true });
 
 // tocar e segurar um dia do calendário: lançamento novo nessa data (em qualquer dia)
 let calHold = null, suppressCalClick = false;
