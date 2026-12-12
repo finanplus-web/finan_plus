@@ -3,7 +3,7 @@
 //
 // Editores (folhas): lançamento, meta, conta, cartão, pagamento de fatura, recorrência e limite;
 // relatório em PDF; categorias; PIN; atalhos. Validações e mensagens vêm de Ops (core.js).
-import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers } from './core.js';
+import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features } from './core.js';
 import { Categorizer } from './assist.js';
 import { buildReport, preset, PRESETS, reportFileName } from './report.js';
 import { renderPdf } from './pdf.js';
@@ -47,15 +47,15 @@ const onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEve
 export function addChoiceSheet() {
   const row = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ''}>
     <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 20)}</button>`;
-  const firstCard = ctx.state.cards[0];
+  const firstCard = Features.visible(ctx.state, 'cartoes') ? ctx.state.cards[0] : null; // Cartões oculto: sem estorno
   const d = openSheet({ title: 'Adicionar movimentação', subtitle: 'Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.', body: `<div class="choiceList">
     ${row('tx', 'expense', 'arrow-downward', 'out', 'Despesa', 'Dinheiro que saiu')}
     ${row('tx', 'income', 'arrow-upward', 'in', 'Receita', 'Dinheiro que entrou')}
     ${firstCard ? row('refund', '', 'north-east', '', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
     ${row('bill', '', 'receipt-long', '', 'Ler boleto ou fatura', 'PDF, linha digitável ou Pix')}
-    ${row('recurring', '', 'repeat', '', 'Nova recorrência', 'Configure uma movimentação que se repete')}
+    ${Features.visible(ctx.state, 'recorrencias') ? row('recurring', '', 'repeat', '', 'Nova recorrência', 'Configure uma movimentação que se repete') : ''}
     ${row('transfer', '', 'transfer', '', 'Transferência entre contas', 'Mova dinheiro de uma conta para outra')}
-    ${row('shared', '', 'group', '', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou')}</div>` });
+    ${Features.visible(ctx.state, 'compartilhadas') ? row('shared', '', 'group', '', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou') : ''}</div>` });
   d.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => {
     const c = b.dataset.choice;
     if (c === 'recurring') recurringEditor(); else if (c === 'shared') sharedEditor(); else if (c === 'transfer') transferEditor();

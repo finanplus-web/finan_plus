@@ -5,7 +5,7 @@
 // aberta em lilás e guardado em metas em âmbar), alerta de meta fora do prazo e cards que abrem páginas próprias
 // com "‹ Meu dinheiro": Contas e cartões, Dívidas, Limites mensais, Metas e Categorias. Despesas compartilhadas e
 // E se…? abrem as folhas de sempre. Os números vêm de MoneyView, Debts, Finance e Totals; nada de regra nova.
-import { Finance, Money, Ops, ymOf, brDate, brMonthLabel, brMonthYear, card as cardOf } from './core.js';
+import { Finance, Money, Ops, ymOf, brDate, brMonthLabel, brMonthYear, card as cardOf, Features } from './core.js';
 import { MoneyView } from './moneyview.js';
 import { Debts } from './debts.js';
 import { ScreenRules } from './screenrules.js';
@@ -35,27 +35,31 @@ export function moneyView() {
   if (p === 'metas') return goalsPage();
   if (p === 'categorias') return categoriesPage();
   const s = ctx.state, today = ctx.today, o = MoneyView.overview(s, today);
+  // recursos ocultos (Ajustes › Recursos do app) não aparecem aqui; os dados continuam guardados
+  const on = id => Features.visible(s, id);
   const head = `<div class="pageTitle"><h2 id="moneyTitle">Meu dinheiro</h2><p>Contas, metas e planos em um só lugar.</p></div>`;
   const summary = `<section class="glass moneySum" aria-label="Resumo">
     <small class="muted">Saldo nas contas</small><b class="moneyBig num${o.inAccounts < 0 ? ' negative' : ''}">${money(o.inAccounts)}</b>
     <div class="moneyTiles">
-      <div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>
-      <div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div></div></section>`;
-  const a = ScreenRules.goalAlert(s, today, hidden());
+      ${on('cartoes') || o.openInvoices ? `<div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>` : ''}
+      ${on('metas') || o.inGoals ? `<div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div>` : ''}</div></section>`;
+  const a = on('metas') ? ScreenRules.goalAlert(s, today, hidden()) : null;
   const alert = a ? `<section class="goalAlert" role="note">${icon('warning', 24)}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ''}
     <button type="button" class="btn link" data-act="edit-goal" data-id="${attr(a.goal.id)}">Ajustar contribuição</button></div></section>` : '';
   const P = (page, ic, title, sub) => navRow({ act: 'page', data: { view: 'money', page }, icon: ic, title, sub });
   const cards = [
-    P('contas', 'account-balance', 'Contas e cartões', ScreenRules.accountsCardsSummary(s)),
-    P('dividas', 'request-quote', 'Dívidas', ScreenRules.debtsSummary(s, hidden())),
-    P('limites', 'speed', 'Limites mensais', ScreenRules.limitsSummary(s, today)),
-    P('metas', 'flag', 'Metas', ScreenRules.goalsSummary(s.goals, hidden()) ?? 'Organize objetivos como viagens e reservas'),
-    navRow({ act: 'shared-list', icon: 'group', title: 'Despesas compartilhadas', sub: sharedCardSubtitle(s) }),
-    navRow({ act: 'simulator', icon: 'science', title: 'E se…?', sub: 'Teste decisões sem mudar seus dados' }),
+    P('contas', 'account-balance', on('cartoes') ? 'Contas e cartões' : 'Contas', on('cartoes') ? ScreenRules.accountsCardsSummary(s) : Words.count(s.accounts.length, 'conta', 'contas')),
+    on('dividas') && P('dividas', 'request-quote', 'Dívidas', ScreenRules.debtsSummary(s, hidden())),
+    on('limites') && P('limites', 'speed', 'Limites mensais', ScreenRules.limitsSummary(s, today)),
+    on('metas') && P('metas', 'flag', 'Metas', ScreenRules.goalsSummary(s.goals, hidden()) ?? 'Organize objetivos como viagens e reservas'),
+    on('compartilhadas') && navRow({ act: 'shared-list', icon: 'group', title: 'Despesas compartilhadas', sub: sharedCardSubtitle(s) }),
+    on('simulador') && navRow({ act: 'simulator', icon: 'science', title: 'E se…?', sub: 'Teste decisões sem mudar seus dados' }),
     P('categorias', 'sell', 'Categorias', `${Words.count(s.cats.expense.length, 'de despesa', 'de despesa')} · ${Words.count(s.cats.income.length, 'de receita', 'de receita')}`),
-  ].map(x => x.replace('class="navRow"', 'class="navRow navCard glass"'));
-  return head + (ctx.cols === 1 ? summary + alert + cards.join('')
-    : `<div class="moneyTop${alert ? ' withAlert' : ''}">${summary}${alert}</div><div class="navGrid">${cards.join('')}</div>`);
+  ].filter(Boolean).map(x => x.replace('class="navRow"', 'class="navRow navCard glass"'));
+  const nHidden = Features.hidden(s).length;
+  const hint = `<button type="button" class="btn link featHint" data-act="features-page">${icon('tune', 18)}<span>Escolher o que aparece no app${nHidden ? ` · ${Words.count(nHidden, 'recurso oculto', 'recursos ocultos')}` : ''}</span></button>`;
+  return head + (ctx.cols === 1 ? summary + alert + cards.join('') + hint
+    : `<div class="moneyTop${alert ? ' withAlert' : ''}">${summary}${alert}</div><div class="navGrid">${cards.join('')}</div>${hint}`);
 }
 
 // ------------------------------------------------------------------ Contas e cartões
@@ -87,6 +91,8 @@ function accountsPage() {
     ${s.accounts.length >= 2 ? `<div class="sheetActions">${btn('Transferir entre contas', { act: 'new-transfer', icon: 'transfer', iconSize: 18 })}</div>` : ''}</section>`;
   const cardsSec = `<section class="section">${groupHead('Cartões', btn('Cartão', { act: 'new-card', cls: 'pill', icon: 'add', iconSize: 18, label: 'Adicionar cartão' }))}
     <div class="list">${cardCards || '<p class="muted small">Adicione um cartão para acompanhar faturas e vencimentos.</p>'}</div></section>`;
+  // Cartões oculto (Ajustes › Recursos do app): a seção some; as faturas continuam em Próximos vencimentos
+  if (!Features.visible(s, 'cartoes')) return pageHead('Contas') + accounts;
   return pageHead('Contas e cartões') + cols2(accounts, cardsSec);
 }
 

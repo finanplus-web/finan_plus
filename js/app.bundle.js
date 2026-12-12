@@ -29,6 +29,8 @@
     DEBT_NAMES: () => DEBT_NAMES,
     DEFAULT_EXPENSE: () => DEFAULT_EXPENSE,
     DEFAULT_INCOME: () => DEFAULT_INCOME,
+    FEATURES: () => FEATURES,
+    Features: () => Features,
     Finance: () => Finance,
     GOAL_CAT: () => GOAL_CAT,
     LIMITS: () => LIMITS,
@@ -286,6 +288,8 @@
       theme: "auto",
       /** despesas compartilhadas (shared.js): quem pagou, quem divide e quem já devolveu */
       shared: [],
+      /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
+      hiddenFeatures: [],
       ...over2
     };
   }
@@ -299,7 +303,8 @@
     recurring: s.recurring.map((r) => ({ ...r })),
     cats: { expense: [...s.cats.expense], income: [...s.cats.income] },
     limits: new Map(s.limits),
-    shared: (s.shared ?? []).map(cloneShared)
+    shared: (s.shared ?? []).map(cloneShared),
+    hiddenFeatures: [...s.hiddenFeatures ?? []]
   });
   var account = (s, id) => s.accounts.find((a) => a.id === id);
   var card = (s, id) => s.cards.find((c) => c.id === id);
@@ -593,6 +598,48 @@
   var DEBT_CATEGORY = "Dívidas";
   var DEBT_NAMES = /* @__PURE__ */ new Set(["dividas", "divida", "emprestimo", "emprestimos", "financiamento", "financiamentos"]);
   var PAYMENT_LIKE_NAMES = /* @__PURE__ */ new Set(["cartao de credito", "cartao", "limite especial", "cheque especial"]);
+  var FEATURES = [
+    { id: "metas", title: "Metas", desc: "Guardar dinheiro para um objetivo", group: "Planejamento" },
+    { id: "limites", title: "Limites por categoria", desc: "Avisos quando um gasto passa do limite", group: "Planejamento" },
+    { id: "recorrencias", title: "Recorrências", desc: "Contas e receitas que se repetem todo mês", group: "Planejamento" },
+    { id: "dividas", title: "Dívidas", desc: "Empréstimos e financiamentos em Meu dinheiro", group: "Planejamento" },
+    { id: "cartoes", title: "Cartões de crédito", desc: "Cartões, faturas, limite e estorno", group: "Cartões e contas" },
+    { id: "compartilhadas", title: "Despesas compartilhadas", desc: "Dividir uma conta e ver quem já pagou", group: "Cartões e contas" },
+    { id: "assistente", title: "Assistente", desc: "Resumo do mês e dicas no Início", group: "Extras" },
+    { id: "calendario", title: "Calendário", desc: "Ver os lançamentos por dia", group: "Extras" },
+    { id: "simulador", title: 'Simulador "E se...?"', desc: "Testar uma compra antes de fazer", group: "Extras" },
+    { id: "rede", title: "Acesso pela rede", desc: "Usar o Finan+ no navegador de outro aparelho", group: "Extras" }
+  ];
+  var FEATURE_IDS = new Set(FEATURES.map((f) => f.id));
+  var Features = {
+    groups: ["Planejamento", "Cartões e contas", "Extras"],
+    byId: (id) => FEATURES.find((f) => f.id === id),
+    visible: (s, id) => !(s.hiddenFeatures ?? []).includes(id),
+    hidden: (s) => FEATURES.filter((f) => (s.hiddenFeatures ?? []).includes(f.id)),
+    /** só ids conhecidos, sem repetição, na ordem da lista */
+    sanitize: (ids) => FEATURES.map((f) => f.id).filter((id) => (ids ?? []).includes(id) && FEATURE_IDS.has(id)),
+    set: (s, id, visible) => ({ ...s, hiddenFeatures: Features.sanitize(visible ? (s.hiddenFeatures ?? []).filter((x) => x !== id) : [...s.hiddenFeatures ?? [], id]) }),
+    /** aviso ao ocultar um recurso que tem dados (mesmas regras do Android); null = nada a avisar */
+    hideWarning(s, id, today2) {
+      switch (id) {
+        case "cartoes": {
+          const open = s.cards.reduce((n, c) => n + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
+          if (open > 0) return `${open === 1 ? "Você tem 1 fatura em aberto. Ela continua" : `Você tem ${open} faturas em aberto. Elas continuam`} no "Falta pagar", no saldo previsto e nos próximos vencimentos.`;
+          return s.cards.length ? "Seus cartões e as compras feitas neles continuam guardados e entram nos relatórios." : null;
+        }
+        case "metas":
+          return s.goals.length ? "Suas metas continuam guardadas, e o dinheiro reservado nelas continua fora do saldo das contas." : null;
+        case "recorrencias":
+          return s.recurring.length ? "As recorrências cadastradas continuam sendo lançadas todo mês. Para parar uma, exclua em Recorrências antes de ocultar." : null;
+        case "limites":
+          return s.limits.size ? "Os limites cadastrados ficam guardados, mas os avisos de limite deixam de aparecer." : null;
+        case "compartilhadas":
+          return (s.shared ?? []).length ? "Suas despesas compartilhadas continuam guardadas; só saem da tela." : null;
+        default:
+          return null;
+      }
+    }
+  };
   var Ops = {
     /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring, refund}
      *  refund = estorno no cartão (ESTORNOS.md): só despesa no cartão, sem parcelas nem repetição; gravado com valor negativo */
@@ -1118,7 +1165,8 @@
       if (c && n > 0) limits.set(c, n);
     }
     const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
-    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared };
+    const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
+    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, hiddenFeatures };
     if (!hasSafeMoneyTotals(state)) throw new BackupError("O total dos valores excede o limite seguro");
     const bv = num(raw.backupVersion), version = bv != null && bv >= 0 && bv <= 2147483647 ? Math.round(bv) : null;
     return {
@@ -1241,6 +1289,8 @@
       theme: s.theme
     };
     const shared = s.shared ?? [];
+    const hf = Features.sanitize(s.hiddenFeatures ?? []);
+    if (hf.length) o.hiddenFeatures = hf;
     if (shared.length || opts.alwaysShared) o.shared = shared.map((e) => {
       const x = {
         id: e.id,
@@ -6991,7 +7041,7 @@ ${xref}
     const dirty = () => ["kind", "amount", "category", "date", "desc", "note", "paid", "accountId", "cardId", "useCard", "refund"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
     const canClose = async () => !dirty() || await ask("Descartar alterações?", "O que você digitou neste formulário será perdido.", { ok: "Descartar", cancel: "Continuar editando", danger: true });
     const isExp = () => st2.kind === "expense";
-    const canCard = () => isExp() && s.cards.length > 0;
+    const canCard = () => isExp() && s.cards.length > 0 && (Features.visible(s, "cartoes") || !!t?.cardId);
     const card2 = () => st2.useCard && canCard();
     const refund = () => st2.refund && card2();
     const title = () => t ? "Editar lançamento" : refund() ? "Estorno no cartão" : isExp() ? "Nova despesa" : "Nova receita";
@@ -7348,15 +7398,15 @@ ${xref}
   function addChoiceSheet() {
     const row2 = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ""}>
     <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 20)}</button>`;
-    const firstCard = ctx.state.cards[0];
+    const firstCard = Features.visible(ctx.state, "cartoes") ? ctx.state.cards[0] : null;
     const d = openSheet({ title: "Adicionar movimentação", subtitle: "Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.", body: `<div class="choiceList">
     ${row2("tx", "expense", "arrow-downward", "out", "Despesa", "Dinheiro que saiu")}
     ${row2("tx", "income", "arrow-upward", "in", "Receita", "Dinheiro que entrou")}
     ${firstCard ? row2("refund", "", "north-east", "", "Estorno no cartão", "Valor devolvido na fatura") : ""}
     ${row2("bill", "", "receipt-long", "", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}
-    ${row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete")}
+    ${Features.visible(ctx.state, "recorrencias") ? row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete") : ""}
     ${row2("transfer", "", "transfer", "", "Transferência entre contas", "Mova dinheiro de uma conta para outra")}
-    ${row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou")}</div>` });
+    ${Features.visible(ctx.state, "compartilhadas") ? row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou") : ""}</div>` });
     d.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => {
       const c = b.dataset.choice;
       if (c === "recurring") recurringEditor();
@@ -8607,26 +8657,29 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (p === "metas") return goalsPage();
     if (p === "categorias") return categoriesPage();
     const s = ctx.state, today2 = ctx.today, o = MoneyView.overview(s, today2);
+    const on = (id) => Features.visible(s, id);
     const head = `<div class="pageTitle"><h2 id="moneyTitle">Meu dinheiro</h2><p>Contas, metas e planos em um só lugar.</p></div>`;
     const summary = `<section class="glass moneySum" aria-label="Resumo">
     <small class="muted">Saldo nas contas</small><b class="moneyBig num${o.inAccounts < 0 ? " negative" : ""}">${money(o.inAccounts)}</b>
     <div class="moneyTiles">
-      <div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>
-      <div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div></div></section>`;
-    const a = ScreenRules.goalAlert(s, today2, hidden());
+      ${on("cartoes") || o.openInvoices ? `<div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>` : ""}
+      ${on("metas") || o.inGoals ? `<div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div>` : ""}</div></section>`;
+    const a = on("metas") ? ScreenRules.goalAlert(s, today2, hidden()) : null;
     const alert = a ? `<section class="goalAlert" role="note">${icon("warning", 24)}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ""}
     <button type="button" class="btn link" data-act="edit-goal" data-id="${attr(a.goal.id)}">Ajustar contribuição</button></div></section>` : "";
     const P = (page, ic, title, sub) => navRow({ act: "page", data: { view: "money", page }, icon: ic, title, sub });
     const cards = [
-      P("contas", "account-balance", "Contas e cartões", ScreenRules.accountsCardsSummary(s)),
-      P("dividas", "request-quote", "Dívidas", ScreenRules.debtsSummary(s, hidden())),
-      P("limites", "speed", "Limites mensais", ScreenRules.limitsSummary(s, today2)),
-      P("metas", "flag", "Metas", ScreenRules.goalsSummary(s.goals, hidden()) ?? "Organize objetivos como viagens e reservas"),
-      navRow({ act: "shared-list", icon: "group", title: "Despesas compartilhadas", sub: sharedCardSubtitle(s) }),
-      navRow({ act: "simulator", icon: "science", title: "E se…?", sub: "Teste decisões sem mudar seus dados" }),
+      P("contas", "account-balance", on("cartoes") ? "Contas e cartões" : "Contas", on("cartoes") ? ScreenRules.accountsCardsSummary(s) : Words.count(s.accounts.length, "conta", "contas")),
+      on("dividas") && P("dividas", "request-quote", "Dívidas", ScreenRules.debtsSummary(s, hidden())),
+      on("limites") && P("limites", "speed", "Limites mensais", ScreenRules.limitsSummary(s, today2)),
+      on("metas") && P("metas", "flag", "Metas", ScreenRules.goalsSummary(s.goals, hidden()) ?? "Organize objetivos como viagens e reservas"),
+      on("compartilhadas") && navRow({ act: "shared-list", icon: "group", title: "Despesas compartilhadas", sub: sharedCardSubtitle(s) }),
+      on("simulador") && navRow({ act: "simulator", icon: "science", title: "E se…?", sub: "Teste decisões sem mudar seus dados" }),
       P("categorias", "sell", "Categorias", `${Words.count(s.cats.expense.length, "de despesa", "de despesa")} · ${Words.count(s.cats.income.length, "de receita", "de receita")}`)
-    ].map((x) => x.replace('class="navRow"', 'class="navRow navCard glass"'));
-    return head + (ctx.cols === 1 ? summary + alert + cards.join("") : `<div class="moneyTop${alert ? " withAlert" : ""}">${summary}${alert}</div><div class="navGrid">${cards.join("")}</div>`);
+    ].filter(Boolean).map((x) => x.replace('class="navRow"', 'class="navRow navCard glass"'));
+    const nHidden = Features.hidden(s).length;
+    const hint = `<button type="button" class="btn link featHint" data-act="features-page">${icon("tune", 18)}<span>Escolher o que aparece no app${nHidden ? ` · ${Words.count(nHidden, "recurso oculto", "recursos ocultos")}` : ""}</span></button>`;
+    return head + (ctx.cols === 1 ? summary + alert + cards.join("") + hint : `<div class="moneyTop${alert ? " withAlert" : ""}">${summary}${alert}</div><div class="navGrid">${cards.join("")}</div>${hint}`);
   }
   function accountsPage() {
     const s = ctx.state, today2 = ctx.today;
@@ -8662,6 +8715,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${s.accounts.length >= 2 ? `<div class="sheetActions">${btn("Transferir entre contas", { act: "new-transfer", icon: "transfer", iconSize: 18 })}</div>` : ""}</section>`;
     const cardsSec = `<section class="section">${groupHead("Cartões", btn("Cartão", { act: "new-card", cls: "pill", icon: "add", iconSize: 18, label: "Adicionar cartão" }))}
     <div class="list">${cardCards || '<p class="muted small">Adicione um cartão para acompanhar faturas e vencimentos.</p>'}</div></section>`;
+    if (!Features.visible(s, "cartoes")) return pageHead("Contas") + accounts;
     return pageHead("Contas e cartões") + cols2(accounts, cardsSec);
   }
   function cardDetailSheet(id) {
@@ -8965,6 +9019,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <div class="dueCard glass">${rows || `<div class="dueEmpty">${toneTile("check", "inc", 40)}<span class="meta"><b>Nenhum pagamento pendente</b><small>Quando houver uma conta ou fatura, ela aparecerá aqui.</small></span></div>`}</div></section>`;
   }
   function homeAssistCard() {
+    if (!Features.visible(ctx.state, "assistente")) return "";
     const d = ctx.device;
     if (!assistOn()) return "";
     const s = ctx.state, today2 = ctx.today;
@@ -8982,7 +9037,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     } else inner = '<p class="assistAskTxt">Pergunte sobre seus gastos.</p>';
     return `<section class="glass assistCard" aria-label="Assistente">
-    <div class="assistHead">${icon("auto-awesome", 22)}<h3 class="assistTitle">Assistente</h3></div>${inner}
+    <div class="assistHead">${icon("auto-awesome", 22)}<h3 class="assistTitle">Assistente</h3>${featureMenu("assistente")}</div>${inner}
     <button type="button" class="btn link moreLink" data-act="go" data-view="assist"${d.assistTips ? "" : ' data-focus="ask"'}><span>${d.assistTips ? "Abrir assistente" : "Perguntar"}</span>${icon("chevron-right", 18)}</button></section>`;
   }
   function tipItem(t, o = {}) {
@@ -9025,12 +9080,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     movesDefaults();
     const f = ctx.moves;
     const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
-    if (ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
+    const calOn = Features.visible(ctx.state, "calendario");
+    if (calOn && ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
     const panel = `${periodBar()}
     <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
     const list2 = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-    return title + viewSwitch() + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
+    return title + (calOn ? viewSwitch() : "") + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
   }
   function movesData() {
     const all = filteredTxs(), f = ctx.moves, today2 = ctx.today;
@@ -9192,7 +9248,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const name = ym != null ? MONTHS[ym % 12] : "este período";
       const empty = `<section class="comparison glass reportsEmpty"><b>Nada lançado em ${esc(name)} ainda</b>
       <p class="muted small">O resumo mostra o que já foi pago ou recebido. Troque o período ou lance uma receita ou despesa.</p>
-      ${btn("Ver no calendário", { act: "reports-calendar", cls: "link", icon: "calendar-month", iconSize: 18 })}</section>`;
+      ${Features.visible(ctx.state, "calendario") ? btn("Ver no calendário", { act: "reports-calendar", cls: "link", icon: "calendar-month", iconSize: 18 }) : ""}</section>`;
       return head + accBox + empty;
     }
     const res = fl.income - fl.expense;
@@ -9338,11 +9394,19 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <p class="muted small">O backup JSON é compatível com o app Android e com a versão Linux do Finan+: dá para levar os dados de um para o outro. O arquivo de backup não é criptografado; guarde-o em local seguro. Restaurar também abre as cópias criptografadas do backup automático (pede a senha).</p>
     ${autoBackupHtml()}
     ${env2.remote ? "" : `<div class="sheetDanger">${dangerText("Apagar tudo", { act: "wipe" })}</div>`}` };
+    P.recursos = { title: "Recursos do app", icon: "tune", sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, "recurso oculto", "recursos ocultos") : "Tudo visível", body: () => `
+    <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
+    ${Features.groups.map((g) => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter((f) => f.group === g).map((f) => check(`feature:${f.id}`, f.title, Features.visible(s, f.id), { sub: f.desc })).join("")}`).join("")}` };
     P.sobre = { title: "Sobre", icon: "info", sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env2) };
     return P;
   }
-  var PREF_GROUPS = [["Personalização", ["aparencia", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["sobre"]]];
+  var PREF_GROUPS = [["Personalização", ["aparencia", "recursos", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["sobre"]]];
   var PREF_PAGES = PREF_GROUPS.flatMap((g) => g[1]);
+  function featureMenu(id) {
+    const f = Features.byId?.(id) ?? FEATURES.find((x) => x.id === id);
+    return `<details class="featMenu"><summary aria-label="Opções do card ${attr(f.title)}">${icon("tune", 20)}</summary>
+    <div class="featMenuList" role="menu">${btn(`Ocultar ${f.title} do app`, { act: "hide-feature", data: { id }, cls: "link", icon: "close", iconSize: 18 })}${btn("Escolher recursos…", { act: "features-page", cls: "link", icon: "tune", iconSize: 18 })}</div></details>`;
+  }
   var navRow = (o) => `<button type="button" class="navRow" data-act="${o.act}"${Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("")}>
   ${toneTile(o.icon, o.tone || "accent", 44)}<span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span>${o.right ?? ""}${icon("chevron-right", 20)}</button>`;
   function prefsView(env2) {
@@ -9354,7 +9418,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     }
     const head = `<div class="pageTitle"><h2 id="prefsTitle">Ajustes</h2><p class="lockLine">${icon("lock", 16, "green")}<span>${env2.remote ? "Tudo é salvo no celular, pela rede local." : env2.encrypted ? "Tudo fica criptografado neste aparelho." : "Tudo fica salvo neste aparelho."}</span></p></div>`;
     const invite = !ctx.device.pinHash && !env2.remote ? `<div class="inviteBox"><span>Proteja o app com um PIN.</span>${btn("Ativar", { act: "pin-set", cls: "primary small" })}</div>` : "";
-    const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub }) + (id === "privacidade" ? invite : "")).join("")}</div>`);
+    const prefOff = { assistente: !Features.visible(ctx.state, "assistente"), recorrencias: !Features.visible(ctx.state, "recorrencias") };
+    const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.filter((id) => !prefOff[id]).map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub }) + (id === "privacidade" ? invite : "")).join("")}</div>`);
     return head + (ctx.cols === 1 ? groups.join("") : cols(groups.slice(0, 2), groups.slice(2)));
   }
   function autoBackupHtml() {
@@ -10056,6 +10121,21 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   }
   async function onSwitch(i) {
     const v = i.checked;
+    if (i.name.startsWith("feature:")) {
+      const id = i.name.slice(8), f = Features.byId(id);
+      if (!f) return;
+      if (v) {
+        ctx.replace(Features.set(ctx.state, id, true));
+        return;
+      }
+      const warn = Features.hideWarning(ctx.state, id, ctx.today);
+      if (warn && !await ask(`Ocultar ${f.title}?`, `${warn} Nada é apagado: dá para mostrar de novo aqui quando quiser.`, { ok: "Ocultar" })) {
+        i.checked = true;
+        return;
+      }
+      ctx.replace(Features.set(ctx.state, id, false));
+      return;
+    }
     switch (i.name) {
       case "privacy":
         ctx.replace({ ...ctx.state, privacy: v });
@@ -10133,6 +10213,14 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       if (suppressPlusClick) return;
       addChoiceSheet();
     },
+    // ocultar um recurso pelo card (Assistente no Início), com Desfazer
+    "hide-feature": (el) => {
+      const id = el.dataset.id, f = Features.byId(id);
+      if (!f) return;
+      ctx.replace(Features.set(ctx.state, id, false));
+      toast(`${f.title} oculto. Reative em Ajustes › Recursos do app.`, 6e3, { action: "Desfazer", onAction: () => ctx.replace(Features.set(ctx.state, id, true)) });
+    },
+    "features-page": () => ctx.go("prefs", { page: "recursos" }),
     "scroll-top": () => {
       document.body.classList.remove("navCollapsed");
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -10923,5 +11011,14 @@ ${r.dropped === 1 ? "1 item inválido foi ignorado." : `${r.dropped} itens invá
   boot().catch((e) => {
     console.error(e);
     document.body.insertAdjacentHTML("beforeend", `<div class="fatal">Não foi possível iniciar o Finan+: ${esc(e?.message || e)}. Seus dados não foram alterados.</div>`);
+  });
+  document.addEventListener("click", (e) => {
+    for (const d of document.querySelectorAll("details.featMenu[open]")) if (!d.contains(e.target)) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") for (const d of document.querySelectorAll("details.featMenu[open]")) {
+      d.open = false;
+      d.querySelector("summary")?.focus();
+    }
   });
 })();

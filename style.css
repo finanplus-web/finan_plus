@@ -1113,3 +1113,13 @@ textarea{resize:vertical}
 .transferAccounts{display:grid;gap:4px}
 .transferSwap{display:flex;justify-content:center;margin:-4px 0}
 .transferSwap .ic{transform:rotate(90deg)}
+
+/* recursos opcionais (Ajustes › Recursos do app) */
+.assistHead{position:relative}
+.featMenu{margin-left:auto;position:relative}
+.featMenu>summary{list-style:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:var(--muted);cursor:pointer}
+.featMenu>summary::-webkit-details-marker{display:none}
+.featMenu[open]>summary{background:var(--accent2);color:var(--accent)}
+.featMenuList{position:absolute;right:0;top:46px;z-index:5;min-width:236px;padding:6px;border-radius:16px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column}
+.featMenuList .btn{justify-content:flex-start;text-align:left;min-height:44px;width:100%}
+.featHint{margin-top:10px;min-height:48px}

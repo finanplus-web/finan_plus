@@ -192,7 +192,9 @@ export function newState(over = {}) {
     cats: { expense: [...DEFAULT_EXPENSE], income: [...DEFAULT_INCOME] },
     limits: new Map(), privacy: false, autoLock: 0, theme: 'auto',
     /** despesas compartilhadas (shared.js): quem pagou, quem divide e quem já devolveu */
-    shared: [], ...over,
+    shared: [],
+    /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
+    hiddenFeatures: [], ...over,
   };
 }
 const cloneShared = e => ({ ...e, people: e.people.map(p => ({ ...p })), payments: e.payments.map(p => ({ ...p })) });
@@ -201,6 +203,7 @@ export const clone = s => ({
   cards: s.cards.map(c => ({ ...c })), recurring: s.recurring.map(r => ({ ...r })),
   cats: { expense: [...s.cats.expense], income: [...s.cats.income] }, limits: new Map(s.limits),
   shared: (s.shared ?? []).map(cloneShared),
+  hiddenFeatures: [...(s.hiddenFeatures ?? [])],
 });
 export const account = (s, id) => s.accounts.find(a => a.id === id);
 export const card = (s, id) => s.cards.find(c => c.id === id);
@@ -479,6 +482,48 @@ export const DEBT_CATEGORY = 'Dívidas';
 export const DEBT_NAMES = new Set(['dividas', 'divida', 'emprestimo', 'emprestimos', 'financiamento', 'financiamentos']);
 /** Formas de pagamento que eram categorias de despesa (usados por txform.js e por Ops.reservedCategoryName). */
 export const PAYMENT_LIKE_NAMES = new Set(['cartao de credito', 'cartao', 'limite especial', 'cheque especial']);
+
+/**
+ * Recursos opcionais (mesmos ids do app Android 1.16, core/Features.kt): o usuário oculta o que não usa em
+ * Ajustes › Recursos do app. Ocultar só tira da tela os pontos de entrada; nada é apagado e nenhum cálculo muda.
+ */
+export const FEATURES = [
+  { id: 'metas', title: 'Metas', desc: 'Guardar dinheiro para um objetivo', group: 'Planejamento' },
+  { id: 'limites', title: 'Limites por categoria', desc: 'Avisos quando um gasto passa do limite', group: 'Planejamento' },
+  { id: 'recorrencias', title: 'Recorrências', desc: 'Contas e receitas que se repetem todo mês', group: 'Planejamento' },
+  { id: 'dividas', title: 'Dívidas', desc: 'Empréstimos e financiamentos em Meu dinheiro', group: 'Planejamento' },
+  { id: 'cartoes', title: 'Cartões de crédito', desc: 'Cartões, faturas, limite e estorno', group: 'Cartões e contas' },
+  { id: 'compartilhadas', title: 'Despesas compartilhadas', desc: 'Dividir uma conta e ver quem já pagou', group: 'Cartões e contas' },
+  { id: 'assistente', title: 'Assistente', desc: 'Resumo do mês e dicas no Início', group: 'Extras' },
+  { id: 'calendario', title: 'Calendário', desc: 'Ver os lançamentos por dia', group: 'Extras' },
+  { id: 'simulador', title: 'Simulador "E se...?"', desc: 'Testar uma compra antes de fazer', group: 'Extras' },
+  { id: 'rede', title: 'Acesso pela rede', desc: 'Usar o Finan+ no navegador de outro aparelho', group: 'Extras' },
+];
+const FEATURE_IDS = new Set(FEATURES.map(f => f.id));
+export const Features = {
+  groups: ['Planejamento', 'Cartões e contas', 'Extras'],
+  byId: id => FEATURES.find(f => f.id === id),
+  visible: (s, id) => !(s.hiddenFeatures ?? []).includes(id),
+  hidden: s => FEATURES.filter(f => (s.hiddenFeatures ?? []).includes(f.id)),
+  /** só ids conhecidos, sem repetição, na ordem da lista */
+  sanitize: ids => FEATURES.map(f => f.id).filter(id => (ids ?? []).includes(id) && FEATURE_IDS.has(id)),
+  set: (s, id, visible) => ({ ...s, hiddenFeatures: Features.sanitize(visible ? (s.hiddenFeatures ?? []).filter(x => x !== id) : [...(s.hiddenFeatures ?? []), id]) }),
+  /** aviso ao ocultar um recurso que tem dados (mesmas regras do Android); null = nada a avisar */
+  hideWarning(s, id, today) {
+    switch (id) {
+      case 'cartoes': {
+        const open = s.cards.reduce((n, c) => n + Finance.cardStatus(s, c, today).invoices.filter(i => i.open > 0).length, 0);
+        if (open > 0) return `${open === 1 ? 'Você tem 1 fatura em aberto. Ela continua' : `Você tem ${open} faturas em aberto. Elas continuam`} no "Falta pagar", no saldo previsto e nos próximos vencimentos.`;
+        return s.cards.length ? 'Seus cartões e as compras feitas neles continuam guardados e entram nos relatórios.' : null;
+      }
+      case 'metas': return s.goals.length ? 'Suas metas continuam guardadas, e o dinheiro reservado nelas continua fora do saldo das contas.' : null;
+      case 'recorrencias': return s.recurring.length ? 'As recorrências cadastradas continuam sendo lançadas todo mês. Para parar uma, exclua em Recorrências antes de ocultar.' : null;
+      case 'limites': return s.limits.size ? 'Os limites cadastrados ficam guardados, mas os avisos de limite deixam de aparecer.' : null;
+      case 'compartilhadas': return (s.shared ?? []).length ? 'Suas despesas compartilhadas continuam guardadas; só saem da tela.' : null;
+      default: return null;
+    }
+  },
+};
 
 export const Ops = {
   /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring, refund}
@@ -905,7 +950,9 @@ export function normalize(raw, { enforceLimits = true } = {}) {
 
   const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
   // transferência com um lado só ou lados que não combinam vira lançamento comum (Transfers.sanitize)
-  const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared };
+  // recursos ocultos: só ids conhecidos; backup sem o campo = tudo visível
+  const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
+  const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, hiddenFeatures };
   if (!hasSafeMoneyTotals(state)) throw new BackupError('O total dos valores excede o limite seguro');
   const bv = num(raw.backupVersion), version = bv != null && bv >= 0 && bv <= 2147483647 ? Math.round(bv) : null;
   return { state, dropped: d, droppedTotal: d.txs + d.goals + d.accounts + d.cards + d.recurring + d.shared,
@@ -1005,6 +1052,8 @@ export function toJson(s, meta, opts = {}) {
     privacy: s.privacy, autoLock: s.autoLock, theme: s.theme,
   };
   const shared = s.shared ?? [];
+  const hf = Features.sanitize(s.hiddenFeatures ?? []);
+  if (hf.length) o.hiddenFeatures = hf;
   if (shared.length || opts.alwaysShared) o.shared = shared.map(e => {
     const x = { id: e.id, name: e.name, total: R(e.total), date: e.date, payer: e.payerId, split: e.split, note: e.note,
       people: e.people.map(p => ({ id: p.id, name: p.name, share: R(p.share) })),

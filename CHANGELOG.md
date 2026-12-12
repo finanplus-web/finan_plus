@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Recursos do app — mostre só o que você usa** (mesma mudança do app Android, `RECURSOS.md` de lá): em **Ajustes › Recursos do app** dá para ocultar Metas, Limites, Recorrências, Dívidas, Cartões, Despesas compartilhadas, Assistente, Calendário, E se…? e Acesso pela rede. Ocultar só tira da tela: nada é apagado e nenhum cálculo muda (saldo, faturas, relatórios e backup seguem iguais). O item some do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. Antes de ocultar algo que tem dados (por exemplo, uma fatura em aberto), o app avisa. O card do Assistente no Início ganhou um botão de opções com **Ocultar** (com Desfazer) e **Escolher recursos…**. A escolha vai no backup (`hiddenFeatures`) e vale nos dois apps; ids desconhecidos são ignorados.
 - **Navegação com o + no centro** (mesma mudança do app Android, `NAVEGACAO.md` de lá): no celular, a barra inferior passa a ter Início, Lançamentos, o **+** no centro, Meu dinheiro e Resumo. Ajustes vai para a engrenagem no topo do Início. Tocar no + abre o menu de movimentações, que ganhou **Estorno no cartão** (com cartão cadastrado) e **Ler boleto ou fatura**; segurar abre direto uma despesa nova. Ao rolar para baixo, a barra recolhe numa pílula com a aba atual, o + e "voltar ao topo", e volta inteira ao rolar para cima ou trocar de aba. O + deixa de flutuar sobre a lista, e toda aba tem o mesmo respiro no fim. No computador nada muda (barra lateral).
 
 ## 1.7.0 — Estorno no cartão, como no Android 1.14 (10/12/2026)

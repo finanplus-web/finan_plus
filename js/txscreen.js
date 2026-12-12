@@ -6,7 +6,7 @@
 // destaque com formatação pt-BR enquanto digita, categorias e data em chips, descrição com sugestões e "Mais opções"
 // recolhido com resumo. Salva pelo mesmo Ops.saveTx de antes (nenhum campo novo) e avisa com "Desfazer".
 // Reserva para meta e pagamento de fatura continuam nos editores de antes (editors.js).
-import { Ops, Money, addDays, brDate, isFlow, isRefund, NOTE_MAX } from './core.js';
+import { Ops, Money, addDays, brDate, isFlow, isRefund, NOTE_MAX, Features } from './core.js';
 import { Categorizer } from './assist.js';
 import { AmountInput, TxForm } from './txform.js';
 import { Words } from './words.js';
@@ -48,7 +48,8 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   const canClose = async () => !dirty() || await ask('Descartar alterações?', 'O que você digitou neste formulário será perdido.', { ok: 'Descartar', cancel: 'Continuar editando', danger: true });
 
   const isExp = () => st.kind === 'expense';
-  const canCard = () => isExp() && s.cards.length > 0;
+  // Cartões oculto (Ajustes › Recursos do app): só contas, a não ser que o lançamento já seja no cartão
+  const canCard = () => isExp() && s.cards.length > 0 && (Features.visible(s, 'cartoes') || !!t?.cardId);
   const card = () => st.useCard && canCard();
   // estorno só existe no cartão: trocar para conta ou receita desliga sem perder a escolha
   const refund = () => st.refund && card();
