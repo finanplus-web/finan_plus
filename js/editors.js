@@ -559,6 +559,9 @@ export function shortcutsDialog() {
 }
 export function whatsNew() {
   const items = [
+    '1.8.0 — navegação com o + no centro (como no app Android 1.15): no celular, a barra tem Início, Lançamentos, o + no centro, Meu dinheiro e Resumo, e Ajustes vai para a engrenagem no topo do Início.',
+    '1.8.0 — recursos do app (como no Android 1.16): em Ajustes › Recursos do app dá para ocultar o que você não usa, como Metas, Cartões ou Calendário. Ocultar só tira da tela: nada é apagado e nenhuma conta muda. A escolha vai no backup e vale nos dois apps.',
+    '1.8.0 — apoiar o Finan+: em Ajustes › Sobre, uma seção discreta para doar por Pix de qualquer valor, com QR Code e botões para copiar o código ou a chave.',
     '1.7.0 — anotações nos lançamentos: um campo livre na tela de despesa e receita para observações além da descrição (aparecem na lista e entram na busca, no backup e no CSV).',
     '1.7.0 — paridade com o app Android 1.14: estorno no cartão (botão "Lançar estorno neste cartão" no detalhe do cartão ou interruptor "Estorno no cartão" na nova despesa; abate a fatura, volta para o limite e abate o gasto da categoria, sem mexer no saldo das contas) e aviso ao criar categoria de despesa com nome de dívida ou de cartão, que antes sumia sem explicação.',
     '1.6.0 — paridade com o app Android 1.12 e 1.13: transferência entre contas (pelo +, pelo menu ⋯ ou em Contas e cartões; muda o saldo de cada conta sem contar como receita nem despesa) e ícones Phosphor.',

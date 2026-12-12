@@ -1123,3 +1123,8 @@ textarea{resize:vertical}
 .featMenuList{position:absolute;right:0;top:46px;z-index:5;min-width:236px;padding:6px;border-radius:16px;background:var(--solid);border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column}
 .featMenuList .btn{justify-content:flex-start;text-align:left;min-height:44px;width:100%}
 .featHint{margin-top:10px;min-height:48px}
+/* Ajustes › Sobre › Apoiar o Finan+ */
+.pixDonate{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
+.pixQr{width:168px;height:168px;border-radius:14px;flex:none}
+.pixDonateActs{display:flex;flex-direction:column;gap:8px;flex:1;min-width:200px}
+.pixDonateActs .btn{min-height:48px}

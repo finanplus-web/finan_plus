@@ -8,6 +8,7 @@ import {
   Finance, isCard, isFlow, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, ymLen, addDays, brDate, brDayMonth, brMonthLabel, brMonthYear, fullDate,
   MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES,
 } from './core.js';
+import { qrSvg } from './donation.js';
 import { Insights, Ask, ASK_EXAMPLES, Categorizer, Text, INSIGHT_LABELS } from './assist.js';
 import { compact } from './report.js';
 import { PDF_SERIES } from './pdf.js';
@@ -647,6 +648,12 @@ function aboutHtml(env) {
   ];
   return `${paras.map(p => `<p class="muted">${esc(p)}</p>`).join('')}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
+    <h4 class="subhead">Apoiar o Finan+</h4>
+    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
+    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
+      ${btn('Copiar Pix copia e cola', { act: 'copy-pix', cls: 'primary', icon: 'favorite', iconSize: 18 })}
+      ${btn('Copiar chave Pix', { act: 'copy-pix-key' })}
+      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>
     <h4 class="subhead">Desenvolvimento</h4>
     <p class="muted">Finan+ é um projeto independente desenvolvido de forma colaborativa com auxílio de inteligência artificial. A concepção, as decisões de produto, os testes e o direcionamento da experiência são realizados por Juscelino Be, autor e idealizador do projeto, enquanto a inteligência artificial auxilia na implementação, revisão e evolução do código.</p>
     <div class="soft">${eyebrow('Idealizado e desenvolvido por')}<b class="big">Juscelino Be</b></div>
