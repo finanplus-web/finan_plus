@@ -6,8 +6,9 @@
 // No computador as telas se dividem em 2 ou 3 colunas (ctx.cols); no celular, uma.
 import {
   Finance, isCard, isFlow, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, ymLen, addDays, brDate, brDayMonth, brMonthLabel, brMonthYear, fullDate,
-  MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money,
+  MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES,
 } from './core.js';
+import { qrSvg } from './donation.js';
 import { Insights, Ask, ASK_EXAMPLES, Categorizer, Text, INSIGHT_LABELS } from './assist.js';
 import { compact } from './report.js';
 import { PDF_SERIES } from './pdf.js';
@@ -118,6 +119,7 @@ function dueCard() {
 
 /** Assistente no Início: um aviso só (HomeAdvice.risk), senão a frase mais útil que não repete os cartões, senão a dica principal */
 function homeAssistCard() {
+  if (!Features.visible(ctx.state, 'assistente')) return ''; // Assistente oculto (Ajustes › Recursos do app)
   const d = ctx.device;
   if (!assistOn()) return '';
   const s = ctx.state, today = ctx.today;
@@ -135,7 +137,7 @@ function homeAssistCard() {
     }
   } else inner = '<p class="assistAskTxt">Pergunte sobre seus gastos.</p>';
   return `<section class="glass assistCard" aria-label="Assistente">
-    <div class="assistHead">${icon('auto-awesome', 22)}<h3 class="assistTitle">Assistente</h3></div>${inner}
+    <div class="assistHead">${icon('auto-awesome', 22)}<h3 class="assistTitle">Assistente</h3>${featureMenu('assistente')}</div>${inner}
     <button type="button" class="btn link moreLink" data-act="go" data-view="assist"${d.assistTips ? '' : ' data-focus="ask"'}><span>${d.assistTips ? 'Abrir assistente' : 'Perguntar'}</span>${icon('chevron-right', 18)}</button></section>`;
 }
 
@@ -192,12 +194,14 @@ export function movesView() {
   movesDefaults();
   const f = ctx.moves;
   const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
-  if (ctx.movesView === 'calendar') return title + viewSwitch() + calendarView();
+  // Calendário oculto (Ajustes › Recursos do app): só a lista, sem o seletor
+  const calOn = Features.visible(ctx.state, 'calendario');
+  if (calOn && ctx.movesView === 'calendar') return title + viewSwitch() + calendarView();
   const panel = `${periodBar()}
     <div class="searchField">${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
   const list = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-  return title + viewSwitch() + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
+  return title + (calOn ? viewSwitch() : '') + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
 }
 
 export function movesData() {
@@ -402,7 +406,7 @@ export function reportsView() {
     const name = ym != null ? MONTHS[ym % 12] : 'este período';
     const empty = `<section class="comparison glass reportsEmpty"><b>Nada lançado em ${esc(name)} ainda</b>
       <p class="muted small">O resumo mostra o que já foi pago ou recebido. Troque o período ou lance uma receita ou despesa.</p>
-      ${btn('Ver no calendário', { act: 'reports-calendar', cls: 'link', icon: 'calendar-month', iconSize: 18 })}</section>`;
+      ${Features.visible(ctx.state, 'calendario') ? btn('Ver no calendário', { act: 'reports-calendar', cls: 'link', icon: 'calendar-month', iconSize: 18 }) : ''}</section>`;
     return head + accBox + empty;
   }
 
@@ -561,11 +565,21 @@ function prefsPages(env) {
     <p class="muted small">O backup JSON é compatível com o app Android e com a versão Linux do Finan+: dá para levar os dados de um para o outro. O arquivo de backup não é criptografado; guarde-o em local seguro. Restaurar também abre as cópias criptografadas do backup automático (pede a senha).</p>
     ${autoBackupHtml()}
     ${env.remote ? '' : `<div class="sheetDanger">${dangerText('Apagar tudo', { act: 'wipe' })}</div>`}` };
+  P.recursos = { title: 'Recursos do app', icon: 'tune', sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, 'recurso oculto', 'recursos ocultos') : 'Tudo visível', body: () => `
+    <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
+    ${Features.groups.map(g => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter(f => f.group === g).map(f => check(`feature:${f.id}`, f.title, Features.visible(s, f.id), { sub: f.desc })).join('')}`).join('')}` };
   P.sobre = { title: 'Sobre', icon: 'info', sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env) };
   return P;
 }
-const PREF_GROUPS = [['Personalização', ['aparencia', 'avisos']], ['Planejamento e automação', ['saldo', 'assistente', 'recorrencias']], ['Segurança e dados', ['privacidade', 'dados']], ['Aplicativo', ['sobre']]];
+const PREF_GROUPS = [['Personalização', ['aparencia', 'recursos', 'avisos']], ['Planejamento e automação', ['saldo', 'assistente', 'recorrencias']], ['Segurança e dados', ['privacidade', 'dados']], ['Aplicativo', ['sobre']]];
 export const PREF_PAGES = PREF_GROUPS.flatMap(g => g[1]);
+
+/** Opções de um card do Início: ocultar o recurso (com Desfazer) ou escolher os recursos (Ajustes › Recursos do app). */
+function featureMenu(id) {
+  const f = Features.byId?.(id) ?? FEATURES.find(x => x.id === id);
+  return `<details class="featMenu"><summary aria-label="Opções do card ${attr(f.title)}">${icon('tune', 20)}</summary>
+    <div class="featMenuList" role="menu">${btn(`Ocultar ${f.title} do app`, { act: 'hide-feature', data: { id }, cls: 'link', icon: 'close', iconSize: 18 })}${btn('Escolher recursos…', { act: 'features-page', cls: 'link', icon: 'tune', iconSize: 18 })}</div></details>`;
+}
 
 /** linha de lista que navega (ícone, título, resumo e chevron) */
 export const navRow = o => `<button type="button" class="navRow" data-act="${o.act}"${Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('')}>
@@ -580,7 +594,9 @@ export function prefsView(env) {
   }
   const head = `<div class="pageTitle"><h2 id="prefsTitle">Ajustes</h2><p class="lockLine">${icon('lock', 16, 'green')}<span>${env.remote ? 'Tudo é salvo no celular, pela rede local.' : env.encrypted ? 'Tudo fica criptografado neste aparelho.' : 'Tudo fica salvo neste aparelho.'}</span></p></div>`;
   const invite = !ctx.device.pinHash && !env.remote ? `<div class="inviteBox"><span>Proteja o app com um PIN.</span>${btn('Ativar', { act: 'pin-set', cls: 'primary small' })}</div>` : '';
-  const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.map(id => navRow({ act: 'page', data: { view: 'prefs', page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub })
+  // recursos ocultos (Ajustes › Recursos do app) também saem daqui
+  const prefOff = { assistente: !Features.visible(ctx.state, 'assistente'), recorrencias: !Features.visible(ctx.state, 'recorrencias') };
+  const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.filter(id => !prefOff[id]).map(id => navRow({ act: 'page', data: { view: 'prefs', page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub })
     + (id === 'privacidade' ? invite : '')).join('')}</div>`);
   return head + (ctx.cols === 1 ? groups.join('') : cols(groups.slice(0, 2), groups.slice(2)));
 }
@@ -632,6 +648,12 @@ function aboutHtml(env) {
   ];
   return `${paras.map(p => `<p class="muted">${esc(p)}</p>`).join('')}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
+    <h4 class="subhead">Apoiar o Finan+</h4>
+    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
+    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
+      ${btn('Copiar Pix copia e cola', { act: 'copy-pix', cls: 'primary', icon: 'favorite', iconSize: 18 })}
+      ${btn('Copiar chave Pix', { act: 'copy-pix-key' })}
+      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>
     <h4 class="subhead">Desenvolvimento</h4>
     <p class="muted">Finan+ é um projeto independente desenvolvido de forma colaborativa com auxílio de inteligência artificial. A concepção, as decisões de produto, os testes e o direcionamento da experiência são realizados por Juscelino Be, autor e idealizador do projeto, enquanto a inteligência artificial auxilia na implementação, revisão e evolução do código.</p>
     <div class="soft">${eyebrow('Idealizado e desenvolvido por')}<b class="big">Juscelino Be</b></div>

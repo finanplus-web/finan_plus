@@ -29,6 +29,8 @@
     DEBT_NAMES: () => DEBT_NAMES,
     DEFAULT_EXPENSE: () => DEFAULT_EXPENSE,
     DEFAULT_INCOME: () => DEFAULT_INCOME,
+    FEATURES: () => FEATURES,
+    Features: () => Features,
     Finance: () => Finance,
     GOAL_CAT: () => GOAL_CAT,
     LIMITS: () => LIMITS,
@@ -286,6 +288,8 @@
       theme: "auto",
       /** despesas compartilhadas (shared.js): quem pagou, quem divide e quem já devolveu */
       shared: [],
+      /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
+      hiddenFeatures: [],
       ...over2
     };
   }
@@ -299,7 +303,8 @@
     recurring: s.recurring.map((r) => ({ ...r })),
     cats: { expense: [...s.cats.expense], income: [...s.cats.income] },
     limits: new Map(s.limits),
-    shared: (s.shared ?? []).map(cloneShared)
+    shared: (s.shared ?? []).map(cloneShared),
+    hiddenFeatures: [...s.hiddenFeatures ?? []]
   });
   var account = (s, id) => s.accounts.find((a) => a.id === id);
   var card = (s, id) => s.cards.find((c) => c.id === id);
@@ -593,6 +598,48 @@
   var DEBT_CATEGORY = "Dívidas";
   var DEBT_NAMES = /* @__PURE__ */ new Set(["dividas", "divida", "emprestimo", "emprestimos", "financiamento", "financiamentos"]);
   var PAYMENT_LIKE_NAMES = /* @__PURE__ */ new Set(["cartao de credito", "cartao", "limite especial", "cheque especial"]);
+  var FEATURES = [
+    { id: "metas", title: "Metas", desc: "Guardar dinheiro para um objetivo", group: "Planejamento" },
+    { id: "limites", title: "Limites por categoria", desc: "Avisos quando um gasto passa do limite", group: "Planejamento" },
+    { id: "recorrencias", title: "Recorrências", desc: "Contas e receitas que se repetem todo mês", group: "Planejamento" },
+    { id: "dividas", title: "Dívidas", desc: "Empréstimos e financiamentos em Meu dinheiro", group: "Planejamento" },
+    { id: "cartoes", title: "Cartões de crédito", desc: "Cartões, faturas, limite e estorno", group: "Cartões e contas" },
+    { id: "compartilhadas", title: "Despesas compartilhadas", desc: "Dividir uma conta e ver quem já pagou", group: "Cartões e contas" },
+    { id: "assistente", title: "Assistente", desc: "Resumo do mês e dicas no Início", group: "Extras" },
+    { id: "calendario", title: "Calendário", desc: "Ver os lançamentos por dia", group: "Extras" },
+    { id: "simulador", title: 'Simulador "E se...?"', desc: "Testar uma compra antes de fazer", group: "Extras" },
+    { id: "rede", title: "Acesso pela rede", desc: "Usar o Finan+ no navegador de outro aparelho", group: "Extras" }
+  ];
+  var FEATURE_IDS = new Set(FEATURES.map((f2) => f2.id));
+  var Features = {
+    groups: ["Planejamento", "Cartões e contas", "Extras"],
+    byId: (id) => FEATURES.find((f2) => f2.id === id),
+    visible: (s, id) => !(s.hiddenFeatures ?? []).includes(id),
+    hidden: (s) => FEATURES.filter((f2) => (s.hiddenFeatures ?? []).includes(f2.id)),
+    /** só ids conhecidos, sem repetição, na ordem da lista */
+    sanitize: (ids) => FEATURES.map((f2) => f2.id).filter((id) => (ids ?? []).includes(id) && FEATURE_IDS.has(id)),
+    set: (s, id, visible) => ({ ...s, hiddenFeatures: Features.sanitize(visible ? (s.hiddenFeatures ?? []).filter((x) => x !== id) : [...s.hiddenFeatures ?? [], id]) }),
+    /** aviso ao ocultar um recurso que tem dados (mesmas regras do Android); null = nada a avisar */
+    hideWarning(s, id, today2) {
+      switch (id) {
+        case "cartoes": {
+          const open = s.cards.reduce((n, c) => n + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
+          if (open > 0) return `${open === 1 ? "Você tem 1 fatura em aberto. Ela continua" : `Você tem ${open} faturas em aberto. Elas continuam`} no "Falta pagar", no saldo previsto e nos próximos vencimentos.`;
+          return s.cards.length ? "Seus cartões e as compras feitas neles continuam guardados e entram nos relatórios." : null;
+        }
+        case "metas":
+          return s.goals.length ? "Suas metas continuam guardadas, e o dinheiro reservado nelas continua fora do saldo das contas." : null;
+        case "recorrencias":
+          return s.recurring.length ? "As recorrências cadastradas continuam sendo lançadas todo mês. Para parar uma, exclua em Recorrências antes de ocultar." : null;
+        case "limites":
+          return s.limits.size ? "Os limites cadastrados ficam guardados, mas os avisos de limite deixam de aparecer." : null;
+        case "compartilhadas":
+          return (s.shared ?? []).length ? "Suas despesas compartilhadas continuam guardadas; só saem da tela." : null;
+        default:
+          return null;
+      }
+    }
+  };
   var Ops = {
     /** d: {kind, desc, value, category, date, paid, accountId, cardId, reps, repsMode:'TOTAL'|'EACH', recurring, refund}
      *  refund = estorno no cartão (ESTORNOS.md): só despesa no cartão, sem parcelas nem repetição; gravado com valor negativo */
@@ -853,9 +900,9 @@
      */
     reservedCategoryName(kind, name) {
       if (kind !== "expense") return null;
-      const f = foldName(name);
-      if (DEBT_NAMES.has(f) && f !== foldName(DEBT_CATEGORY)) return err(`Use a categoria ${DEBT_CATEGORY} para empréstimos e financiamentos.`, "Nome reservado");
-      if (PAYMENT_LIKE_NAMES.has(f)) return err("Cartão e limite especial agora são formas de pagamento. Escolha o cartão em “Pagar com” na hora do lançamento.", "Nome reservado");
+      const f2 = foldName(name);
+      if (DEBT_NAMES.has(f2) && f2 !== foldName(DEBT_CATEGORY)) return err(`Use a categoria ${DEBT_CATEGORY} para empréstimos e financiamentos.`, "Nome reservado");
+      if (PAYMENT_LIKE_NAMES.has(f2)) return err("Cartão e limite especial agora são formas de pagamento. Escolha o cartão em “Pagar com” na hora do lançamento.", "Nome reservado");
       return null;
     },
     addCategory(s, kind, name) {
@@ -1118,7 +1165,8 @@
       if (c && n > 0) limits.set(c, n);
     }
     const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
-    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared };
+    const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
+    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, hiddenFeatures };
     if (!hasSafeMoneyTotals(state)) throw new BackupError("O total dos valores excede o limite seguro");
     const bv = num(raw.backupVersion), version = bv != null && bv >= 0 && bv <= 2147483647 ? Math.round(bv) : null;
     return {
@@ -1241,6 +1289,8 @@
       theme: s.theme
     };
     const shared = s.shared ?? [];
+    const hf = Features.sanitize(s.hiddenFeatures ?? []);
+    if (hf.length) o.hiddenFeatures = hf;
     if (shared.length || opts.alwaysShared) o.shared = shared.map((e) => {
       const x = {
         id: e.id,
@@ -1262,6 +1312,390 @@
     o.backupVersion = BACKUP_VERSION;
     if (meta) o._backup = meta;
     return JSON.stringify(o).replace(/"\\u0000R(-?\d+\.\d{2})\\u0000"/g, "$1");
+  }
+
+  // js/bill.js
+  var SOURCE_LABEL = { boleto: "código do boleto", pix: "Pix copia e cola", text: "texto da fatura" };
+  var digitsOf = (s) => String(s ?? "").replace(/\D/g, "");
+  function mod10(s) {
+    let sum4 = 0, w = 2;
+    for (let i = s.length - 1; i >= 0; i--) {
+      let p = +s[i] * w;
+      if (p > 9) p = Math.floor(p / 10) + p % 10;
+      sum4 += p;
+      w = w === 2 ? 1 : 2;
+    }
+    return (10 - sum4 % 10) % 10;
+  }
+  function weighted11(s) {
+    let sum4 = 0, w = 2;
+    for (let i = s.length - 1; i >= 0; i--) {
+      sum4 += +s[i] * w;
+      w = w === 9 ? 2 : w + 1;
+    }
+    return sum4;
+  }
+  var mod11Bank = (s) => {
+    const dv = 11 - weighted11(s) % 11;
+    return dv === 0 || dv === 10 || dv === 11 ? 1 : dv;
+  };
+  var mod11Utility = (s) => {
+    const r = weighted11(s) % 11;
+    return r === 0 || r === 1 ? 0 : 11 - r;
+  };
+  var OLD_BASE = dayNum("1997-10-07");
+  var NEW_BASE = dayNum("2022-05-29");
+  function dueFromFactor(factor, today2) {
+    if (!(factor > 0)) return null;
+    const t = dayNum(today2), a = OLD_BASE + factor, b = NEW_BASE + factor;
+    return fromDayNum(Math.abs(a - t) <= Math.abs(b - t) ? a : b);
+  }
+  var SEGMENTS = { 1: "Prefeitura", 2: "Água e esgoto", 3: "Energia elétrica e gás", 4: "Telefone e internet", 5: "Órgão do governo", 6: "Carnê ou cobrança", 7: "Multa de trânsito" };
+  var BANKS = {
+    "001": "Banco do Brasil",
+    "004": "Banco do Nordeste",
+    "021": "Banestes",
+    "033": "Santander",
+    "041": "Banrisul",
+    "070": "BRB",
+    "077": "Inter",
+    "104": "Caixa",
+    "197": "Stone",
+    "208": "BTG Pactual",
+    "212": "Banco Original",
+    "237": "Bradesco",
+    "260": "Nubank",
+    "290": "PagBank",
+    "323": "Mercado Pago",
+    "336": "C6 Bank",
+    "341": "Itaú",
+    "380": "PicPay",
+    "389": "Mercantil do Brasil",
+    "403": "Cora",
+    "422": "Safra",
+    "655": "Banco Votorantim",
+    "748": "Sicredi",
+    "756": "Sicoob"
+  };
+  function bankBarcode(b, today2) {
+    if (b[3] !== "9") return null;
+    if (mod11Bank(b.slice(0, 4) + b.slice(5)) !== +b[4]) return null;
+    const value = parseInt(b.slice(9, 19), 10);
+    return { type: "bank", barcode: b, amount: value > 0 ? value : null, due: dueFromFactor(parseInt(b.slice(5, 9), 10), today2), bank: BANKS[b.slice(0, 3)] || null, segment: null };
+  }
+  function bankLine(d, today2) {
+    if (mod10(d.slice(0, 9)) !== +d[9] || mod10(d.slice(10, 20)) !== +d[20] || mod10(d.slice(21, 31)) !== +d[31]) return null;
+    return bankBarcode(d.slice(0, 4) + d[32] + d.slice(33, 47) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31), today2);
+  }
+  function utilityDv(ident, s) {
+    return ident === "6" || ident === "7" ? mod10(s) : ident === "8" || ident === "9" ? mod11Utility(s) : null;
+  }
+  function utilityBarcode(b) {
+    const dv = utilityDv(b[2], b.slice(0, 3) + b.slice(4));
+    if (dv == null || dv !== +b[3]) return null;
+    const value = b[2] === "6" || b[2] === "8" ? parseInt(b.slice(4, 15), 10) : 0;
+    return { type: "utility", barcode: b, amount: value > 0 ? value : null, due: null, bank: null, segment: SEGMENTS[b[1]] || null };
+  }
+  function utilityLine(d) {
+    let bc = "";
+    for (let i = 0; i < 4; i++) {
+      const bl = d.slice(i * 12, i * 12 + 12), dv = utilityDv(d[2], bl.slice(0, 11));
+      if (dv == null || dv !== +bl[11]) return null;
+      bc += bl.slice(0, 11);
+    }
+    return utilityBarcode(bc);
+  }
+  function parseBoleto(input2, today2) {
+    const d = digitsOf(input2);
+    if (d.length === 47) return bankLine(d, today2);
+    if (d.length === 48) return d[0] === "8" ? utilityLine(d) : null;
+    if (d.length === 44) return d[0] === "8" ? utilityBarcode(d) : bankBarcode(d, today2);
+    return null;
+  }
+  function crc16(s) {
+    let crc = 65535;
+    for (const b of new TextEncoder().encode(s)) {
+      crc ^= b << 8;
+      for (let k = 0; k < 8; k++) crc = crc & 32768 ? (crc << 1 ^ 4129) & 65535 : crc << 1 & 65535;
+    }
+    return crc.toString(16).toUpperCase().padStart(4, "0");
+  }
+  function tlv(s) {
+    const out = {};
+    let i = 0;
+    while (i < s.length) {
+      if (i + 4 > s.length) return null;
+      const id = s.slice(i, i + 2), len = +s.slice(i + 2, i + 4);
+      if (!/^\d\d$/.test(s.slice(i + 2, i + 4)) || i + 4 + len > s.length) return null;
+      out[id] = s.slice(i + 4, i + 4 + len);
+      i += 4 + len;
+    }
+    return out;
+  }
+  function parsePix(input2) {
+    const s = String(input2 ?? "").trim();
+    if (!s.startsWith("000201")) return null;
+    const at = s.length - 8;
+    if (at < 6 || s.slice(at, at + 4) !== "6304") return null;
+    if (crc16(s.slice(0, at + 4)) !== s.slice(at + 4).toUpperCase()) return null;
+    const tags = tlv(s);
+    if (!tags || !tags["26"]) return null;
+    const sub = tlv(tags["26"]);
+    if (!sub || String(sub["00"] || "").toLowerCase() !== "br.gov.bcb.pix") return null;
+    let amount = null;
+    const a = tags["54"];
+    if (a && /^\d{1,13}(\.\d{1,2})?$/.test(a)) {
+      const [w, f2 = ""] = a.split(".");
+      amount = parseInt(w, 10) * 100 + parseInt((f2 + "00").slice(0, 2), 10);
+    }
+    return { amount: amount > 0 ? amount : null, name: (tags["59"] || "").trim() || null, city: (tags["60"] || "").trim() || null, dynamic: "25" in sub };
+  }
+  var short = (s) => {
+    const t = String(s).replace(/\s+/g, " ").trim();
+    return t.length > 90 ? t.slice(0, 87) + "…" : t;
+  };
+  var fold = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "");
+  var fromPixInfo = (p, raw) => ({ amount: p.amount != null ? { value: p.amount, source: "pix", excerpt: short(raw) } : null, due: null, payee: p.name, segment: null, dynamicPix: p.dynamic && p.amount == null });
+  var fromBoletoInfo = (b, raw) => ({
+    amount: b.amount != null ? { value: b.amount, source: "boleto", excerpt: short(raw) } : null,
+    due: b.due ? { value: b.due, source: "boleto", excerpt: short(raw) } : null,
+    payee: b.bank,
+    segment: b.segment,
+    dynamicPix: false
+  });
+  var isEmptyBill = (i) => !i.amount && !i.due;
+  function billFromCode(input2, today2) {
+    const t = String(input2 ?? "").trim();
+    const p = parsePix(t) || parsePix(t.replace(/[\r\n]/g, ""));
+    if (p) return fromPixInfo(p, t);
+    const b = parseBoleto(t, today2);
+    return b ? fromBoletoInfo(b, t) : null;
+  }
+  var CODE_RUN = /\d[\d .-]{41,80}\d/g;
+  function findBoleto(text, today2) {
+    let best = null;
+    for (const m3 of text.replace(/\n/g, " ").matchAll(CODE_RUN)) {
+      const d = digitsOf(m3[0]);
+      for (const len of [47, 48, 44]) {
+        for (let st2 = 0; st2 + len <= d.length; st2++) {
+          const b = parseBoleto(d.slice(st2, st2 + len), today2);
+          if (!b) continue;
+          const info = fromBoletoInfo(b, m3[0].trim());
+          if (info.amount) return info;
+          if (!best) best = info;
+        }
+      }
+    }
+    return best;
+  }
+  function findPix(text) {
+    for (const v of [text.replace(/[\r\n]/g, ""), text.replace(/\s/g, "")]) {
+      let from = 0;
+      for (; ; ) {
+        const i = v.indexOf("000201", from);
+        if (i < 0) break;
+        for (let k = v.indexOf("6304", i); k >= 0 && k + 8 <= v.length; k = v.indexOf("6304", k + 1)) {
+          const cand = v.slice(i, k + 8), p = parsePix(cand);
+          if (p) return fromPixInfo(p, cand);
+        }
+        from = i + 6;
+      }
+    }
+    return null;
+  }
+  var MONEY = /(?<![\d,.])(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)/g;
+  var AMOUNT_LABELS = [
+    ["total desta fatura", 100],
+    ["total da fatura", 100],
+    ["valor total da fatura", 100],
+    ["total da sua fatura", 100],
+    ["valor da fatura", 95],
+    ["valor total a pagar", 95],
+    ["total a pagar", 90],
+    ["valor a pagar", 90],
+    ["valor do documento", 85],
+    ["valor cobrado", 80],
+    ["pagamento total", 80],
+    ["valor total", 60],
+    ["total geral", 60]
+  ];
+  var AMOUNT_SKIP = ["minimo", "limite", "anterior", "parcelamento", "parcelar", "juros", "encargo", "multa", "iof", "cet ", "rotativo", "disponivel", "saque", "desconto", "proxima", "proximo"];
+  var skips = (s) => AMOUNT_SKIP.some((w) => s.includes(w));
+  var moneyAt = (s, from) => {
+    MONEY.lastIndex = Math.min(from, s.length);
+    const m3 = MONEY.exec(s);
+    return m3;
+  };
+  var moneyOf = (m3) => parseInt(m3[1].replace(/\./g, ""), 10) * 100 + parseInt(m3[2], 10);
+  function findAmount(lines) {
+    let best = null, bestW = -1;
+    const norm = lines.map(fold);
+    norm.forEach((l, i) => {
+      for (const [label, w] of AMOUNT_LABELS) {
+        if (w <= bestW) continue;
+        const at = l.indexOf(label);
+        if (at < 0) continue;
+        if (skips(l.slice(Math.max(0, at - 25), at))) continue;
+        const end = at + label.length;
+        const same = moneyAt(l, end);
+        let v = null;
+        if (same) {
+          if (!skips(l.slice(end, same.index))) v = [moneyOf(same), lines[i]];
+        } else for (let k = 1; k <= 2 && !v; k++) {
+          const n = norm[i + k];
+          if (n == null) break;
+          const m3 = moneyAt(n, 0);
+          if (!m3) continue;
+          if (!skips(n.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
+        }
+        if (v && v[0] > 0) {
+          best = { value: v[0], source: "text", excerpt: short(v[1]) };
+          bestW = w;
+        }
+      }
+    });
+    return best;
+  }
+  var DUE_LABELS = ["data de vencimento", "vencimento", "vence em", "pague ate", "pagar ate", "pagamento ate"];
+  var NUM_DATE = /(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/;
+  var MONTH_ABBR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  var NAME_DATE = /(?<!\d)(\d{1,2})(?:\s+de)?\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:(?:\s+de)?\s+(\d{4}))?/;
+  function safeDate(y, m3, d) {
+    if (!(y >= 2e3 && y <= 2100 && m3 >= 1 && m3 <= 12 && d >= 1)) return null;
+    if (d > ymLen(y * 12 + m3 - 1)) return null;
+    return `${y}-${pad2(m3)}-${pad2(d)}`;
+  }
+  function dateIn(s, today2) {
+    const f2 = fold(s), a = NUM_DATE.exec(f2), b = NAME_DATE.exec(f2);
+    const first = a && (!b || a.index <= b.index) ? a : b;
+    if (!first) return null;
+    if (first === a) {
+      let y = +a[3];
+      if (y < 100) y += 2e3;
+      return safeDate(y, +a[2], +a[1]);
+    }
+    const m3 = MONTH_ABBR.indexOf(b[2]) + 1, d = +b[1];
+    if (b[3]) return safeDate(+b[3], m3, d);
+    const y0 = +today2.slice(0, 4), min = fromDayNum(dayNum(today2) - 60);
+    for (const y of [y0 - 1, y0, y0 + 1]) {
+      const c = safeDate(y, m3, d);
+      if (c && c >= min) return c;
+    }
+    return null;
+  }
+  function findDue(lines, today2) {
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i], l = fold(raw);
+      for (const label of DUE_LABELS) {
+        const at = l.indexOf(label);
+        if (at < 0) continue;
+        const before = l.slice(Math.max(0, at - 25), at);
+        if (before.includes("proxim") || before.includes("anterior") || l.slice(at).startsWith(label + " da fatura anterior")) break;
+        const d0 = dateIn(l.slice(at + label.length), today2);
+        if (d0) return { value: d0, source: "text", excerpt: short(raw) };
+        for (let k = 1; k <= 2; k++) {
+          const n = lines[i + k];
+          if (n == null) break;
+          if (fold(n).includes("proxim")) break;
+          const d = dateIn(n, today2);
+          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n) };
+        }
+        break;
+      }
+    }
+    return null;
+  }
+  function billFromText(text, today2) {
+    const lines = String(text).split("\n").map((l) => l.replace(/ /g, " ").replace(/[ \t]+/g, " ").trim()).filter(Boolean);
+    const boleto = findBoleto(String(text), today2);
+    const pix = boleto?.amount ? null : findPix(String(text));
+    const amount = boleto?.amount || pix?.amount || findAmount(lines);
+    const due2 = boleto?.due || findDue(lines, today2);
+    return { amount, due: due2, payee: pix?.payee || boleto?.payee || null, segment: boleto?.segment || null, dynamicPix: !!pix?.dynamicPix && !amount };
+  }
+  var BillMatch = {
+    /** mês da fatura do cartão que vence no mês de [due]; sem vencimento, a fatura em aberto (ou a do mês) */
+    invoiceYm(s, c, due2, today2) {
+      if (due2) {
+        const target = ymOf(due2);
+        for (const ym of [target, target - 1, target - 2]) if (ymOf(Finance.invoiceDue(c, ym)) === target) return ym;
+      }
+      return Finance.cardStatus(s, c, today2).current?.ym ?? Finance.invoiceYm(c, today2);
+    },
+    /** total da fatura [ym] no Finan+ (compras do cartão naquele mês de fatura) */
+    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.invoiceYm(c, t.date) === ym).reduce((n, t) => n + t.value, 0),
+    /** data de uma compra que cai na fatura [ym]: o dia do fechamento */
+    dateInInvoice: (c, ym) => Finance.invoiceClose(c, ym)
+  };
+
+  // js/donation.js
+  var PIX_KEY = "a8b51a52-a28e-4bba-91e7-c97255589217";
+  var PIX_NAME = "Finan Plus";
+  var PIX_CITY = "Brasil";
+  var ascii = (s) => String(s).normalize("NFD").replace(/\p{M}+/gu, "").replace(/[^A-Za-z0-9 .-]/g, "").trim();
+  var f = (id, v) => id + String(v.length).padStart(2, "0") + v;
+  function pixCode(key = PIX_KEY, name = PIX_NAME, city = PIX_CITY) {
+    const body = f("00", "01") + f("26", f("00", "br.gov.bcb.pix") + f("01", key)) + f("52", "0000") + f("53", "986") + f("58", "BR") + f("59", ascii(name).slice(0, 25)) + f("60", ascii(city).slice(0, 15)) + f("62", f("05", "***")) + "6304";
+    return body + crc16(body);
+  }
+  var QR_SIZE = 49;
+  var QR_ROWS = [
+    "1fc82c006b17f",
+    "1044f5fac5741",
+    "1757ecb55a35d",
+    "1755aed22d25d",
+    "175e54fdeb85d",
+    "105fcac60cc41",
+    "1fd555555557f",
+    "0013e84570300",
+    "17c2ef7e0357c",
+    "111e50b07ba42",
+    "114c10dfa5781",
+    "021a37119a37b",
+    "14cb2474231c7",
+    "0629fb405826a",
+    "19e8f5ff35e99",
+    "13a1af6a8ab39",
+    "0173cd9535745",
+    "1329bab39b0da",
+    "15fd5a3d75e09",
+    "050831ad56038",
+    "12f05354ad145",
+    "05bb28acd324a",
+    "1df43cfc3fdfd",
+    "1d17ccc5f2319",
+    "115737d6c555d",
+    "1f1d00c66bb1a",
+    "11f2027f9c7f5",
+    "0f9452d35808b",
+    "14f35e104b675",
+    "170f80a2d1882",
+    "03e0fa42eb165",
+    "118350ac6a029",
+    "094ab1a2c9f77",
+    "15358ad86930a",
+    "17e58f92cbf79",
+    "1b8e305d52088",
+    "007f67a0253f7",
+    "1db2b092603c6",
+    "08ed20611dd61",
+    "0e2f38bdf6001",
+    "1c79f77ec1bfd",
+    "001c20c473318",
+    "1fc50dd48e55b",
+    "1054b8c57211b",
+    "175474fc6d7f5",
+    "1752f763f3bf9",
+    "1754ad993da08",
+    "1048a73286359",
+    "1fd513193d387"
+  ];
+  var qrDark = (x, y) => (BigInt("0x" + QR_ROWS[y]) >> BigInt(QR_SIZE - 1 - x) & 1n) === 1n;
+  function qrSvg(label = "QR Code do Pix para apoiar o Finan+") {
+    let d = "";
+    for (let y = 0; y < QR_SIZE; y++) for (let x = 0; x < QR_SIZE; x++) if (qrDark(x, y)) d += `M${x} ${y}h1v1h-1z`;
+    const s = QR_SIZE + 8;
+    return `<svg class="pixQr" xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 ${s} ${s}" shape-rendering="crispEdges" role="img" aria-label="${label}"><rect x="-4" y="-4" width="${s}" height="${s}" fill="#fff"/><path fill="#000" d="${d}"/></svg>`;
   }
 
   // js/calendar.js
@@ -1411,12 +1845,12 @@
     label(from, to) {
       const ym = Period.fullMonth(from, to);
       if (ym != null) return MonthCalendar.monthTitle(ym);
-      const f = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+      const f2 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
       if (!from && !to) return "Todo o período";
-      if (!from) return `Até ${f(to)}`;
-      if (!to) return `Desde ${f(from)}`;
-      if (from === to) return f(from);
-      return `${f(from)} a ${f(to)}`;
+      if (!from) return `Até ${f2(to)}`;
+      if (!to) return `Desde ${f2(from)}`;
+      if (from === to) return f2(from);
+      return `${f2(from)} a ${f2(to)}`;
     },
     /** setas ‹ ›: anda um mês inteiro; um período livre vai para o mês vizinho de onde começa (ou de hoje) */
     shift(from, to, delta, today2) {
@@ -1482,7 +1916,7 @@
     }
     return m3;
   }
-  var byDesc = (f) => (a, b) => f(b) - f(a);
+  var byDesc = (f2) => (a, b) => f2(b) - f2(a);
   var Text = {
     /** Palavras sem significado para classificar (artigos, preposições e "ruído" de extrato bancário). */
     STOP: /* @__PURE__ */ new Set([
@@ -2025,8 +2459,8 @@
   var isDigits = (w) => /^\d+$/.test(w);
   var per = (from, to, label) => ({ from, to, label });
   function period(w, today2, used) {
-    const f = ` ${w.join(" ")} `, has = (...p) => p.some((x) => f.includes(` ${x} `)), ym = ymOf(today2), year = ymYear(ym);
-    const m3 = / ultimos (\d{1,3}) dias /.exec(f);
+    const f2 = ` ${w.join(" ")} `, has = (...p) => p.some((x) => f2.includes(` ${x} `)), ym = ymOf(today2), year = ymYear(ym);
+    const m3 = / ultimos (\d{1,3}) dias /.exec(f2);
     if (m3) {
       const n = Math.min(366, Math.max(1, +m3[1]));
       used.add(m3[1]);
@@ -2071,9 +2505,9 @@
   }
   var Ask = {
     parse(question, s, today2) {
-      const f = Text.fold(question), words = f.split(" ").filter(Boolean), set = new Set(words), used = /* @__PURE__ */ new Set();
+      const f2 = Text.fold(question), words = f2.split(" ").filter(Boolean), set = new Set(words), used = /* @__PURE__ */ new Set();
       let category = null, catKind = null;
-      const padded = ` ${f} `;
+      const padded = ` ${f2} `;
       for (const k of ["income", "expense"]) for (const c of s.cats[k]) {
         const fc = Text.fold(c);
         if (fc && padded.includes(` ${fc} `) && (category == null || fc.length > Text.fold(category).length)) {
@@ -3961,8 +4395,8 @@ Public License instead of this License.  But first, please read
     const listEl = d.querySelector(".pickList");
     const fold3 = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
     const draw = (q) => {
-      const f = fold3(q || "").trim();
-      const items = o.options.filter((x) => !f || fold3(x.label).includes(f));
+      const f2 = fold3(q || "").trim();
+      const items = o.options.filter((x) => !f2 || fold3(x.label).includes(f2));
       let lastGroup = null;
       listEl.innerHTML = items.length ? items.map((x) => {
         const head = x.group && x.group !== lastGroup ? `<h4 class="pickGroup">${esc(x.group)}</h4>` : "";
@@ -4000,7 +4434,7 @@ Public License instead of this License.  But first, please read
   }
 
   // js/ctx.js
-  var APP_VERSION = "1.7.0";
+  var APP_VERSION = "1.8.0";
   var ctx = {
     state: null,
     // dados (AppState do core)
@@ -4063,8 +4497,8 @@ Public License instead of this License.  But first, please read
     if (cat === CARD_PAYMENT_CAT) return "credit-card";
     const k = Text.fold(String(cat ?? "").replace(/(\d)\s?[°˚ºª]/g, "$1o")).trim();
     const key = `|${k}|`;
-    const f = CAT_ICONS.find(([, names]) => names.includes(key));
-    if (f) return f[0];
+    const f2 = CAT_ICONS.find(([, names]) => names.includes(key));
+    if (f2) return f2[0];
     if (/emprestimo|financiamento|divida/.test(k)) return "account-balance";
     if (/cartao|fatura/.test(k)) return "credit-card";
     if (/salario/.test(k)) return k.startsWith("13") ? "redeem" : "payments";
@@ -4080,10 +4514,10 @@ Public License instead of this License.  But first, please read
      * { income, expense, left, months } — months = quantos meses entraram (0 = sem histórico).
      */
     base(s, today2) {
-      const flows = [1, 2, 3].map((i) => Finance.monthFlow(s, ymOf(today2) - i)).filter((f) => f.income > 0 || f.expense > 0);
+      const flows = [1, 2, 3].map((i) => Finance.monthFlow(s, ymOf(today2) - i)).filter((f2) => f2.income > 0 || f2.expense > 0);
       if (!flows.length) return mkBase(0, 0, 0);
       const n = flows.length;
-      return mkBase(Math.round(flows.reduce((a, f) => a + f.income, 0) / n), Math.round(flows.reduce((a, f) => a + f.expense, 0) / n), n);
+      return mkBase(Math.round(flows.reduce((a, f2) => a + f2.income, 0) / n), Math.round(flows.reduce((a, f2) => a + f2.expense, 0) / n), n);
     },
     mkBase: (income, expense, months = 0) => mkBase(income, expense, months),
     /** guardar perMonth por months meses */
@@ -4292,8 +4726,8 @@ Public License instead of this License.  But first, please read
   function niceStep(max, ticks = 4) {
     if (max <= 0) return 1e4;
     const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
-    const f = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
-    return Math.max(Math.round(f * mag), 100);
+    const f2 = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    return Math.max(Math.round(f2 * mag), 100);
   }
   var reportFileName = (from, to) => `relatorio-finan-plus-${from}-a-${to}.pdf`;
   var PRESETS = [["mes", "Este mês"], ["anterior", "Mês passado"], ["ano", "Este ano"], ["12m", "12 meses"], ["tudo", "Tudo"]];
@@ -4878,320 +5312,6 @@ ${xref}
     return { bytes, pages: pen.pages };
   }
 
-  // js/bill.js
-  var SOURCE_LABEL = { boleto: "código do boleto", pix: "Pix copia e cola", text: "texto da fatura" };
-  var digitsOf = (s) => String(s ?? "").replace(/\D/g, "");
-  function mod10(s) {
-    let sum4 = 0, w = 2;
-    for (let i = s.length - 1; i >= 0; i--) {
-      let p = +s[i] * w;
-      if (p > 9) p = Math.floor(p / 10) + p % 10;
-      sum4 += p;
-      w = w === 2 ? 1 : 2;
-    }
-    return (10 - sum4 % 10) % 10;
-  }
-  function weighted11(s) {
-    let sum4 = 0, w = 2;
-    for (let i = s.length - 1; i >= 0; i--) {
-      sum4 += +s[i] * w;
-      w = w === 9 ? 2 : w + 1;
-    }
-    return sum4;
-  }
-  var mod11Bank = (s) => {
-    const dv = 11 - weighted11(s) % 11;
-    return dv === 0 || dv === 10 || dv === 11 ? 1 : dv;
-  };
-  var mod11Utility = (s) => {
-    const r = weighted11(s) % 11;
-    return r === 0 || r === 1 ? 0 : 11 - r;
-  };
-  var OLD_BASE = dayNum("1997-10-07");
-  var NEW_BASE = dayNum("2022-05-29");
-  function dueFromFactor(factor, today2) {
-    if (!(factor > 0)) return null;
-    const t = dayNum(today2), a = OLD_BASE + factor, b = NEW_BASE + factor;
-    return fromDayNum(Math.abs(a - t) <= Math.abs(b - t) ? a : b);
-  }
-  var SEGMENTS = { 1: "Prefeitura", 2: "Água e esgoto", 3: "Energia elétrica e gás", 4: "Telefone e internet", 5: "Órgão do governo", 6: "Carnê ou cobrança", 7: "Multa de trânsito" };
-  var BANKS = {
-    "001": "Banco do Brasil",
-    "004": "Banco do Nordeste",
-    "021": "Banestes",
-    "033": "Santander",
-    "041": "Banrisul",
-    "070": "BRB",
-    "077": "Inter",
-    "104": "Caixa",
-    "197": "Stone",
-    "208": "BTG Pactual",
-    "212": "Banco Original",
-    "237": "Bradesco",
-    "260": "Nubank",
-    "290": "PagBank",
-    "323": "Mercado Pago",
-    "336": "C6 Bank",
-    "341": "Itaú",
-    "380": "PicPay",
-    "389": "Mercantil do Brasil",
-    "403": "Cora",
-    "422": "Safra",
-    "655": "Banco Votorantim",
-    "748": "Sicredi",
-    "756": "Sicoob"
-  };
-  function bankBarcode(b, today2) {
-    if (b[3] !== "9") return null;
-    if (mod11Bank(b.slice(0, 4) + b.slice(5)) !== +b[4]) return null;
-    const value = parseInt(b.slice(9, 19), 10);
-    return { type: "bank", barcode: b, amount: value > 0 ? value : null, due: dueFromFactor(parseInt(b.slice(5, 9), 10), today2), bank: BANKS[b.slice(0, 3)] || null, segment: null };
-  }
-  function bankLine(d, today2) {
-    if (mod10(d.slice(0, 9)) !== +d[9] || mod10(d.slice(10, 20)) !== +d[20] || mod10(d.slice(21, 31)) !== +d[31]) return null;
-    return bankBarcode(d.slice(0, 4) + d[32] + d.slice(33, 47) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31), today2);
-  }
-  function utilityDv(ident, s) {
-    return ident === "6" || ident === "7" ? mod10(s) : ident === "8" || ident === "9" ? mod11Utility(s) : null;
-  }
-  function utilityBarcode(b) {
-    const dv = utilityDv(b[2], b.slice(0, 3) + b.slice(4));
-    if (dv == null || dv !== +b[3]) return null;
-    const value = b[2] === "6" || b[2] === "8" ? parseInt(b.slice(4, 15), 10) : 0;
-    return { type: "utility", barcode: b, amount: value > 0 ? value : null, due: null, bank: null, segment: SEGMENTS[b[1]] || null };
-  }
-  function utilityLine(d) {
-    let bc = "";
-    for (let i = 0; i < 4; i++) {
-      const bl = d.slice(i * 12, i * 12 + 12), dv = utilityDv(d[2], bl.slice(0, 11));
-      if (dv == null || dv !== +bl[11]) return null;
-      bc += bl.slice(0, 11);
-    }
-    return utilityBarcode(bc);
-  }
-  function parseBoleto(input2, today2) {
-    const d = digitsOf(input2);
-    if (d.length === 47) return bankLine(d, today2);
-    if (d.length === 48) return d[0] === "8" ? utilityLine(d) : null;
-    if (d.length === 44) return d[0] === "8" ? utilityBarcode(d) : bankBarcode(d, today2);
-    return null;
-  }
-  function crc16(s) {
-    let crc = 65535;
-    for (const b of new TextEncoder().encode(s)) {
-      crc ^= b << 8;
-      for (let k = 0; k < 8; k++) crc = crc & 32768 ? (crc << 1 ^ 4129) & 65535 : crc << 1 & 65535;
-    }
-    return crc.toString(16).toUpperCase().padStart(4, "0");
-  }
-  function tlv(s) {
-    const out = {};
-    let i = 0;
-    while (i < s.length) {
-      if (i + 4 > s.length) return null;
-      const id = s.slice(i, i + 2), len = +s.slice(i + 2, i + 4);
-      if (!/^\d\d$/.test(s.slice(i + 2, i + 4)) || i + 4 + len > s.length) return null;
-      out[id] = s.slice(i + 4, i + 4 + len);
-      i += 4 + len;
-    }
-    return out;
-  }
-  function parsePix(input2) {
-    const s = String(input2 ?? "").trim();
-    if (!s.startsWith("000201")) return null;
-    const at = s.length - 8;
-    if (at < 6 || s.slice(at, at + 4) !== "6304") return null;
-    if (crc16(s.slice(0, at + 4)) !== s.slice(at + 4).toUpperCase()) return null;
-    const tags = tlv(s);
-    if (!tags || !tags["26"]) return null;
-    const sub = tlv(tags["26"]);
-    if (!sub || String(sub["00"] || "").toLowerCase() !== "br.gov.bcb.pix") return null;
-    let amount = null;
-    const a = tags["54"];
-    if (a && /^\d{1,13}(\.\d{1,2})?$/.test(a)) {
-      const [w, f = ""] = a.split(".");
-      amount = parseInt(w, 10) * 100 + parseInt((f + "00").slice(0, 2), 10);
-    }
-    return { amount: amount > 0 ? amount : null, name: (tags["59"] || "").trim() || null, city: (tags["60"] || "").trim() || null, dynamic: "25" in sub };
-  }
-  var short = (s) => {
-    const t = String(s).replace(/\s+/g, " ").trim();
-    return t.length > 90 ? t.slice(0, 87) + "…" : t;
-  };
-  var fold = (s) => s.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "");
-  var fromPixInfo = (p, raw) => ({ amount: p.amount != null ? { value: p.amount, source: "pix", excerpt: short(raw) } : null, due: null, payee: p.name, segment: null, dynamicPix: p.dynamic && p.amount == null });
-  var fromBoletoInfo = (b, raw) => ({
-    amount: b.amount != null ? { value: b.amount, source: "boleto", excerpt: short(raw) } : null,
-    due: b.due ? { value: b.due, source: "boleto", excerpt: short(raw) } : null,
-    payee: b.bank,
-    segment: b.segment,
-    dynamicPix: false
-  });
-  var isEmptyBill = (i) => !i.amount && !i.due;
-  function billFromCode(input2, today2) {
-    const t = String(input2 ?? "").trim();
-    const p = parsePix(t) || parsePix(t.replace(/[\r\n]/g, ""));
-    if (p) return fromPixInfo(p, t);
-    const b = parseBoleto(t, today2);
-    return b ? fromBoletoInfo(b, t) : null;
-  }
-  var CODE_RUN = /\d[\d .-]{41,80}\d/g;
-  function findBoleto(text, today2) {
-    let best = null;
-    for (const m3 of text.replace(/\n/g, " ").matchAll(CODE_RUN)) {
-      const d = digitsOf(m3[0]);
-      for (const len of [47, 48, 44]) {
-        for (let st2 = 0; st2 + len <= d.length; st2++) {
-          const b = parseBoleto(d.slice(st2, st2 + len), today2);
-          if (!b) continue;
-          const info = fromBoletoInfo(b, m3[0].trim());
-          if (info.amount) return info;
-          if (!best) best = info;
-        }
-      }
-    }
-    return best;
-  }
-  function findPix(text) {
-    for (const v of [text.replace(/[\r\n]/g, ""), text.replace(/\s/g, "")]) {
-      let from = 0;
-      for (; ; ) {
-        const i = v.indexOf("000201", from);
-        if (i < 0) break;
-        for (let k = v.indexOf("6304", i); k >= 0 && k + 8 <= v.length; k = v.indexOf("6304", k + 1)) {
-          const cand = v.slice(i, k + 8), p = parsePix(cand);
-          if (p) return fromPixInfo(p, cand);
-        }
-        from = i + 6;
-      }
-    }
-    return null;
-  }
-  var MONEY = /(?<![\d,.])(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+),(\d{2})(?!\d)/g;
-  var AMOUNT_LABELS = [
-    ["total desta fatura", 100],
-    ["total da fatura", 100],
-    ["valor total da fatura", 100],
-    ["total da sua fatura", 100],
-    ["valor da fatura", 95],
-    ["valor total a pagar", 95],
-    ["total a pagar", 90],
-    ["valor a pagar", 90],
-    ["valor do documento", 85],
-    ["valor cobrado", 80],
-    ["pagamento total", 80],
-    ["valor total", 60],
-    ["total geral", 60]
-  ];
-  var AMOUNT_SKIP = ["minimo", "limite", "anterior", "parcelamento", "parcelar", "juros", "encargo", "multa", "iof", "cet ", "rotativo", "disponivel", "saque", "desconto", "proxima", "proximo"];
-  var skips = (s) => AMOUNT_SKIP.some((w) => s.includes(w));
-  var moneyAt = (s, from) => {
-    MONEY.lastIndex = Math.min(from, s.length);
-    const m3 = MONEY.exec(s);
-    return m3;
-  };
-  var moneyOf = (m3) => parseInt(m3[1].replace(/\./g, ""), 10) * 100 + parseInt(m3[2], 10);
-  function findAmount(lines) {
-    let best = null, bestW = -1;
-    const norm = lines.map(fold);
-    norm.forEach((l, i) => {
-      for (const [label, w] of AMOUNT_LABELS) {
-        if (w <= bestW) continue;
-        const at = l.indexOf(label);
-        if (at < 0) continue;
-        if (skips(l.slice(Math.max(0, at - 25), at))) continue;
-        const end = at + label.length;
-        const same = moneyAt(l, end);
-        let v = null;
-        if (same) {
-          if (!skips(l.slice(end, same.index))) v = [moneyOf(same), lines[i]];
-        } else for (let k = 1; k <= 2 && !v; k++) {
-          const n = norm[i + k];
-          if (n == null) break;
-          const m3 = moneyAt(n, 0);
-          if (!m3) continue;
-          if (!skips(n.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
-        }
-        if (v && v[0] > 0) {
-          best = { value: v[0], source: "text", excerpt: short(v[1]) };
-          bestW = w;
-        }
-      }
-    });
-    return best;
-  }
-  var DUE_LABELS = ["data de vencimento", "vencimento", "vence em", "pague ate", "pagar ate", "pagamento ate"];
-  var NUM_DATE = /(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/;
-  var MONTH_ABBR = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-  var NAME_DATE = /(?<!\d)(\d{1,2})(?:\s+de)?\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:(?:\s+de)?\s+(\d{4}))?/;
-  function safeDate(y, m3, d) {
-    if (!(y >= 2e3 && y <= 2100 && m3 >= 1 && m3 <= 12 && d >= 1)) return null;
-    if (d > ymLen(y * 12 + m3 - 1)) return null;
-    return `${y}-${pad2(m3)}-${pad2(d)}`;
-  }
-  function dateIn(s, today2) {
-    const f = fold(s), a = NUM_DATE.exec(f), b = NAME_DATE.exec(f);
-    const first = a && (!b || a.index <= b.index) ? a : b;
-    if (!first) return null;
-    if (first === a) {
-      let y = +a[3];
-      if (y < 100) y += 2e3;
-      return safeDate(y, +a[2], +a[1]);
-    }
-    const m3 = MONTH_ABBR.indexOf(b[2]) + 1, d = +b[1];
-    if (b[3]) return safeDate(+b[3], m3, d);
-    const y0 = +today2.slice(0, 4), min = fromDayNum(dayNum(today2) - 60);
-    for (const y of [y0 - 1, y0, y0 + 1]) {
-      const c = safeDate(y, m3, d);
-      if (c && c >= min) return c;
-    }
-    return null;
-  }
-  function findDue(lines, today2) {
-    for (let i = 0; i < lines.length; i++) {
-      const raw = lines[i], l = fold(raw);
-      for (const label of DUE_LABELS) {
-        const at = l.indexOf(label);
-        if (at < 0) continue;
-        const before = l.slice(Math.max(0, at - 25), at);
-        if (before.includes("proxim") || before.includes("anterior") || l.slice(at).startsWith(label + " da fatura anterior")) break;
-        const d0 = dateIn(l.slice(at + label.length), today2);
-        if (d0) return { value: d0, source: "text", excerpt: short(raw) };
-        for (let k = 1; k <= 2; k++) {
-          const n = lines[i + k];
-          if (n == null) break;
-          if (fold(n).includes("proxim")) break;
-          const d = dateIn(n, today2);
-          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n) };
-        }
-        break;
-      }
-    }
-    return null;
-  }
-  function billFromText(text, today2) {
-    const lines = String(text).split("\n").map((l) => l.replace(/ /g, " ").replace(/[ \t]+/g, " ").trim()).filter(Boolean);
-    const boleto = findBoleto(String(text), today2);
-    const pix = boleto?.amount ? null : findPix(String(text));
-    const amount = boleto?.amount || pix?.amount || findAmount(lines);
-    const due2 = boleto?.due || findDue(lines, today2);
-    return { amount, due: due2, payee: pix?.payee || boleto?.payee || null, segment: boleto?.segment || null, dynamicPix: !!pix?.dynamicPix && !amount };
-  }
-  var BillMatch = {
-    /** mês da fatura do cartão que vence no mês de [due]; sem vencimento, a fatura em aberto (ou a do mês) */
-    invoiceYm(s, c, due2, today2) {
-      if (due2) {
-        const target = ymOf(due2);
-        for (const ym of [target, target - 1, target - 2]) if (ymOf(Finance.invoiceDue(c, ym)) === target) return ym;
-      }
-      return Finance.cardStatus(s, c, today2).current?.ym ?? Finance.invoiceYm(c, today2);
-    },
-    /** total da fatura [ym] no Finan+ (compras do cartão naquele mês de fatura) */
-    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.invoiceYm(c, t.date) === ym).reduce((n, t) => n + t.value, 0),
-    /** data de uma compra que cai na fatura [ym]: o dia do fechamento */
-    dateInInvoice: (c, ym) => Finance.invoiceClose(c, ym)
-  };
-
   // js/billpdf.js
   var MAX_PAGES = 12;
   var MAX_BYTES = 25 * 1024 * 1024;
@@ -5275,9 +5395,9 @@ ${xref}
     <div class="sheetActions single">${btn("Ler código", { submit: true })}</div>
     ${privacy()}</form>`;
     const d = openSheet({ title: "Ler fatura ou boleto", subtitle: "O valor e o vencimento saem do PDF ou do código. Você confere antes de salvar.", body });
-    const f = d.querySelector("#billForm");
-    if (f.cardId) f.cardId.onchange = () => {
-      st2.cardId = f.cardId.value;
+    const f2 = d.querySelector("#billForm");
+    if (f2.cardId) f2.cardId.onchange = () => {
+      st2.cardId = f2.cardId.value;
       st2.vaultFailed = false;
     };
     d.querySelector('[data-act="pick"]').onclick = async () => {
@@ -5288,9 +5408,9 @@ ${xref}
       st2.vaultFailed = false;
       openPdf(st2, null, false);
     };
-    f.onsubmit = (e) => {
+    f2.onsubmit = (e) => {
       e.preventDefault();
-      const info = billFromCode(f.code.value, ctx.today);
+      const info = billFromCode(f2.code.value, ctx.today);
       if (!info) return notice("Código não reconhecido", "Confira se copiou a linha digitável inteira (47 ou 48 números) ou o Pix copia e cola completo. Um número errado não passa na conferência.");
       resultStep(st2, info);
     };
@@ -5345,22 +5465,22 @@ ${xref}
     ${remember ? check("remember", `Lembrar a senha para ${c.name}`, !!st2.remember, { sub: "Fica cifrada só neste aparelho e não vai para o backup. Para esquecer, desmarque aqui ou use “Esquecer senha” no cartão." }) : ""}
     <div class="sheetActions">${btn("Voltar", { act: "back" })}${btn("Abrir", { submit: true, cls: "primary" })}</div></form>`;
     const d = openSheet({ title: "Ler fatura ou boleto", body });
-    const f = d.querySelector("#pwForm");
-    setTimeout(() => f.pw.focus(), 0);
+    const f2 = d.querySelector("#pwForm");
+    setTimeout(() => f2.pw.focus(), 0);
     d.querySelector('[data-act="back"]').onclick = () => {
       st2.bytes = null;
       chooseStep(st2);
     };
-    f.onsubmit = (e) => {
+    f2.onsubmit = (e) => {
       e.preventDefault();
-      const pw = f.pw.value;
+      const pw = f2.pw.value;
       if (!pw) {
-        const p = f.querySelector(".formError");
+        const p = f2.querySelector(".formError");
         p.textContent = "Digite a senha.";
         p.hidden = false;
         return;
       }
-      st2.remember = !!f.remember?.checked;
+      st2.remember = !!f2.remember?.checked;
       openPdf(st2, pw, false);
     };
   }
@@ -5385,12 +5505,12 @@ ${xref}
       <div class="sheetActions">${btn("Ler outra", { act: "again" })}${btn("Salvar como conta a pagar", { submit: true, cls: "primary", id: "saveBill" })}</div>`}
     </form>`;
     const d = openSheet({ title: "Ler fatura ou boleto", subtitle: "Confira e ajuste antes de salvar.", body });
-    const f = d.querySelector("#billRes");
+    const f2 = d.querySelector("#billRes");
     if (c) {
       const cmp8 = d.querySelector("#cmp"), acts = d.querySelector("#cardActs");
       const render2 = () => {
-        const due2 = f.due.value || null, ym = BillMatch.invoiceYm(s, c, due2, today2), app = BillMatch.appTotal(s, c, ym);
-        const bank = Money.parse(f.value.value), diff = bank == null ? null : bank - app, mes = brMonthLabel(ym);
+        const due2 = f2.due.value || null, ym = BillMatch.invoiceYm(s, c, due2, today2), app = BillMatch.appTotal(s, c, ym);
+        const bank = Money.parse(f2.value.value), diff = bank == null ? null : bank - app, mes = brMonthLabel(ym);
         cmp8.innerHTML = `<b>Fatura de ${esc(mes)} · ${esc(c.name)}</b><span>No Finan+: ${money(app)}</span>${bank != null ? `<span>No PDF: ${money(bank)}</span>` : ""}
         <strong class="${diff === 0 ? "ok" : diff < 0 ? "bad" : ""}">${diff == null ? "Informe o valor para comparar." : diff === 0 ? "Confere com as compras lançadas." : diff > 0 && app === 0 ? "Nenhuma compra deste cartão lançada nesta fatura no Finan+." : diff > 0 ? `Faltam ${money(diff)} em compras no Finan+.` : `O Finan+ tem ${money(-diff)} a mais do que o banco. Confira as compras do cartão.`}</strong>`;
         acts.innerHTML = btn("Ler outra", { act: "again" }) + (diff != null && diff > 0 ? btn(app === 0 ? "Lançar a fatura no cartão" : "Lançar a diferença no cartão", { submit: true, cls: "primary" }) : btn("Fechar", { act: "close", cls: "primary" }));
@@ -5399,17 +5519,17 @@ ${xref}
         d.querySelector("#cardHint").textContent = diff > 0 ? `Entra como uma compra na fatura de ${mes}, para o Finan+ bater com o banco.` : "";
         return { ym, app, diff, mes };
       };
-      f.value.oninput = render2;
-      f.due.onchange = render2;
+      f2.value.oninput = render2;
+      f2.due.onchange = render2;
       render2();
-      f.onsubmit = (e) => {
+      f2.onsubmit = (e) => {
         e.preventDefault();
         const { ym, app, diff, mes } = render2();
         if (!(diff > 0)) return;
         const cat = s.cats.expense.find((x) => x.toLowerCase() === "outros") || s.cats.expense[0];
         const draft = {
           kind: "expense",
-          desc: app === 0 ? f.desc.value.trim() || `Fatura ${c.name}` : `Diferença da fatura ${c.name} (${mes})`,
+          desc: app === 0 ? f2.desc.value.trim() || `Fatura ${c.name}` : `Diferença da fatura ${c.name} (${mes})`,
           value: Money.input(diff),
           category: cat,
           date: BillMatch.dateInInvoice(c, ym),
@@ -5424,33 +5544,33 @@ ${xref}
     const hintBox = d.querySelector("#catHint");
     const categorizer = ctx.device?.assistCategory ? new Categorizer(s, "expense", ctx.dict) : null;
     const hint = () => {
-      const g = categorizer && f.desc.value.trim().length >= 2 ? categorizer.suggest(f.desc.value) : null;
-      if (!g || g.category === f.category.value) {
+      const g = categorizer && f2.desc.value.trim().length >= 2 ? categorizer.suggest(f2.desc.value) : null;
+      if (!g || g.category === f2.category.value) {
         hintBox.innerHTML = "";
         return;
       }
       hintBox.innerHTML = `<div class="catHint">${icon("auto-awesome", 16)}<div><b>Sugestão: ${esc(g.category)}</b></div>${btn("Usar", { act: "use-cat", cls: "primary small" })}</div>`;
       hintBox.querySelector('[data-act="use-cat"]').onclick = () => {
-        f.category.value = g.category;
+        f2.category.value = g.category;
         hint();
       };
     };
     const pend = () => {
-      const paid = f.paid.checked;
+      const paid = f2.paid.checked;
       d.querySelector("#saveBill span").textContent = paid ? "Salvar despesa" : "Salvar como conta a pagar";
-      d.querySelector("#pendHint").textContent = !paid && f.due.value ? `Fica pendente até ${brDate(f.due.value)} e entra nos avisos de vencimento.` : "";
+      d.querySelector("#pendHint").textContent = !paid && f2.due.value ? `Fica pendente até ${brDate(f2.due.value)} e entra nos avisos de vencimento.` : "";
     };
-    f.desc.oninput = hint;
-    f.category.onchange = hint;
-    f.paid.onchange = pend;
-    f.due.onchange = pend;
+    f2.desc.oninput = hint;
+    f2.category.onchange = hint;
+    f2.paid.onchange = pend;
+    f2.due.onchange = pend;
     hint();
     pend();
     d.querySelector('[data-act="again"]').onclick = () => chooseStep(st2);
-    f.onsubmit = (e) => {
+    f2.onsubmit = (e) => {
       e.preventDefault();
-      const draft = { kind: "expense", desc: f.desc.value, value: f.value.value, category: f.category.value, date: f.due.value, paid: f.paid.checked, accountId: f.accountId.value };
-      save(Ops.saveTx(ctx.state, null, draft, ctx.today), f.paid.checked ? "Despesa salva" : "Conta a pagar salva");
+      const draft = { kind: "expense", desc: f2.desc.value, value: f2.value.value, category: f2.category.value, date: f2.due.value, paid: f2.paid.checked, accountId: f2.accountId.value };
+      save(Ops.saveTx(ctx.state, null, draft, ctx.today), f2.paid.checked ? "Despesa salva" : "Conta a pagar salva");
     };
   }
   function save(o, msg2) {
@@ -5533,9 +5653,9 @@ ${xref}
      * Histórico: mais recentes primeiro, com busca (nome, observação, participantes), período, pessoa e situação.
      * f = { query, from, to, person, state (OPEN|PARTIAL|SETTLED ou null = todas) }; [person] sem diferenciar maiúsculas.
      */
-    filter(list2, f = {}) {
-      const q = fold2(String(f.query ?? "").trim()), who = fold2(String(f.person ?? "").trim());
-      return list2.filter((e) => (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to) && (!who || e.people.some((p) => fold2(p.name) === who)) && (f.state == null || Shared.summary(e).state === f.state) && (!q || fold2(e.name + " " + e.note + " " + e.people.map((p) => p.name).join(" ")).includes(q))).sort((a, b) => cmp2(b.date, a.date) || cmp2(b.id, a.id));
+    filter(list2, f2 = {}) {
+      const q = fold2(String(f2.query ?? "").trim()), who = fold2(String(f2.person ?? "").trim());
+      return list2.filter((e) => (!f2.from || e.date >= f2.from) && (!f2.to || e.date <= f2.to) && (!who || e.people.some((p) => fold2(p.name) === who)) && (f2.state == null || Shared.summary(e).state === f2.state) && (!q || fold2(e.name + " " + e.note + " " + e.people.map((p) => p.name).join(" ")).includes(q))).sort((a, b) => cmp2(b.date, a.date) || cmp2(b.id, a.id));
     },
     // ---------------- alterações (validadas; o estado só muda com { ok: true, state })
     /**
@@ -5982,10 +6102,10 @@ ${xref}
     c.roundRect(x0, y, x1 - x0, 18, 9);
     c.fill();
     if (st2.toReceive > 0 && st2.received > 0) {
-      const f = Math.min(1, Math.max(0, st2.received / st2.toReceive));
+      const f2 = Math.min(1, Math.max(0, st2.received / st2.toReceive));
       c.fillStyle = GREEN2;
       c.beginPath();
-      c.roundRect(x0, y, (x1 - x0) * f, 18, 9);
+      c.roundRect(x0, y, (x1 - x0) * f2, 18, 9);
       c.fill();
     }
     y += 18 + 46;
@@ -6153,10 +6273,10 @@ ${xref}
       more.setAttribute("aria-expanded", LF.more);
       more.lastChild.textContent = LF.more ? " Menos filtros" : " Período e pessoa";
     };
-    const f = d.querySelector("[name=shFrom]"), t = d.querySelector("[name=shTo]"), p = d.querySelector("[name=shPerson]");
+    const f2 = d.querySelector("[name=shFrom]"), t = d.querySelector("[name=shTo]"), p = d.querySelector("[name=shPerson]");
     const markMore = () => more?.classList.toggle("on", !!(LF.from || LF.to || LF.person));
-    if (f) f.onchange = () => {
-      LF.from = f.value;
+    if (f2) f2.onchange = () => {
+      LF.from = f2.value;
       markMore();
       upd();
     };
@@ -6197,9 +6317,9 @@ ${xref}
       <p class="infoBox">${icon("attach-file", 18)}<span>${old?.receipt ? "Esta despesa tem uma nota ou comprovante anexado no Finan+ Android. Ele continua lá; no navegador não dá para abrir nem trocar o anexo." : "No Finan+ web não dá para anexar a nota fiscal ou o comprovante: o arquivo ficaria fora da criptografia dos dados. Para anexar, use o Finan+ Android."}</span></p></div>
     <div class="sheetActions">${old ? btn("Excluir despesa", { act: "sheet-delete", cls: "danger" }) : ""}${btn(old ? "Salvar alterações" : "Salvar despesa", { submit: true, cls: "primary" })}</div></form>`;
     const d = openSheet({ title: old ? "Editar despesa" : "Nova despesa compartilhada", subtitle: "Quem pagou, quem divide e quanto cada um deve.", body });
-    const f = d.querySelector("#shForm"), rowsBox = d.querySelector("#shRows"), payerBox = d.querySelector("#shPayerWrap"), hint = d.querySelector("#shHint");
+    const f2 = d.querySelector("#shForm"), rowsBox = d.querySelector("#shRows"), payerBox = d.querySelector("#shPayerWrap"), hint = d.querySelector("#shHint");
     const equal = () => {
-      const t = Money.parse(f.total.value);
+      const t = Money.parse(f2.total.value);
       return st2.split === SPLIT.EQUAL && t != null && t > 0 ? Shared.equalShares(t, st2.rows.length) : [];
     };
     const renderPayer = () => {
@@ -6207,7 +6327,7 @@ ${xref}
       payerBox.innerHTML = selectField("payer", "Quem pagou", st2.rows.map((r, i) => [r.id, r.name.trim() || `Pessoa ${i + 1}`, "group"]), st2.payer);
     };
     const renderHint = () => {
-      const t = Money.parse(f.total.value), eq = equal();
+      const t = Money.parse(f2.total.value), eq = equal();
       hint.classList.remove("green", "red");
       if (st2.split === SPLIT.EQUAL) {
         hint.textContent = eq.length ? `${Words.count(st2.rows.length, "pessoa", "pessoas")} · cada uma com ${money(eq.at(-1))}${eq[0] !== eq.at(-1) ? " (os centavos que sobram ficam com a primeira)" : ""}` : "";
@@ -6264,10 +6384,10 @@ ${xref}
     payerBox.addEventListener("change", (e) => {
       if (e.target.name === "payer") st2.payer = e.target.value;
     });
-    f.total.oninput = renderHint;
+    f2.total.oninput = renderHint;
     renderRows();
     let busy = false;
-    f.onsubmit = (e) => {
+    f2.onsubmit = (e) => {
       e.preventDefault();
       if (busy) return;
       busy = true;
@@ -6277,13 +6397,13 @@ ${xref}
       const payerIndex = Math.max(0, st2.rows.findIndex((r) => r.id === st2.payer));
       const before = new Set(list().map((x) => x.id));
       const o = Shared.save(ctx.state, old?.id ?? null, {
-        name: f.name.value,
-        total: f.total.value,
-        date: f.date.value,
+        name: f2.name.value,
+        total: f2.total.value,
+        date: f2.date.value,
         split: st2.split,
         people: st2.rows.map((r) => ({ id: r.id, name: r.name, share: r.share })),
         payerIndex,
-        note: f.note.value,
+        note: f2.note.value,
         receipt: old?.receipt ?? "",
         receiptType: old?.receiptType ?? ""
       });
@@ -6446,11 +6566,11 @@ ${xref}
     ${field("Data do pagamento", input("date", ctx.today, { type: "date", required: true }), { hint: "Pode ser parcial: o restante continua pendente." })}
     <div class="sheetActions">${btn("Voltar", { id: "payBack", cls: "soft" })}${btn("Salvar pagamento", { submit: true, cls: "primary" })}</div></form>`;
     const d = openSheet({ title: "Registrar pagamento", subtitle: `${ps.person.name} devolvendo a ${Shared.payer(e)?.name ?? "quem pagou"} · ${e.name}`, body });
-    const f = d.querySelector("#payForm");
+    const f2 = d.querySelector("#payForm");
     d.querySelector("#payBack").onclick = () => sharedDetail(expenseId);
-    f.onsubmit = (ev) => {
+    f2.onsubmit = (ev) => {
       ev.preventDefault();
-      const o = Shared.addPayment(ctx.state, expenseId, personId, f.value.value, f.date.value);
+      const o = Shared.addPayment(ctx.state, expenseId, personId, f2.value.value, f2.date.value);
       if (!o.ok) return notice(o.title, o.message);
       ctx.replace(o.state);
       toast("Pagamento registrado");
@@ -6991,7 +7111,7 @@ ${xref}
     const dirty = () => ["kind", "amount", "category", "date", "desc", "note", "paid", "accountId", "cardId", "useCard", "refund"].some((k) => st2[k] !== init[k]) || !t && (st2.reps !== 1 || st2.repsMode !== "TOTAL" || st2.recurring);
     const canClose = async () => !dirty() || await ask("Descartar alterações?", "O que você digitou neste formulário será perdido.", { ok: "Descartar", cancel: "Continuar editando", danger: true });
     const isExp = () => st2.kind === "expense";
-    const canCard = () => isExp() && s.cards.length > 0;
+    const canCard = () => isExp() && s.cards.length > 0 && (Features.visible(s, "cartoes") || !!t?.cardId);
     const card2 = () => st2.useCard && canCard();
     const refund = () => st2.refund && card2();
     const title = () => t ? "Editar lançamento" : refund() ? "Estorno no cartão" : isExp() ? "Nova despesa" : "Nova receita";
@@ -7039,7 +7159,7 @@ ${xref}
     <footer class="txFoot"><button type="submit" form="txForm" class="btn primary txSave" id="txSave"></button></footer>
   </div>`;
     const d = openSheet({ raw: true, cls: "txSheet", body, canClose, focus: t ? ".txClose" : "#txAmount" });
-    const f = d.querySelector("#txForm"), amt = d.querySelector("#txAmount"), descEl = d.querySelector("#txDesc");
+    const f2 = d.querySelector("#txForm"), amt = d.querySelector("#txAmount"), descEl = d.querySelector("#txDesc");
     const drawCats = () => {
       const all = choicesOf(st2.kind), cur = TxForm.displayCategory(st2.category);
       const list2 = [...new Set([cur, ...TxForm.recentCategories(s.txs, st2.kind, all, 4), ...all].filter((c) => String(c ?? "").trim()))].slice(0, 4);
@@ -7218,7 +7338,7 @@ ${xref}
       moreBtn.setAttribute("aria-expanded", st2.more);
       moreBtn.classList.toggle("open", st2.more);
     };
-    f.addEventListener("change", (e) => {
+    f2.addEventListener("change", (e) => {
       if (e.target.name === "pay") {
         const v = e.target.value;
         if (v.startsWith("c:")) {
@@ -7248,7 +7368,7 @@ ${xref}
       if (await canClose()) billImportSheet();
     });
     let busy = false;
-    f.onsubmit = (e) => {
+    f2.onsubmit = (e) => {
       e.preventDefault();
       if (busy || !AmountInput.isPositive(st2.amount)) return;
       busy = true;
@@ -7348,15 +7468,15 @@ ${xref}
   function addChoiceSheet() {
     const row2 = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ""}>
     <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 20)}</button>`;
-    const firstCard = ctx.state.cards[0];
+    const firstCard = Features.visible(ctx.state, "cartoes") ? ctx.state.cards[0] : null;
     const d = openSheet({ title: "Adicionar movimentação", subtitle: "Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.", body: `<div class="choiceList">
     ${row2("tx", "expense", "arrow-downward", "out", "Despesa", "Dinheiro que saiu")}
     ${row2("tx", "income", "arrow-upward", "in", "Receita", "Dinheiro que entrou")}
     ${firstCard ? row2("refund", "", "north-east", "", "Estorno no cartão", "Valor devolvido na fatura") : ""}
     ${row2("bill", "", "receipt-long", "", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}
-    ${row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete")}
+    ${Features.visible(ctx.state, "recorrencias") ? row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete") : ""}
     ${row2("transfer", "", "transfer", "", "Transferência entre contas", "Mova dinheiro de uma conta para outra")}
-    ${row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou")}</div>` });
+    ${Features.visible(ctx.state, "compartilhadas") ? row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou") : ""}</div>` });
     d.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => {
       const c = b.dataset.choice;
       if (c === "recurring") recurringEditor();
@@ -7413,7 +7533,7 @@ ${xref}
     </div>
     <div class="sheetActions">${t ? btn("Excluir lançamento", { act: "sheet-delete", cls: "danger" }) : ""}${btn("", { submit: true, cls: "primary", id: "saveBtn" })}</div></form>`;
     const d = openSheet({ title: titleOf(), subtitle: subOf(), body });
-    const f = d.querySelector("#txForm");
+    const f2 = d.querySelector("#txForm");
     const more = d.querySelector("#moreBox"), moreBtn = d.querySelector("#moreBtn");
     const setMore = (open) => {
       more.hidden = !open;
@@ -7426,7 +7546,7 @@ ${xref}
     const sug = () => ctx.device.assistCategory && !isPayment ? categorizers[k] ?? (categorizers[k] = new Categorizer(s, k, ctx.dict)) : null;
     const sync = () => {
       const canCard = k === "expense" && s.cards.length > 0 && !isPayment;
-      const useCard = canCard && f.payMode.value === "card";
+      const useCard = canCard && f2.payMode.value === "card";
       d.querySelector("#payModeWrap").hidden = !canCard;
       d.querySelector("#cardWrap").hidden = !useCard;
       d.querySelector("#accWrap").hidden = useCard;
@@ -7435,31 +7555,31 @@ ${xref}
       d.querySelector("#paidHead").textContent = k === "income" ? "Situação da receita" : "Situação da despesa";
       d.querySelector("#paidYes").textContent = k === "income" ? "Já recebida" : "Já paga";
       d.querySelector("#paidNo").textContent = k === "income" ? "A receber" : "A pagar";
-      f.querySelector(`input[name=paidSel][value="${paid ? 1 : 0}"]`).checked = true;
+      f2.querySelector(`input[name=paidSel][value="${paid ? 1 : 0}"]`).checked = true;
       d.querySelector("#paidNote").textContent = paid ? "O valor será considerado no saldo realizado da conta." : "O valor ficará pendente até ser recebido ou pago.";
       d.querySelector("#valueField span").textContent = k === "income" ? "Valor da receita (R$)" : "Valor da despesa (R$)";
       d.querySelector("#saveBtn").innerHTML = `<span>${isPayment ? "Registrar pagamento" : k === "income" ? "Salvar receita" : "Salvar despesa"}</span>`;
       d.querySelector("#sheetTitle").textContent = titleOf();
       const sub = d.querySelector(".dialogHead .dlgMsg");
       if (sub) sub.textContent = subOf();
-      f.desc.placeholder = k === "income" ? "Ex.: Salário" : "Ex.: Mercado";
+      f2.desc.placeholder = k === "income" ? "Ex.: Salário" : "Ex.: Mercado";
       const r = d.querySelector("#repsModeWrap");
-      if (r) r.hidden = !(parseInt(f.reps.value, 10) > 1);
+      if (r) r.hidden = !(parseInt(f2.reps.value, 10) > 1);
       const b = d.querySelector("#billWrap");
       if (b) b.hidden = k !== "expense";
     };
     const hint = () => {
-      const box = d.querySelector("#catHint"), c = sug(), desc = f.desc.value;
+      const box = d.querySelector("#catHint"), c = sug(), desc = f2.desc.value;
       const enabled = !t || desc !== t.desc;
       const g = c && enabled && desc.trim().length >= 2 ? c.suggest(desc) : null;
-      if (!g || g.category === f.category.value) {
+      if (!g || g.category === f2.category.value) {
         box.innerHTML = "";
         return;
       }
       const src = g.source === "SAME_DESCRIPTION" ? "pelo que você já lançou" : g.source === "LEARNED" ? "aprendido com seus lançamentos" : "pelo dicionário";
       box.innerHTML = `<div class="catHint">${icon("auto-awesome", 16)}<div><b>Sugestão: ${esc(g.category)}</b><small>${src}</small>${why(g.why)}</div>${btn("Usar", { act: "use-cat", data: { cat: g.category }, cls: "primary small" })}</div>`;
       box.querySelector('[data-act="use-cat"]').onclick = () => {
-        setSelectOptions(f, "category", catOpts(cats(k)), g.category);
+        setSelectOptions(f2, "category", catOpts(cats(k)), g.category);
         hint();
       };
     };
@@ -7470,31 +7590,31 @@ ${xref}
         x.classList.toggle("selected", x === b);
         x.setAttribute("aria-selected", x === b);
       });
-      setSelectOptions(f, "category", catOpts(cats(k)), f.category.value);
+      setSelectOptions(f2, "category", catOpts(cats(k)), f2.category.value);
       sync();
       hint();
     });
-    f.querySelectorAll("input[name=paidSel]").forEach((i) => i.onchange = () => {
+    f2.querySelectorAll("input[name=paidSel]").forEach((i) => i.onchange = () => {
       paid = i.value === "1";
       touched = true;
       sync();
     });
-    f.date.onchange = () => {
+    f2.date.onchange = () => {
       if (!t && !touched) {
-        paid = Ops.defaultPaid(f.date.value, today());
+        paid = Ops.defaultPaid(f2.date.value, today());
         sync();
       }
     };
     d.querySelector('[data-act="bill"]')?.addEventListener("click", () => billImportSheet());
-    f.payMode.onchange = sync;
-    if (f.reps) f.reps.oninput = () => {
-      f.reps.value = f.reps.value.replace(/\D/g, "");
+    f2.payMode.onchange = sync;
+    if (f2.reps) f2.reps.oninput = () => {
+      f2.reps.value = f2.reps.value.replace(/\D/g, "");
       sync();
     };
-    f.desc.oninput = hint;
-    f.category.onchange = hint;
+    f2.desc.oninput = hint;
+    f2.category.onchange = hint;
     sync();
-    guard(f, (v) => {
+    guard(f2, (v) => {
       const useCard = k === "expense" && s.cards.length > 0 && !isPayment && v.payMode === "card";
       const draft = {
         kind: k,
@@ -7507,7 +7627,7 @@ ${xref}
         cardId: useCard ? v.cardId : "",
         reps: parseInt(v.reps || "1", 10) || 1,
         repsMode: v.repsMode || "TOTAL",
-        recurring: !!f.recurring?.checked
+        recurring: !!f2.recurring?.checked
       };
       const label = k === "income" ? "Receita" : "Despesa";
       apply(Ops.saveTx(ctx.state, t?.id ?? null, draft, today()), t ? `${label} atualizada` : `${label} salva`);
@@ -7529,33 +7649,33 @@ ${xref}
     });
   }
   function movesFiltersSheet() {
-    const f = ctx.moves;
+    const f2 = ctx.moves;
     const body = `<form id="f" novalidate>
-    <div class="row2">${field("De", input("from", f.from || "", { type: "date" }))}${field("Até", input("to", f.to || "", { type: "date" }))}</div>
+    <div class="row2">${field("De", input("from", f2.from || "", { type: "date" }))}${field("Até", input("to", f2.to || "", { type: "date" }))}</div>
     <div class="presetRow">${btn("Este mês", { act: "moves-preset", data: { p: "month" } })}${btn("30 dias", { act: "moves-preset", data: { p: "30" } })}${btn("Tudo", { act: "moves-preset", data: { p: "all" } })}</div>
-    <h4 class="fLabel">Situação</h4>${segmented("st", [["", "Todos"], ["paid", "Realizados"], ["pending", "Pendentes"]], f.st || "", { label: "Situação" })}
+    <h4 class="fLabel">Situação</h4>${segmented("st", [["", "Todos"], ["paid", "Realizados"], ["pending", "Pendentes"]], f2.st || "", { label: "Situação" })}
     <div class="sheetActions">${btn("Pronto", { submit: true, cls: "primary" })}</div></form>`;
     const d = openSheet({ title: "Período e filtros", subtitle: "O período também vale para o Resumo.", body });
     const form = d.querySelector("#f");
     const sync = () => {
-      form.from.value = f.from || "";
-      form.to.value = f.to || "";
+      form.from.value = f2.from || "";
+      form.to.value = f2.to || "";
     };
     form.from.onchange = () => {
-      f.from = form.from.value || null;
-      f.all = !f.from && !f.to;
-      f.limit = 300;
+      f2.from = form.from.value || null;
+      f2.all = !f2.from && !f2.to;
+      f2.limit = 300;
       ctx.render();
     };
     form.to.onchange = () => {
-      f.to = form.to.value || null;
-      f.all = !f.from && !f.to;
-      f.limit = 300;
+      f2.to = form.to.value || null;
+      f2.all = !f2.from && !f2.to;
+      f2.limit = 300;
       ctx.render();
     };
     bindSegmented(form, "st", (v) => {
-      f.st = v;
-      f.limit = 300;
+      f2.st = v;
+      f2.limit = 300;
       ctx.render();
     });
     d.addEventListener("click", (e) => {
@@ -7585,24 +7705,24 @@ ${xref}
     ${field("Contribuição mensal planejada (opcional)", moneyInput("monthly", g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ""))}
     ${actions("Salvar", g ? "Excluir meta" : null)}</form>`;
     const d = openSheet({ title: g ? "Editar meta" : "Nova meta", subtitle: g ? `Guardado até agora: ${money(g.saved)}` : "Dê um nome e um valor ao seu objetivo.", body });
-    const f = d.querySelector("#f");
+    const f2 = d.querySelector("#f");
     const sync = () => {
       if (!g) return;
-      const mv = Money.parse(f.move.value), on = f.fromAccount.checked, withdraw = mv != null && mv < 0;
+      const mv = Money.parse(f2.move.value), on = f2.fromAccount.checked, withdraw = mv != null && mv < 0;
       d.querySelector("#moveBox").hidden = !(mv != null && mv !== 0);
       d.querySelector("#fromLabel").textContent = withdraw ? "Devolver para a conta" : "Tirar da conta";
       d.querySelector("#fromSub").textContent = on ? withdraw ? "O valor volta para o saldo da conta." : "O valor sai do saldo da conta, mas não conta como despesa." : "Só o valor guardado na meta muda; o saldo da conta continua igual.";
       d.querySelector("#goalAccWrap").hidden = !on;
     };
     if (g) {
-      f.move.oninput = sync;
-      f.fromAccount.onchange = sync;
+      f2.move.oninput = sync;
+      f2.fromAccount.onchange = sync;
       sync();
     }
-    guard(f, (v) => {
-      const mv = g ? Money.parse(v.move ?? "") : null, moving = mv != null && mv !== 0 && !!f.fromAccount?.checked;
+    guard(f2, (v) => {
+      const mv = g ? Money.parse(v.move ?? "") : null, moving = mv != null && mv !== 0 && !!f2.fromAccount?.checked;
       apply(
-        Ops.saveGoal(ctx.state, g?.id ?? null, v.name, v.target, v.move ?? "", v.deadline || null, v.monthly, !!f.fromAccount?.checked, v.accountId || "", today()),
+        Ops.saveGoal(ctx.state, g?.id ?? null, v.name, v.target, v.move ?? "", v.deadline || null, v.monthly, !!f2.fromAccount?.checked, v.accountId || "", today()),
         moving ? mv > 0 ? "Valor guardado na meta" : "Valor devolvido para a conta" : "Meta salva"
       );
     });
@@ -7660,9 +7780,9 @@ ${xref}
     ${actions(l ? "Salvar" : "Transferir", l ? "Excluir transferência" : null)}</form>`;
     const d = openSheet({ title: l ? "Editar transferência" : "Transferência entre contas", subtitle: l ? Transfers.route(s, l) : "Mova dinheiro entre as suas contas.", body });
     d.querySelector("#trSwap").onclick = () => {
-      const f = d.querySelector('input[name="fromId"]').value, t = d.querySelector('input[name="toId"]').value;
+      const f2 = d.querySelector('input[name="fromId"]').value, t = d.querySelector('input[name="toId"]').value;
       setSelectValue(d, "fromId", t, false);
-      setSelectValue(d, "toId", f, false);
+      setSelectValue(d, "toId", f2, false);
     };
     guard(d.querySelector("#trForm"), (v) => apply(Ops.saveTransfer(ctx.state, l?.id ?? null, v.fromId, v.toId, v.value, v.date, v.desc, today()), l ? "Transferência salva" : "Transferência registrada"));
     onDelete(d, async () => {
@@ -7746,18 +7866,18 @@ ${xref}
     ${r ? check("active", "Ativa", r.active, { sub: "Pausada não gera novos lançamentos" }) : field("Começa em", input("start", today(), { type: "date" }))}
     ${actions("Salvar", r ? "Excluir recorrência" : null)}</form>`;
     const d = openSheet({ title: r ? "Editar recorrência" : "Nova recorrência", subtitle: "Cria um lançamento pendente por mês, a partir da data de início.", body });
-    const f = d.querySelector("#f");
+    const f2 = d.querySelector("#f");
     const sync = () => {
       const w = d.querySelector("#recCard");
       if (w) w.hidden = k !== "expense";
     };
-    bindSegmented(f, "kind", (v) => {
+    bindSegmented(f2, "kind", (v) => {
       k = v;
-      setSelectOptions(f, "category", catOpts(cats(k)), f.category.value);
+      setSelectOptions(f2, "category", catOpts(cats(k)), f2.category.value);
       sync();
     });
     sync();
-    guard(f, (v) => apply(Ops.saveRecurring(ctx.state, r?.id ?? null, k, v.desc, v.value, v.day, v.category, v.accountId, k === "expense" ? v.cardId ?? "" : "", r ? !!f.active.checked : true, v.start || null, today()), "Recorrência salva"));
+    guard(f2, (v) => apply(Ops.saveRecurring(ctx.state, r?.id ?? null, k, v.desc, v.value, v.day, v.category, v.accountId, k === "expense" ? v.cardId ?? "" : "", r ? !!f2.active.checked : true, v.start || null, today()), "Recorrência salva"));
     onDelete(d, async () => {
       if (await ask("Excluir recorrência", "Excluir esta recorrência? Os lançamentos já criados serão mantidos.", { ok: "Excluir", danger: true })) {
         ctx.replace(Ops.deleteRecurring(ctx.state, r.id));
@@ -7873,9 +7993,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <p class="infoBox warnBox">${icon("warning", 18)}<span>O PDF mostra os valores mesmo com “Ocultar valores” ligado e não é criptografado: guarde em local seguro e cuidado ao compartilhar.</span></p>
     ${actions("Gerar PDF")}</form>`;
     const d = openSheet({ title: "Relatório em PDF", body });
-    const f = d.querySelector("#f");
+    const f2 = d.querySelector("#f");
     const upd = () => {
-      const a = f.from.value, b = f.to.value, p = d.querySelector("#pdfPreview");
+      const a = f2.from.value, b = f2.to.value, p = d.querySelector("#pdfPreview");
       d.querySelectorAll("#pdfPresets button").forEach((x) => {
         const [pa, pb] = preset(x.dataset.p, t, first, last);
         x.setAttribute("aria-pressed", pa === a && pb === b);
@@ -7890,18 +8010,18 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     };
     d.querySelectorAll("#pdfPresets button").forEach((b) => b.onclick = () => {
       [from, to] = preset(b.dataset.p, t, first, last);
-      f.from.value = from;
-      f.to.value = to;
+      f2.from.value = from;
+      f2.to.value = to;
       upd();
     });
-    f.from.onchange = f.to.onchange = upd;
+    f2.from.onchange = f2.to.onchange = upd;
     upd();
-    guard(f, (v) => {
+    guard(f2, (v) => {
       if (!v.from || !v.to) return notice("Período incompleto", "Escolha as datas inicial e final.");
       if (v.to < v.from) return notice("Período inválido", "A data final deve ser igual ou posterior à inicial.");
       try {
         const r = buildReport(ctx.state, v.from, v.to, today(), !!ctx.device.accumulateBalance);
-        const { bytes } = renderPdf(r, ctx.state, { includeTransactions: !!f.withTxs.checked, appVersion: APP_VERSION });
+        const { bytes } = renderPdf(r, ctx.state, { includeTransactions: !!f2.withTxs.checked, appVersion: APP_VERSION });
         download(reportFileName(v.from, v.to), new Blob([bytes], { type: "application/pdf" }));
         closeSheet();
         notice("PDF gerado", `Relatório de ${brDate(v.from)} a ${brDate(v.to)} salvo na pasta de downloads do navegador.`);
@@ -7973,6 +8093,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      "1.8.0 — navegação com o + no centro (como no app Android 1.15): no celular, a barra tem Início, Lançamentos, o + no centro, Meu dinheiro e Resumo, e Ajustes vai para a engrenagem no topo do Início.",
+      "1.8.0 — recursos do app (como no Android 1.16): em Ajustes › Recursos do app dá para ocultar o que você não usa, como Metas, Cartões ou Calendário. Ocultar só tira da tela: nada é apagado e nenhuma conta muda. A escolha vai no backup e vale nos dois apps.",
+      "1.8.0 — apoiar o Finan+: em Ajustes › Sobre, uma seção discreta para doar por Pix de qualquer valor, com QR Code e botões para copiar o código ou a chave.",
       "1.7.0 — anotações nos lançamentos: um campo livre na tela de despesa e receita para observações além da descrição (aparecem na lista e entram na busca, no backup e no CSV).",
       '1.7.0 — paridade com o app Android 1.14: estorno no cartão (botão "Lançar estorno neste cartão" no detalhe do cartão ou interruptor "Estorno no cartão" na nova despesa; abate a fatura, volta para o limite e abate o gasto da categoria, sem mexer no saldo das contas) e aviso ao criar categoria de despesa com nome de dívida ou de cartão, que antes sumia sem explicação.',
       "1.6.0 — paridade com o app Android 1.12 e 1.13: transferência entre contas (pelo +, pelo menu ⋯ ou em Contas e cartões; muda o saldo de cada conta sem contar como receita nem despesa) e ícones Phosphor.",
@@ -8439,8 +8562,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const netTxt = hidden() || !day || !hasFlow ? "" : ` · resultado das movimentações ${net > 0 ? "+ " : net < 0 ? "− " : ""}${Money.format(Math.abs(net))}`;
     const goalsTxt = hidden() || !day?.goals ? "" : `<small class="dayGoals ${day.goals > 0 ? "goalTxt" : "green"}">${icon("flag", 14)}${esc(day.goals > 0 ? `${Money.format(day.goals)} em metas` : `${Money.format(-day.goals)} retirados de metas`)}</small>`;
     const forecast = d >= today2 ? (() => {
-      const f = Totals.forecastAt(ctx.state, d, today2);
-      return `<div class="forecastRow glass"><span>Saldo previsto ao fim do dia</span><b class="${f < 0 ? "negative" : ""}">${money(f)}</b></div>`;
+      const f2 = Totals.forecastAt(ctx.state, d, today2);
+      return `<div class="forecastRow glass"><span>Saldo previsto ao fim do dia</span><b class="${f2 < 0 ? "negative" : ""}">${money(f2)}</b></div>`;
     })() : "";
     const rows = day && n ? day.txs.map((t) => txRow(t, { noDate: true })).join("") + day.invoices.map(invoiceRow).join("") : `<div class="empty glass"><b>Nada neste dia</b><span>Use Receita ou Despesa para lançar algo com esta data.</span></div>`;
     return `<section class="section calDayBox" aria-label="Lançamentos do dia">
@@ -8607,26 +8730,29 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (p === "metas") return goalsPage();
     if (p === "categorias") return categoriesPage();
     const s = ctx.state, today2 = ctx.today, o = MoneyView.overview(s, today2);
+    const on = (id) => Features.visible(s, id);
     const head = `<div class="pageTitle"><h2 id="moneyTitle">Meu dinheiro</h2><p>Contas, metas e planos em um só lugar.</p></div>`;
     const summary = `<section class="glass moneySum" aria-label="Resumo">
     <small class="muted">Saldo nas contas</small><b class="moneyBig num${o.inAccounts < 0 ? " negative" : ""}">${money(o.inAccounts)}</b>
     <div class="moneyTiles">
-      <div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>
-      <div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div></div></section>`;
-    const a = ScreenRules.goalAlert(s, today2, hidden());
+      ${on("cartoes") || o.openInvoices ? `<div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>` : ""}
+      ${on("metas") || o.inGoals ? `<div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div>` : ""}</div></section>`;
+    const a = on("metas") ? ScreenRules.goalAlert(s, today2, hidden()) : null;
     const alert = a ? `<section class="goalAlert" role="note">${icon("warning", 24)}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ""}
     <button type="button" class="btn link" data-act="edit-goal" data-id="${attr(a.goal.id)}">Ajustar contribuição</button></div></section>` : "";
     const P = (page, ic, title, sub) => navRow({ act: "page", data: { view: "money", page }, icon: ic, title, sub });
     const cards = [
-      P("contas", "account-balance", "Contas e cartões", ScreenRules.accountsCardsSummary(s)),
-      P("dividas", "request-quote", "Dívidas", ScreenRules.debtsSummary(s, hidden())),
-      P("limites", "speed", "Limites mensais", ScreenRules.limitsSummary(s, today2)),
-      P("metas", "flag", "Metas", ScreenRules.goalsSummary(s.goals, hidden()) ?? "Organize objetivos como viagens e reservas"),
-      navRow({ act: "shared-list", icon: "group", title: "Despesas compartilhadas", sub: sharedCardSubtitle(s) }),
-      navRow({ act: "simulator", icon: "science", title: "E se…?", sub: "Teste decisões sem mudar seus dados" }),
+      P("contas", "account-balance", on("cartoes") ? "Contas e cartões" : "Contas", on("cartoes") ? ScreenRules.accountsCardsSummary(s) : Words.count(s.accounts.length, "conta", "contas")),
+      on("dividas") && P("dividas", "request-quote", "Dívidas", ScreenRules.debtsSummary(s, hidden())),
+      on("limites") && P("limites", "speed", "Limites mensais", ScreenRules.limitsSummary(s, today2)),
+      on("metas") && P("metas", "flag", "Metas", ScreenRules.goalsSummary(s.goals, hidden()) ?? "Organize objetivos como viagens e reservas"),
+      on("compartilhadas") && navRow({ act: "shared-list", icon: "group", title: "Despesas compartilhadas", sub: sharedCardSubtitle(s) }),
+      on("simulador") && navRow({ act: "simulator", icon: "science", title: "E se…?", sub: "Teste decisões sem mudar seus dados" }),
       P("categorias", "sell", "Categorias", `${Words.count(s.cats.expense.length, "de despesa", "de despesa")} · ${Words.count(s.cats.income.length, "de receita", "de receita")}`)
-    ].map((x) => x.replace('class="navRow"', 'class="navRow navCard glass"'));
-    return head + (ctx.cols === 1 ? summary + alert + cards.join("") : `<div class="moneyTop${alert ? " withAlert" : ""}">${summary}${alert}</div><div class="navGrid">${cards.join("")}</div>`);
+    ].filter(Boolean).map((x) => x.replace('class="navRow"', 'class="navRow navCard glass"'));
+    const nHidden = Features.hidden(s).length;
+    const hint = `<button type="button" class="btn link featHint" data-act="features-page">${icon("tune", 18)}<span>Escolher o que aparece no app${nHidden ? ` · ${Words.count(nHidden, "recurso oculto", "recursos ocultos")}` : ""}</span></button>`;
+    return head + (ctx.cols === 1 ? summary + alert + cards.join("") + hint : `<div class="moneyTop${alert ? " withAlert" : ""}">${summary}${alert}</div><div class="navGrid">${cards.join("")}</div>${hint}`);
   }
   function accountsPage() {
     const s = ctx.state, today2 = ctx.today;
@@ -8662,6 +8788,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${s.accounts.length >= 2 ? `<div class="sheetActions">${btn("Transferir entre contas", { act: "new-transfer", icon: "transfer", iconSize: 18 })}</div>` : ""}</section>`;
     const cardsSec = `<section class="section">${groupHead("Cartões", btn("Cartão", { act: "new-card", cls: "pill", icon: "add", iconSize: 18, label: "Adicionar cartão" }))}
     <div class="list">${cardCards || '<p class="muted small">Adicione um cartão para acompanhar faturas e vencimentos.</p>'}</div></section>`;
+    if (!Features.visible(s, "cartoes")) return pageHead("Contas") + accounts;
     return pageHead("Contas e cartões") + cols2(accounts, cardsSec);
   }
   function cardDetailSheet(id) {
@@ -8856,10 +8983,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       body: `<form id="catF" novalidate><label class="field"><span>Nome</span><input name="name" value="${attr(cat)}" maxlength="40" autocomplete="off"></label>
       <div class="sheetActions">${btn("Salvar", { submit: true, cls: "primary" })}</div><div class="sheetDanger">${dangerText("Arquivar", { id: "catArch" })}</div></form>`,
       onMount: (d) => {
-        const f = d.querySelector("#catF");
-        f.onsubmit = (e) => {
+        const f2 = d.querySelector("#catF");
+        f2.onsubmit = (e) => {
           e.preventDefault();
-          const n = f.name.value;
+          const n = f2.name.value;
           if (n.trim() === cat) {
             closeSheet();
             return;
@@ -8965,6 +9092,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <div class="dueCard glass">${rows || `<div class="dueEmpty">${toneTile("check", "inc", 40)}<span class="meta"><b>Nenhum pagamento pendente</b><small>Quando houver uma conta ou fatura, ela aparecerá aqui.</small></span></div>`}</div></section>`;
   }
   function homeAssistCard() {
+    if (!Features.visible(ctx.state, "assistente")) return "";
     const d = ctx.device;
     if (!assistOn()) return "";
     const s = ctx.state, today2 = ctx.today;
@@ -8982,7 +9110,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     } else inner = '<p class="assistAskTxt">Pergunte sobre seus gastos.</p>';
     return `<section class="glass assistCard" aria-label="Assistente">
-    <div class="assistHead">${icon("auto-awesome", 22)}<h3 class="assistTitle">Assistente</h3></div>${inner}
+    <div class="assistHead">${icon("auto-awesome", 22)}<h3 class="assistTitle">Assistente</h3>${featureMenu("assistente")}</div>${inner}
     <button type="button" class="btn link moreLink" data-act="go" data-view="assist"${d.assistTips ? "" : ' data-focus="ask"'}><span>${d.assistTips ? "Abrir assistente" : "Perguntar"}</span>${icon("chevron-right", 18)}</button></section>`;
   }
   function tipItem(t, o = {}) {
@@ -9001,9 +9129,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     }
   }
   function filteredTxs() {
-    const f = ctx.moves, q = Text.fold(f.q);
-    const projected = f.to ? Projection.between(ctx.state, f.from || ctx.today, f.to, ctx.today) : [];
-    return [...ctx.state.txs, ...projected].filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to) && (!f.kind || t.kind === f.kind) && (!f.st || (f.st === "paid" ? t.paid : !t.paid)) && (!q || Text.fold(t.desc + " " + t.category + " " + (t.note ?? "")).includes(q))).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+    const f2 = ctx.moves, q = Text.fold(f2.q);
+    const projected = f2.to ? Projection.between(ctx.state, f2.from || ctx.today, f2.to, ctx.today) : [];
+    return [...ctx.state.txs, ...projected].filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to) && (!f2.kind || t.kind === f2.kind) && (!f2.st || (f2.st === "paid" ? t.paid : !t.paid)) && (!q || Text.fold(t.desc + " " + t.category + " " + (t.note ?? "")).includes(q))).sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   }
   function viewSwitch() {
     const v = ctx.movesView;
@@ -9011,33 +9139,34 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return `<div class="viewSwitch glass" role="tablist" aria-label="Modo de exibição">${b("list", "Lista", "view-list")}${b("calendar", "Calendário", "calendar-month")}</div>`;
   }
   function periodBar() {
-    const f = ctx.moves, custom = Period.fullMonth(f.from, f.to) == null || f.st === "paid";
+    const f2 = ctx.moves, custom = Period.fullMonth(f2.from, f2.to) == null || f2.st === "paid";
     return `<div class="periodBar">${roundBtn("chevron-left", "Mês anterior", "moves-shift", { d: -1 })}
-    <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f.from, f.to))}</h3>
+    <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f2.from, f2.to))}</h3>
     ${roundBtn("chevron-right", "Próximo mês", "moves-shift", { d: 1 })}${roundBtn("tune", "Período e filtros", "moves-filters", {}, custom ? "on" : "")}</div>`;
   }
   function filterChips() {
-    const f = ctx.moves;
+    const f2 = ctx.moves;
     const chip = (c, label, on) => `<button type="button" class="chip${on ? " on" : ""}" data-act="moves-chip" data-c="${c}" aria-pressed="${on}">${label}</button>`;
-    return `<div class="chips" role="group" aria-label="Filtros">${chip("all", "Todos", !f.kind && !f.st)}${chip("income", "Receitas", f.kind === "income")}${chip("expense", "Despesas", f.kind === "expense")}${chip("pending", "Pendentes", f.st === "pending")}</div>`;
+    return `<div class="chips" role="group" aria-label="Filtros">${chip("all", "Todos", !f2.kind && !f2.st)}${chip("income", "Receitas", f2.kind === "income")}${chip("expense", "Despesas", f2.kind === "expense")}${chip("pending", "Pendentes", f2.st === "pending")}</div>`;
   }
   function movesView() {
     movesDefaults();
-    const f = ctx.moves;
+    const f2 = ctx.moves;
     const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
-    if (ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
+    const calOn = Features.visible(ctx.state, "calendario");
+    if (calOn && ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
     const panel = `${periodBar()}
-    <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
+    <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f2.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
     const list2 = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-    return title + viewSwitch() + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
+    return title + (calOn ? viewSwitch() : "") + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
   }
   function movesData() {
-    const all = filteredTxs(), f = ctx.moves, today2 = ctx.today;
-    const filtered = !!(f.kind || f.st || String(f.q || "").trim());
-    const ym = Period.fullMonth(f.from, f.to);
+    const all = filteredTxs(), f2 = ctx.moves, today2 = ctx.today;
+    const filtered = !!(f2.kind || f2.st || String(f2.q || "").trim());
+    const ym = Period.fullMonth(f2.from, f2.to);
     const totals = ym != null && !filtered ? monthSummaryHtml(Totals.month(ctx.state, ym, today2), !!ctx.device.accumulateBalance) : periodSummaryHtml(all);
-    const shown = all.slice(0, f.limit), groups = [];
+    const shown = all.slice(0, f2.limit), groups = [];
     for (const t of shown) {
       const g = groups.at(-1);
       if (g && g.date === t.date) g.txs.push(t);
@@ -9047,7 +9176,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return {
       totals,
       count: all.length,
-      list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f.q || "").trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>` : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
+      list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f2.q || "").trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>` : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
         <div class="btnGrid">${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", iconSize: 18 })}${btn("Receita", { act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", iconSize: 18 })}</div></div>`
     };
   }
@@ -9088,11 +9217,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${acc ? '<small class="muted sumNote">Saldo acumulado: inclui o saldo das contas que vem dos meses anteriores.</small>' : ctx.device.accumulateBalance ? '<small class="muted sumNote">Com filtro, o saldo mostra só este período (sem acumular).</small>' : ""}</section>`;
   }
   function movesAccumulated() {
-    const f = ctx.moves, s = ctx.state, today2 = ctx.today;
-    if (!ctx.device.accumulateBalance || f.kind || f.st || String(f.q || "").trim()) return null;
+    const f2 = ctx.moves, s = ctx.state, today2 = ctx.today;
+    if (!ctx.device.accumulateBalance || f2.kind || f2.st || String(f2.q || "").trim()) return null;
     const lastTx = s.txs.reduce((m3, t) => t.date > m3 ? t.date : m3, today2);
-    const until = f.to || lastTx;
-    return { balance: Finance.balanceAt(s, until), forecast: Finance.forecastAt(s, until, today2, !!f.to) };
+    const until = f2.to || lastTx;
+    return { balance: Finance.balanceAt(s, until), forecast: Finance.forecastAt(s, until, today2, !!f2.to) };
   }
   function dayTotalHtml(t) {
     if (hidden() || !t.hasFlow && !t.goals) return "";
@@ -9133,10 +9262,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     } });
   }
   function allCategoriesSheet() {
-    const s = ctx.state, f = ctx.moves;
-    const inRange = s.txs.filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to));
+    const s = ctx.state, f2 = ctx.moves;
+    const inRange = s.txs.filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to));
     const c = SummaryView.categories(s, inRange, 1e3);
-    openSheet({ title: "Todas as categorias", subtitle: Period.label(f.from, f.to), body: `<div class="catRows">${c.all.map((r) => catRowHtml(r, c.all[0]?.value || 1)).join("")}</div>` });
+    openSheet({ title: "Todas as categorias", subtitle: Period.label(f2.from, f2.to), body: `<div class="catRows">${c.all.map((r) => catRowHtml(r, c.all[0]?.value || 1)).join("")}</div>` });
   }
   function monthDetailSheet(ym) {
     const s = ctx.state, today2 = ctx.today;
@@ -9170,10 +9299,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function reportsView() {
     movesDefaults();
-    const s = ctx.state, f = ctx.moves, today2 = ctx.today;
-    const inRange = s.txs.filter((t) => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to));
+    const s = ctx.state, f2 = ctx.moves, today2 = ctx.today;
+    const inRange = s.txs.filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to));
     const fl = Finance.flow(inRange), gm = Finance.goalMoves(inRange);
-    const ym = Period.fullMonth(f.from, f.to), status = SummaryView.status(f.from, f.to, today2);
+    const ym = Period.fullMonth(f2.from, f2.to), status = SummaryView.status(f2.from, f2.to, today2);
     const head = `<div class="pageTitle reportsHead"><h2 id="reportsTitle">Resumo</h2><span class="headBtns">
       <button type="button" class="infoBtn big" data-act="summary-info" aria-label="O que entra neste resumo">${icon("info", 24)}</button>
       ${btn("PDF", { act: "pdf", cls: "pill", icon: "receipt-long", iconSize: 18, label: "Exportar relatório em PDF" })}</span></div>
@@ -9181,8 +9310,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${status ? `<span class="statusBadge">${icon("calendar-month", 16)}${esc(status.phase === "IN_PROGRESS" ? `Mês em andamento · dia ${status.day} de ${status.length}` : status.phase === "CLOSED" ? "Mês encerrado" : "Mês futuro")}</span>` : ""}`;
     let accBox = "";
     if (ctx.device.accumulateBalance) {
-      const carried = f.from ? Finance.balanceAt(s, addDays(f.from, -1)) : s.accounts.reduce((n, a) => n + a.initial, 0);
-      const until = f.to || s.txs.reduce((m3, t) => t.date > m3 ? t.date : m3, today2);
+      const carried = f2.from ? Finance.balanceAt(s, addDays(f2.from, -1)) : s.accounts.reduce((n, a) => n + a.initial, 0);
+      const until = f2.to || s.txs.reduce((m3, t) => t.date > m3 ? t.date : m3, today2);
       const closing = Finance.balanceAt(s, until);
       accBox = `<section class="glass resultBox accBox"><small class="muted">Saldo acumulado</small><b class="num ${closing < 0 ? "negative" : "accent"}">${money(closing)}</b>
       <div class="accRow"><small class="muted">Vindo dos meses anteriores</small><b class="num ${closing < 0 && carried < 0 ? "negative" : ""}">${money(carried)}</b></div>
@@ -9192,7 +9321,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const name = ym != null ? MONTHS[ym % 12] : "este período";
       const empty = `<section class="comparison glass reportsEmpty"><b>Nada lançado em ${esc(name)} ainda</b>
       <p class="muted small">O resumo mostra o que já foi pago ou recebido. Troque o período ou lance uma receita ou despesa.</p>
-      ${btn("Ver no calendário", { act: "reports-calendar", cls: "link", icon: "calendar-month", iconSize: 18 })}</section>`;
+      ${Features.visible(ctx.state, "calendario") ? btn("Ver no calendário", { act: "reports-calendar", cls: "link", icon: "calendar-month", iconSize: 18 }) : ""}</section>`;
       return head + accBox + empty;
     }
     const res = fl.income - fl.expense;
@@ -9203,7 +9332,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const result2 = `<section class="glass resultCard" aria-label="Resultado"><div class="resTop">
       <div><small class="muted">${resLabel}</small><b class="resMain num ${res < 0 ? "negative" : "green"}">${money(res)}</b></div>
       ${showFc ? `<div class="resFc"><small class="muted">Saldo previsto em ${dm4(ymLast(ym))}</small><b class="num ${fc < 0 ? "negative" : "accent"}">${money(fc)}</b></div>` : ""}</div>${goalsRow}</section>`;
-    const c = PeriodCompare.of(f.from, f.to, today2);
+    const c = PeriodCompare.of(f2.from, f2.to, today2);
     const prev = c ? Finance.flow(s.txs.filter((t) => t.date >= c.from && t.date <= c.to)) : null;
     const vs = status == null ? "vs. período anterior" : status.phase === "IN_PROGRESS" ? "vs. mês anterior (mesmos dias)" : "vs. mês anterior";
     const deltaTxt = (cur, pv) => {
@@ -9338,11 +9467,19 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <p class="muted small">O backup JSON é compatível com o app Android e com a versão Linux do Finan+: dá para levar os dados de um para o outro. O arquivo de backup não é criptografado; guarde-o em local seguro. Restaurar também abre as cópias criptografadas do backup automático (pede a senha).</p>
     ${autoBackupHtml()}
     ${env2.remote ? "" : `<div class="sheetDanger">${dangerText("Apagar tudo", { act: "wipe" })}</div>`}` };
+    P.recursos = { title: "Recursos do app", icon: "tune", sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, "recurso oculto", "recursos ocultos") : "Tudo visível", body: () => `
+    <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
+    ${Features.groups.map((g) => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter((f2) => f2.group === g).map((f2) => check(`feature:${f2.id}`, f2.title, Features.visible(s, f2.id), { sub: f2.desc })).join("")}`).join("")}` };
     P.sobre = { title: "Sobre", icon: "info", sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env2) };
     return P;
   }
-  var PREF_GROUPS = [["Personalização", ["aparencia", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["sobre"]]];
+  var PREF_GROUPS = [["Personalização", ["aparencia", "recursos", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["sobre"]]];
   var PREF_PAGES = PREF_GROUPS.flatMap((g) => g[1]);
+  function featureMenu(id) {
+    const f2 = Features.byId?.(id) ?? FEATURES.find((x) => x.id === id);
+    return `<details class="featMenu"><summary aria-label="Opções do card ${attr(f2.title)}">${icon("tune", 20)}</summary>
+    <div class="featMenuList" role="menu">${btn(`Ocultar ${f2.title} do app`, { act: "hide-feature", data: { id }, cls: "link", icon: "close", iconSize: 18 })}${btn("Escolher recursos…", { act: "features-page", cls: "link", icon: "tune", iconSize: 18 })}</div></details>`;
+  }
   var navRow = (o) => `<button type="button" class="navRow" data-act="${o.act}"${Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("")}>
   ${toneTile(o.icon, o.tone || "accent", 44)}<span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span>${o.right ?? ""}${icon("chevron-right", 20)}</button>`;
   function prefsView(env2) {
@@ -9354,7 +9491,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     }
     const head = `<div class="pageTitle"><h2 id="prefsTitle">Ajustes</h2><p class="lockLine">${icon("lock", 16, "green")}<span>${env2.remote ? "Tudo é salvo no celular, pela rede local." : env2.encrypted ? "Tudo fica criptografado neste aparelho." : "Tudo fica salvo neste aparelho."}</span></p></div>`;
     const invite = !ctx.device.pinHash && !env2.remote ? `<div class="inviteBox"><span>Proteja o app com um PIN.</span>${btn("Ativar", { act: "pin-set", cls: "primary small" })}</div>` : "";
-    const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub }) + (id === "privacidade" ? invite : "")).join("")}</div>`);
+    const prefOff = { assistente: !Features.visible(ctx.state, "assistente"), recorrencias: !Features.visible(ctx.state, "recorrencias") };
+    const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.filter((id) => !prefOff[id]).map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub }) + (id === "privacidade" ? invite : "")).join("")}</div>`);
     return head + (ctx.cols === 1 ? groups.join("") : cols(groups.slice(0, 2), groups.slice(2)));
   }
   function autoBackupHtml() {
@@ -9401,6 +9539,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ];
     return `${paras.map((p) => `<p class="muted">${esc(p)}</p>`).join("")}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
+    <h4 class="subhead">Apoiar o Finan+</h4>
+    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
+    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
+      ${btn("Copiar Pix copia e cola", { act: "copy-pix", cls: "primary", icon: "favorite", iconSize: 18 })}
+      ${btn("Copiar chave Pix", { act: "copy-pix-key" })}
+      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>
     <h4 class="subhead">Desenvolvimento</h4>
     <p class="muted">Finan+ é um projeto independente desenvolvido de forma colaborativa com auxílio de inteligência artificial. A concepção, as decisões de produto, os testes e o direcionamento da experiência são realizados por Juscelino Be, autor e idealizador do projeto, enquanto a inteligência artificial auxilia na implementação, revisão e evolução do código.</p>
     <div class="soft">${eyebrow("Idealizado e desenvolvido por")}<b class="big">Juscelino Be</b></div>
@@ -9821,14 +9965,14 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         e.preventDefault();
         close(false);
       } else if (e.key === "Tab") {
-        const f = [...host.querySelectorAll("button")];
-        if (!f.length) return;
-        if (e.shiftKey && document.activeElement === f[0]) {
+        const f2 = [...host.querySelectorAll("button")];
+        if (!f2.length) return;
+        if (e.shiftKey && document.activeElement === f2[0]) {
           e.preventDefault();
-          f.at(-1).focus();
-        } else if (!e.shiftKey && document.activeElement === f.at(-1)) {
+          f2.at(-1).focus();
+        } else if (!e.shiftKey && document.activeElement === f2.at(-1)) {
           e.preventDefault();
-          f[0].focus();
+          f2[0].focus();
         }
       }
     };
@@ -10011,13 +10155,13 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   function bindView() {
     if (ctx.view === "moves" && $("#q")) {
       renderMovesData();
-      const f = ctx.moves;
+      const f2 = ctx.moves;
       const upd = () => {
-        f.limit = 300;
+        f2.limit = 300;
         renderMovesData();
       };
       $("#q").oninput = (e) => {
-        f.q = e.target.value;
+        f2.q = e.target.value;
         upd();
       };
     }
@@ -10056,6 +10200,21 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   }
   async function onSwitch(i) {
     const v = i.checked;
+    if (i.name.startsWith("feature:")) {
+      const id = i.name.slice(8), f2 = Features.byId(id);
+      if (!f2) return;
+      if (v) {
+        ctx.replace(Features.set(ctx.state, id, true));
+        return;
+      }
+      const warn = Features.hideWarning(ctx.state, id, ctx.today);
+      if (warn && !await ask(`Ocultar ${f2.title}?`, `${warn} Nada é apagado: dá para mostrar de novo aqui quando quiser.`, { ok: "Ocultar" })) {
+        i.checked = true;
+        return;
+      }
+      ctx.replace(Features.set(ctx.state, id, false));
+      return;
+    }
     switch (i.name) {
       case "privacy":
         ctx.replace({ ...ctx.state, privacy: v });
@@ -10133,6 +10292,17 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       if (suppressPlusClick) return;
       addChoiceSheet();
     },
+    // ocultar um recurso pelo card (Assistente no Início), com Desfazer
+    "hide-feature": (el) => {
+      const id = el.dataset.id, f2 = Features.byId(id);
+      if (!f2) return;
+      ctx.replace(Features.set(ctx.state, id, false));
+      toast(`${f2.title} oculto. Reative em Ajustes › Recursos do app.`, 6e3, { action: "Desfazer", onAction: () => ctx.replace(Features.set(ctx.state, id, true)) });
+    },
+    "features-page": () => ctx.go("prefs", { page: "recursos" }),
+    // Ajustes › Sobre › Apoiar o Finan+ (Pix sem valor fixo, montado no app)
+    "copy-pix": () => copyText(pixCode(), "Pix copiado. Cole no app do seu banco e escolha o valor."),
+    "copy-pix-key": () => copyText(PIX_KEY, "Chave Pix (aleatória) copiada."),
     "scroll-top": () => {
       document.body.classList.remove("navCollapsed");
       window.scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
@@ -10171,22 +10341,22 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     go: (el) => ctx.go(el.dataset.view, { fold: el.dataset.fold, focus: el.dataset.focus }),
     "open-moves": (el) => ctx.openMoves(el.dataset.q, el.dataset.from, el.dataset.to, el.dataset.kind, el.dataset.st),
     "moves-preset": (el) => {
-      const p = el.dataset.p, f = ctx.moves, ym = ymOf(ctx.today);
+      const p = el.dataset.p, f2 = ctx.moves, ym = ymOf(ctx.today);
       if (p === "month") {
-        f.from = ymFirst(ym);
-        f.to = ymLast(ym);
-        f.all = false;
+        f2.from = ymFirst(ym);
+        f2.to = ymLast(ym);
+        f2.all = false;
       } else if (p === "30") {
-        f.to = ctx.today;
-        f.from = addDays(ctx.today, -29);
-        f.all = false;
+        f2.to = ctx.today;
+        f2.from = addDays(ctx.today, -29);
+        f2.all = false;
       } else {
         const ds = ctx.state.txs.map((t) => t.date).sort();
-        f.from = ds[0] ?? null;
-        f.to = ds.at(-1) ?? null;
-        f.all = true;
+        f2.from = ds[0] ?? null;
+        f2.to = ds.at(-1) ?? null;
+        f2.all = true;
       }
-      f.limit = 300;
+      f2.limit = 300;
       render();
     },
     "moves-more": () => {
@@ -10199,10 +10369,10 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       render();
     },
     "moves-shift": (el) => {
-      const f = ctx.moves;
-      [f.from, f.to] = Period.shift(f.from, f.to, +el.dataset.d, ctx.today);
-      f.all = false;
-      f.limit = 300;
+      const f2 = ctx.moves;
+      [f2.from, f2.to] = Period.shift(f2.from, f2.to, +el.dataset.d, ctx.today);
+      f2.all = false;
+      f2.limit = 300;
       render();
     },
     "moves-filters": () => movesFiltersSheet(),
@@ -10215,13 +10385,13 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       ctx.go("moves");
     },
     "moves-chip": (el) => {
-      const f = ctx.moves, c = el.dataset.c;
+      const f2 = ctx.moves, c = el.dataset.c;
       if (c === "all") {
-        f.kind = "";
-        f.st = "";
-      } else if (c === "pending") f.st = f.st === "pending" ? "" : "pending";
-      else f.kind = f.kind === c ? "" : c;
-      f.limit = 300;
+        f2.kind = "";
+        f2.st = "";
+      } else if (c === "pending") f2.st = f2.st === "pending" ? "" : "pending";
+      else f2.kind = f2.kind === c ? "" : c;
+      f2.limit = 300;
       render();
     },
     // calendário: 1º toque escolhe o dia; tocar de novo no dia escolhido abre um lançamento novo nessa data
@@ -10924,4 +11094,31 @@ ${r.dropped === 1 ? "1 item inválido foi ignorado." : `${r.dropped} itens invá
     console.error(e);
     document.body.insertAdjacentHTML("beforeend", `<div class="fatal">Não foi possível iniciar o Finan+: ${esc(e?.message || e)}. Seus dados não foram alterados.</div>`);
   });
+  document.addEventListener("click", (e) => {
+    for (const d of document.querySelectorAll("details.featMenu[open]")) if (!d.contains(e.target)) d.open = false;
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") for (const d of document.querySelectorAll("details.featMenu[open]")) {
+      d.open = false;
+      d.querySelector("summary")?.focus();
+    }
+  });
+  async function copyText(text, msg2) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(msg2);
+      return;
+    } catch {
+    }
+    const t = document.createElement("textarea");
+    t.value = text;
+    t.setAttribute("readonly", "");
+    t.style.position = "fixed";
+    t.style.opacity = "0";
+    document.body.append(t);
+    t.select();
+    const ok2 = document.execCommand?.("copy");
+    t.remove();
+    toast(ok2 ? msg2 : "Não deu para copiar. Toque e segure no código para copiar.");
+  }
 })();

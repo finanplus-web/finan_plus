@@ -3,7 +3,8 @@
 //
 // Ponto de entrada do Finan+ web: abre os dados, bloqueio por PIN, navegação, layout
 // (celular × computador), atalhos de teclado, temas, avisos de vencimento e virada do dia.
-import { Finance, Ops, todayStr, themeOf, ymOf, ymFirst, ymLast, addDays, Money, newState } from './core.js';
+import { Finance, Ops, todayStr, themeOf, ymOf, ymFirst, ymLast, addDays, Money, newState, Features } from './core.js';
+import { pixCode, PIX_KEY } from './donation.js';
 import { Period } from './calendar.js';
 import { Dictionary } from './assist.js';
 import { DICT_TEXT, LICENSES } from './embedded-data.js';
@@ -227,6 +228,16 @@ function askQuestion(q) {
 
 async function onSwitch(i) {
   const v = i.checked;
+  // Ajustes › Recursos do app (name="feature:<id>"): ocultar com dados pede confirmação
+  if (i.name.startsWith('feature:')) {
+    const id = i.name.slice(8), f = Features.byId(id);
+    if (!f) return;
+    if (v) { ctx.replace(Features.set(ctx.state, id, true)); return; }
+    const warn = Features.hideWarning(ctx.state, id, ctx.today);
+    if (warn && !(await ask(`Ocultar ${f.title}?`, `${warn} Nada é apagado: dá para mostrar de novo aqui quando quiser.`, { ok: 'Ocultar' }))) { i.checked = true; return; }
+    ctx.replace(Features.set(ctx.state, id, false));
+    return;
+  }
   switch (i.name) {
     case 'privacy': ctx.replace({ ...ctx.state, privacy: v }); break;
     case 'assistCategory': case 'assistTips': case 'assistAsk': ctx.setDevice({ [i.name]: v }); break;
@@ -272,6 +283,17 @@ const ACTIONS = {
       { action: 'Desfazer', onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) });
   },
   'add-choice': () => { if (suppressPlusClick) return; E.addChoiceSheet(); },
+  // ocultar um recurso pelo card (Assistente no Início), com Desfazer
+  'hide-feature': el => {
+    const id = el.dataset.id, f = Features.byId(id);
+    if (!f) return;
+    ctx.replace(Features.set(ctx.state, id, false));
+    toast(`${f.title} oculto. Reative em Ajustes › Recursos do app.`, 6000, { action: 'Desfazer', onAction: () => ctx.replace(Features.set(ctx.state, id, true)) });
+  },
+  'features-page': () => ctx.go('prefs', { page: 'recursos' }),
+  // Ajustes › Sobre › Apoiar o Finan+ (Pix sem valor fixo, montado no app)
+  'copy-pix': () => copyText(pixCode(), 'Pix copiado. Cole no app do seu banco e escolha o valor.'),
+  'copy-pix-key': () => copyText(PIX_KEY, 'Chave Pix (aleatória) copiada.'),
   'scroll-top': () => { document.body.classList.remove('navCollapsed'); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   'new-goal': () => E.goalEditor(), 'edit-goal': el => E.goalEditor(el.dataset.id),
   // despesas compartilhadas (Meu dinheiro, botão + e menu ⋯)
@@ -855,3 +877,16 @@ boot().catch(e => {
 });
 
 export { APP_VERSION, money };
+
+// menu ⋯ dos cards (recursos opcionais): fecha ao tocar fora ou com Esc
+document.addEventListener('click', e => { for (const d of document.querySelectorAll('details.featMenu[open]')) if (!d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const d of document.querySelectorAll('details.featMenu[open]')) { d.open = false; d.querySelector('summary')?.focus(); } });
+/** copia para a área de transferência, com plano B para navegadores sem a API (ou fora de HTTPS) */
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); return; } catch { /* plano B abaixo */ }
+  const t = document.createElement('textarea');
+  t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+  document.body.append(t); t.select();
+  const ok = document.execCommand?.('copy'); t.remove();
+  toast(ok ? msg : 'Não deu para copiar. Toque e segure no código para copiar.');
+}

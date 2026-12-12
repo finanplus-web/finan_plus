@@ -3,7 +3,7 @@
 //
 // Editores (folhas): lançamento, meta, conta, cartão, pagamento de fatura, recorrência e limite;
 // relatório em PDF; categorias; PIN; atalhos. Validações e mensagens vêm de Ops (core.js).
-import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers } from './core.js';
+import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features } from './core.js';
 import { Categorizer } from './assist.js';
 import { buildReport, preset, PRESETS, reportFileName } from './report.js';
 import { renderPdf } from './pdf.js';
@@ -47,15 +47,15 @@ const onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEve
 export function addChoiceSheet() {
   const row = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ''}>
     <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 20)}</button>`;
-  const firstCard = ctx.state.cards[0];
+  const firstCard = Features.visible(ctx.state, 'cartoes') ? ctx.state.cards[0] : null; // Cartões oculto: sem estorno
   const d = openSheet({ title: 'Adicionar movimentação', subtitle: 'Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.', body: `<div class="choiceList">
     ${row('tx', 'expense', 'arrow-downward', 'out', 'Despesa', 'Dinheiro que saiu')}
     ${row('tx', 'income', 'arrow-upward', 'in', 'Receita', 'Dinheiro que entrou')}
     ${firstCard ? row('refund', '', 'north-east', '', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
     ${row('bill', '', 'receipt-long', '', 'Ler boleto ou fatura', 'PDF, linha digitável ou Pix')}
-    ${row('recurring', '', 'repeat', '', 'Nova recorrência', 'Configure uma movimentação que se repete')}
+    ${Features.visible(ctx.state, 'recorrencias') ? row('recurring', '', 'repeat', '', 'Nova recorrência', 'Configure uma movimentação que se repete') : ''}
     ${row('transfer', '', 'transfer', '', 'Transferência entre contas', 'Mova dinheiro de uma conta para outra')}
-    ${row('shared', '', 'group', '', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou')}</div>` });
+    ${Features.visible(ctx.state, 'compartilhadas') ? row('shared', '', 'group', '', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou') : ''}</div>` });
   d.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => {
     const c = b.dataset.choice;
     if (c === 'recurring') recurringEditor(); else if (c === 'shared') sharedEditor(); else if (c === 'transfer') transferEditor();
@@ -559,6 +559,9 @@ export function shortcutsDialog() {
 }
 export function whatsNew() {
   const items = [
+    '1.8.0 — navegação com o + no centro (como no app Android 1.15): no celular, a barra tem Início, Lançamentos, o + no centro, Meu dinheiro e Resumo, e Ajustes vai para a engrenagem no topo do Início.',
+    '1.8.0 — recursos do app (como no Android 1.16): em Ajustes › Recursos do app dá para ocultar o que você não usa, como Metas, Cartões ou Calendário. Ocultar só tira da tela: nada é apagado e nenhuma conta muda. A escolha vai no backup e vale nos dois apps.',
+    '1.8.0 — apoiar o Finan+: em Ajustes › Sobre, uma seção discreta para doar por Pix de qualquer valor, com QR Code e botões para copiar o código ou a chave.',
     '1.7.0 — anotações nos lançamentos: um campo livre na tela de despesa e receita para observações além da descrição (aparecem na lista e entram na busca, no backup e no CSV).',
     '1.7.0 — paridade com o app Android 1.14: estorno no cartão (botão "Lançar estorno neste cartão" no detalhe do cartão ou interruptor "Estorno no cartão" na nova despesa; abate a fatura, volta para o limite e abate o gasto da categoria, sem mexer no saldo das contas) e aviso ao criar categoria de despesa com nome de dívida ou de cartão, que antes sumia sem explicação.',
     '1.6.0 — paridade com o app Android 1.12 e 1.13: transferência entre contas (pelo +, pelo menu ⋯ ou em Contas e cartões; muda o saldo de cada conta sem contar como receita nem despesa) e ícones Phosphor.',
