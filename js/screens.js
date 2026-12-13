@@ -568,10 +568,11 @@ function prefsPages(env) {
   P.recursos = { title: 'Recursos do app', icon: 'tune', sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, 'recurso oculto', 'recursos ocultos') : 'Tudo visível', body: () => `
     <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
     ${Features.groups.map(g => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter(f => f.group === g).map(f => check(`feature:${f.id}`, f.title, Features.visible(s, f.id), { sub: f.desc })).join('')}`).join('')}` };
+  P.apoiar = { title: 'Apoiar o Finan+', icon: 'hand-heart', sub: 'Doação por Pix, de qualquer valor', body: donateHtml };
   P.sobre = { title: 'Sobre', icon: 'info', sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env) };
   return P;
 }
-const PREF_GROUPS = [['Personalização', ['aparencia', 'recursos', 'avisos']], ['Planejamento e automação', ['saldo', 'assistente', 'recorrencias']], ['Segurança e dados', ['privacidade', 'dados']], ['Aplicativo', ['sobre']]];
+const PREF_GROUPS = [['Personalização', ['aparencia', 'recursos', 'avisos']], ['Planejamento e automação', ['saldo', 'assistente', 'recorrencias']], ['Segurança e dados', ['privacidade', 'dados']], ['Aplicativo', ['apoiar', 'sobre']]];
 export const PREF_PAGES = PREF_GROUPS.flatMap(g => g[1]);
 
 /** Opções de um card do Início: ocultar o recurso (com Desfazer) ou escolher os recursos (Ajustes › Recursos do app). */
@@ -637,6 +638,14 @@ const REPO_LINUX = 'https://github.com/finanplus-web/finan_plus_linux';
 const LINUX_DOWNLOAD = 'https://github.com/finanplus-web/finan_plus_linux/releases/latest';
 const extLink = (href, ic, title, sub) => `<a class="extLink" href="${attr(href)}" target="_blank" rel="noopener noreferrer">${icon(ic, 22)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('open-in-new', 18)}</a>`;
 
+// Ajustes › Aplicativo › Apoiar o Finan+ (DOACAO.md do app Android): item próprio, sem lembretes nem pedidos em outras telas
+const donateHtml = () => `
+    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
+    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
+      ${btn('Copiar Pix copia e cola', { act: 'copy-pix', cls: 'primary', icon: 'favorite', iconSize: 18 })}
+      ${btn('Copiar chave Pix', { act: 'copy-pix-key' })}
+      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>`;
+
 function aboutHtml(env) {
   const paras = [
     'Finan+ é um aplicativo para gerenciamento financeiro pessoal, desenvolvido com foco em simplicidade, privacidade, leveza e funcionamento offline.',
@@ -648,12 +657,6 @@ function aboutHtml(env) {
   ];
   return `${paras.map(p => `<p class="muted">${esc(p)}</p>`).join('')}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
-    <h4 class="subhead">Apoiar o Finan+</h4>
-    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
-    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
-      ${btn('Copiar Pix copia e cola', { act: 'copy-pix', cls: 'primary', icon: 'favorite', iconSize: 18 })}
-      ${btn('Copiar chave Pix', { act: 'copy-pix-key' })}
-      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>
     <h4 class="subhead">Desenvolvimento</h4>
     <p class="muted">Finan+ é um projeto independente desenvolvido de forma colaborativa com auxílio de inteligência artificial. A concepção, as decisões de produto, os testes e o direcionamento da experiência são realizados por Juscelino Be, autor e idealizador do projeto, enquanto a inteligência artificial auxilia na implementação, revisão e evolução do código.</p>
     <div class="soft">${eyebrow('Idealizado e desenvolvido por')}<b class="big">Juscelino Be</b></div>

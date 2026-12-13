@@ -30,6 +30,7 @@ download download-simple
 edit pencil-simple
 expand-more caret-down
 favorite heart
+hand-heart hand-heart
 fingerprint fingerprint-simple
 fitness-center barbell
 flag flag
