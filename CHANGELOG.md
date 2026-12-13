@@ -1,5 +1,9 @@
 # Changelog — Finan+ web (PWA)
 
+## Não lançado
+
+- **Criar categoria sem perder o lançamento** (mesma mudança do app Android 1.19): na lista **Todas** das categorias da tela de despesa e receita, ao buscar um nome que não existe aparece **Criar categoria “nome”**, e o botão **Nova categoria**, no topo da lista, leva direto ao campo do nome. Uma dica embaixo das categorias avisa que dá para criar por ali. A categoria é criada ali mesmo, já fica escolhida, e o valor, a data e o resto do que você preencheu continuam.
+
 ## 1.8.0 — Navegação com o + no centro, recursos opcionais e doação por Pix, como no Android 1.15 a 1.18 (12/12/2026)
 
 - **Recursos do app — mostre só o que você usa** (mesma mudança do app Android, `RECURSOS.md` de lá): em **Ajustes › Recursos do app** dá para ocultar Metas, Limites, Recorrências, Dívidas, Cartões, Despesas compartilhadas, Assistente, Calendário, E se…? e Acesso pela rede. Ocultar só tira da tela: nada é apagado e nenhum cálculo muda (saldo, faturas, relatórios e backup seguem iguais). O item some do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. Antes de ocultar algo que tem dados (por exemplo, uma fatura em aberto), o app avisa. O card do Assistente no Início ganhou um botão de opções com **Ocultar** (com Desfazer) e **Escolher recursos…**. A escolha vai no backup (`hiddenFeatures`) e vale nos dois apps; ids desconhecidos são ignorados.
