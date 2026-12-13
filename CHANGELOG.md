@@ -1,5 +1,10 @@
 # Changelog — Finan+ web (PWA)
 
+## Não lançado
+
+- **Temas pastel** (mesma mudança do app Android): Gruvbox, Gruvbox OLED, Tokyo Night e Nord saíram. No lugar entraram quatro temas pastel, cada um em versão clara e OLED: **Lavanda**, **Sálvia**, **Pêssego** e **Céu e manteiga**, com as mesmas cores do Android. No claro, o topo do Início fica num tom suave com texto escuro, "Falta receber" e "Falta pagar" ganham verde e rosa suaves, e o + da barra fica em pastel. No OLED, o fundo é preto puro e o pastel vira o destaque. Sistema, Claro e OLED Cinza não mudam. Quem usava um tema que saiu passa para OLED Cinza, inclusive ao restaurar um backup. Os ids novos (`lavanda`, `lavandaOled`, `salvia`, `salviaOled`, `pessego`, `pessegoOled`, `ceu`, `ceuOled`) são os mesmos do Android, então o tema também combina no Acesso pela rede.
+- **Lançamentos em pílula, nas cores do tema** (como no Android): **Lista | Calendário** virou uma pílula com os dois ícones ao lado do título; o mês fica numa pílula larga com as setas dentro, e o botão de período virou a pílula **Filtros**. A opção ativa usa a cor do tema. Vale também para o período em Resumo.
+
 ## 1.9.0 — Visual novo, criar categoria no lançamento e Ajustes com animação, como no Android 1.19 (13/12/2026)
 
 - **Visual novo** (o mesmo redesenho do app Android 1.19, `REDESENHO.md` de lá): nenhuma função, nome ou caminho mudou. Cartões com cantos de 28 px, botões, filtros e busca em pílula, e a barra inferior com sombra na cor de ação. No Início, o **Saldo atual** fica num cartão de vidro na cor de ação (nos temas escuros, no tom suave do destaque), com o **Previsto** num bloco translúcido, e logo abaixo há atalhos redondos para **Despesa**, **Receita**, **Transferir** e **Ler boleto**. Na tela de despesa e receita, **Despesa | Receita** ganharam setas (vermelha para baixo, verde para cima), e as categorias viraram quadradinhos com ícone e nome.

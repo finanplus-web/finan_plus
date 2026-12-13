@@ -7,7 +7,7 @@ Controle financeiro pessoal **simples, privado e offline**, no navegador do celu
 | Lançamentos | Resumo (relatórios) |
 |---|---|
 | ![Lançamentos](docs/lancamentos-computador.png) | ![Resumo](docs/relatorios-computador.png) |
-| **Ajustes (tema Gruvbox)** | **Celular** |
+| **Ajustes** | **Celular** |
 | ![Ajustes](docs/ajustes-computador.png) | ![Celular](docs/celular.png) |
 | **Meu dinheiro** | |
 | ![Meu dinheiro](docs/meu-dinheiro-computador.png) | |

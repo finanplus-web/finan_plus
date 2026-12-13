@@ -3,7 +3,7 @@
 //
 // Ponto de entrada do Finan+ web: abre os dados, bloqueio por PIN, navegação, layout
 // (celular × computador), atalhos de teclado, temas, avisos de vencimento e virada do dia.
-import { Finance, Ops, todayStr, themeOf, ymOf, ymFirst, ymLast, addDays, Money, newState, Features } from './core.js';
+import { Finance, Ops, todayStr, themeOf, PASTEL_BASE, ymOf, ymFirst, ymLast, addDays, Money, newState, Features } from './core.js';
 import { pixCode, PIX_KEY } from './donation.js';
 import { Period } from './calendar.js';
 import { Dictionary } from './assist.js';
@@ -86,12 +86,19 @@ async function persist() {
 }
 
 // ================================================================== tema
-const THEME_COLORS = { light: '#d9e5ff', dark: '#0f1524', gruvbox: '#282828', oledGray: '#181a1f', gruvboxOled: '#000000', tokyo: '#1a1b26', nord: '#2e3440' };
+const THEME_COLORS = {
+  light: '#d9e5ff', dark: '#0f1524', oledGray: '#181a1f',
+  lavanda: '#f5f4fc', salvia: '#f3f7f3', pessego: '#fcf7f3', ceu: '#f3f7fb',
+  lavandaOled: '#000000', salviaOled: '#000000', pessegoOled: '#000000', ceuOled: '#000000',
+};
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(theme) {
   const t = themeOf(theme);
   let eff = t === 'auto' ? (darkMq.matches ? (REMOTE ? 'oledGray' : 'dark') : 'light') : t;
-  document.documentElement.dataset.theme = eff;
+  // tema pastel: as regras do Claro ou do OLED Cinza (data-theme) com as cores do tema (data-palette)
+  const root = document.documentElement;
+  if (PASTEL_BASE[eff]) { root.dataset.theme = PASTEL_BASE[eff]; root.dataset.palette = eff; }
+  else { root.dataset.theme = eff; delete root.dataset.palette; }
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEME_COLORS[eff] || '#d9e5ff');
   if (ctx.device && ctx.device.themeCache !== theme) updateDevice({ themeCache: theme });
 }

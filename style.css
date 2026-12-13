@@ -1,8 +1,8 @@
 /* Finan+ — Copyright (C) 2026 Juscelino Be
  * SPDX-License-Identifier: GPL-3.0-or-later
  *
- * Visual do Finan+ web: o mesmo "Liquid Glass" e os mesmos temas do Finan+ web anterior
- * (Claro, Gruvbox, OLED Cinza, Gruvbox OLED, Tokyo Night, Nord), mais o layout para computador
+ * Visual do Finan+ web: o mesmo "Liquid Glass" e os mesmos temas do Android
+ * (Claro, OLED Cinza e os pastel Lavanda, Sálvia, Pêssego e Céu e manteiga, claros e OLED), mais o layout para computador
  * (barra lateral, barra superior e colunas a partir de 900 px de largura).
  */
 
@@ -10,17 +10,22 @@
 :root{--goal:#b4580a;--card:#7446d0;--bg:#eef4ff;--surface:rgba(255,255,255,.72);--surface2:rgba(255,255,255,.55);--solid:#f7f9ff;--field:#fff;--fieldLine:#d9deea;--text:#182238;--muted:#6e788d;--accent:#4269d8;--onAccent:#fff;--accent2:#dfe8ff;--red:#c94e62;--green:#20825c;--warn:#c98a1c;--line:rgba(64,80,115,.12);--track:#dfe5ef;--shadow:0 14px 35px rgba(58,75,110,.12);--side:rgba(255,255,255,.5);--glow1:#d9e5ff;--glow2:#ffe7ed;--pill:#e1f6ec;--danger:#fde4e8;--radius:25px;color-scheme:light}
 :root[data-theme=dark]{--goal:#f5a35c;--card:#c3a6ff;--bg:#0f1524;--surface:rgba(32,42,66,.8);--surface2:rgba(255,255,255,.06);--solid:#18213a;--field:#0f1524;--fieldLine:#2c3857;--text:#e8edf8;--muted:#9aa6bf;--accent:#7b9bff;--onAccent:#0f1524;--accent2:#27324f;--red:#ff8a9c;--green:#4fd1a0;--warn:#f0b65a;--line:rgba(160,180,230,.13);--track:#27324f;--shadow:0 14px 35px rgba(0,0,0,.3);--side:rgba(20,28,48,.7);--glow1:#1b2542;--glow2:#24203a;--pill:#173a30;--danger:#3a1f28;color-scheme:dark}
 :root[data-theme=oledGray]{--goal:#f5a35c;--card:#c3a6ff;--bg:#181a1f;--surface:#23262d;--surface2:#292c33;--solid:#23262d;--field:#1c1e24;--fieldLine:#3a3e47;--text:#f1f3f6;--muted:#a8adb7;--accent:#8aa8ff;--onAccent:#14161a;--accent2:#30343d;--red:#ff8a91;--green:#63d6a5;--warn:#f0b65a;--line:#353941;--track:#30343d;--shadow:0 10px 28px rgba(0,0,0,.24);--side:#1d2025;--glow1:#181a1f;--glow2:#181a1f;--pill:#1d3b31;--danger:#3b2226;color-scheme:dark}
-:root[data-theme=gruvbox]{--goal:#fe8019;--card:#d3869b;--bg:#282828;--surface:#32302f;--surface2:#3c3836;--solid:#32302f;--field:#1d2021;--fieldLine:#504945;--text:#ebdbb2;--muted:#a89984;--accent:#83a598;--onAccent:#1d2021;--accent2:#3a4442;--red:#ff7f7f;--green:#b8bb26;--warn:#fabd2f;--line:#3c3836;--track:#504945;--shadow:0 10px 28px rgba(0,0,0,.3);--side:#1d2021;--glow1:#282828;--glow2:#282828;--pill:#3a3f26;--danger:#4e2f2b;color-scheme:dark}
-:root[data-theme=gruvboxOled]{--goal:#fe8019;--card:#d3869b;--bg:#000;--surface:#0d0d0c;--surface2:#1d2021;--solid:#0d0d0c;--field:#000;--fieldLine:#3c3836;--text:#ebdbb2;--muted:#a89984;--accent:#83a598;--onAccent:#000;--accent2:#17201f;--red:#ff7f7f;--green:#b8bb26;--warn:#fabd2f;--line:#1d2021;--track:#282828;--shadow:none;--side:#000;--glow1:#000;--glow2:#000;--pill:#1a1c0b;--danger:#3a1612;color-scheme:dark}
-:root[data-theme=tokyo]{--goal:#ff9e64;--card:#bb9af7;--bg:#1a1b26;--surface:rgba(36,40,59,.86);--surface2:rgba(255,255,255,.055);--solid:#1f2335;--field:#16161e;--fieldLine:#3b4261;--text:#c0caf5;--muted:#9aa5ce;--accent:#7aa2f7;--onAccent:#16161e;--accent2:#292e42;--red:#f7768e;--green:#9ece6a;--warn:#e0af68;--line:rgba(122,162,247,.14);--track:#292e42;--shadow:0 14px 35px rgba(0,0,0,.25);--side:rgba(22,22,30,.75);--glow1:#24283b;--glow2:#292e42;--pill:#243b35;--danger:#3b2230;color-scheme:dark}
-:root[data-theme=nord]{--goal:#d08770;--card:#b48ead;--bg:#2e3440;--surface:rgba(59,66,82,.86);--surface2:rgba(255,255,255,.055);--solid:#3b4252;--field:#2e3440;--fieldLine:#4c566a;--text:#eceff4;--muted:#b7c0cf;--accent:#88c0d0;--onAccent:#2e3440;--accent2:#434c5e;--red:#bf616a;--green:#a3be8c;--warn:#ebcb8b;--line:rgba(216,222,233,.12);--track:#434c5e;--shadow:0 14px 35px rgba(20,24,31,.28);--side:rgba(46,52,64,.8);--glow1:#3b4252;--glow2:#354052;--pill:#34483e;--danger:#4a3036;color-scheme:dark}
+/* temas pastel (os mesmos do Android): as cores sobre as regras do Claro ou do OLED Cinza (app.js põe data-palette) */
+:root[data-palette=lavanda]{--bg:#f5f4fc;--surface:rgba(255,255,255,.86);--surface2:rgba(255,255,255,.6);--solid:#fff;--field:#fff;--fieldLine:color-mix(in srgb,#2b2d5c 14%,#fff);--text:#2b2d5c;--muted:#4e5080;--accent:#2b2d5c;--onAccent:#fff;--accent2:#e2e4fa;--red:#8a3445;--green:#2e6448;--line:color-mix(in srgb,#2b2d5c 10%,transparent);--track:#e2e4fa;--shadow:0 12px 30px color-mix(in srgb,#2b2d5c 8%,transparent);--side:rgba(255,255,255,.5);--glow1:#cfd2f5;--glow2:#f9e4e8;--pill:#e2f2e8;--danger:#f9e4e8;--hero:#cfd2f5;--heroInner:#e2e4fa;--heroText:#2b2d5c;--heroMuted:#4e5080;--fab:#b9bdf0;--onFab:#2b2d5c;--navOn:#e6e7fa;--sel:#cfd2f5;--onSel:#2b2d5c;--inBg:#e2f2e8;--outBg:#f9e4e8}
+:root[data-palette=salvia]{--bg:#f3f7f3;--surface:rgba(255,255,255,.86);--surface2:rgba(255,255,255,.6);--solid:#fff;--field:#fff;--fieldLine:color-mix(in srgb,#213a2c 14%,#fff);--text:#213a2c;--muted:#47624f;--accent:#213a2c;--onAccent:#fff;--accent2:#e2f0e6;--red:#8a3b2e;--green:#2d5f35;--line:color-mix(in srgb,#213a2c 10%,transparent);--track:#e2f0e6;--shadow:0 12px 30px color-mix(in srgb,#213a2c 8%,transparent);--side:rgba(255,255,255,.5);--glow1:#cfe5d6;--glow2:#f8e3de;--pill:#e6f0dc;--danger:#f8e3de;--hero:#cfe5d6;--heroInner:#e2f0e6;--heroText:#213a2c;--heroMuted:#47624f;--fab:#a9d3b8;--onFab:#213a2c;--navOn:#ddeee2;--sel:#cfe5d6;--onSel:#213a2c;--inBg:#e6f0dc;--outBg:#f8e3de}
+:root[data-palette=pessego]{--bg:#fcf7f3;--surface:rgba(255,255,255,.86);--surface2:rgba(255,255,255,.6);--solid:#fff;--field:#fff;--fieldLine:color-mix(in srgb,#4a2a1e 14%,#fff);--text:#4a2a1e;--muted:#6e4a3c;--accent:#4a2a1e;--onAccent:#fff;--accent2:#fae7dc;--red:#8c3640;--green:#2f5e3a;--line:color-mix(in srgb,#4a2a1e 10%,transparent);--track:#fae7dc;--shadow:0 12px 30px color-mix(in srgb,#4a2a1e 8%,transparent);--side:rgba(255,255,255,.5);--glow1:#f6d9c9;--glow2:#f7e0e0;--pill:#e3efe2;--danger:#f7e0e0;--hero:#f6d9c9;--heroInner:#fae7dc;--heroText:#4a2a1e;--heroMuted:#6e4a3c;--fab:#f1c3ab;--onFab:#4a2a1e;--navOn:#f9e4d8;--sel:#f6d9c9;--onSel:#4a2a1e;--inBg:#e3efe2;--outBg:#f7e0e0}
+:root[data-palette=ceu]{--bg:#f3f7fb;--surface:rgba(255,255,255,.86);--surface2:rgba(255,255,255,.6);--solid:#fff;--field:#fff;--fieldLine:color-mix(in srgb,#1e3a52 14%,#fff);--text:#1e3a52;--muted:#47647c;--accent:#1e3a52;--onAccent:#fff;--accent2:#e0edf7;--red:#8f3b33;--green:#2a6049;--line:color-mix(in srgb,#1e3a52 10%,transparent);--track:#e0edf7;--shadow:0 12px 30px color-mix(in srgb,#1e3a52 8%,transparent);--side:rgba(255,255,255,.5);--glow1:#cfe3f2;--glow2:#fae5e1;--pill:#e2f1ea;--danger:#fae5e1;--hero:#cfe3f2;--heroInner:#e0edf7;--heroText:#1e3a52;--heroMuted:#47647c;--fab:#f4e3a8;--onFab:#1e3a52;--navOn:#dfebf6;--sel:#cfe3f2;--onSel:#1e3a52;--inBg:#e2f1ea;--outBg:#fae5e1}
+:root[data-theme=oledGray][data-palette=lavandaOled]{--bg:#000;--surface:#0f0f16;--surface2:#272948;--solid:#0f0f16;--field:#000;--fieldLine:#272948;--text:#e8e9fb;--muted:#a6a8d4;--accent:#b9bdf0;--onAccent:#1b1c33;--accent2:#272948;--red:#f0a6b2;--green:#8dd3ac;--line:rgba(255,255,255,.08);--track:#272948;--shadow:none;--side:#000;--glow1:#000;--glow2:#000;--pill:#0e2018;--danger:#2a1419;--hero:#1b1c33;--heroInner:#272948;--heroText:#e8e9fb;--heroMuted:#a6a8d4;--fab:#b9bdf0;--onFab:#1b1c33;--navOn:#22244a;--sel:#b9bdf0;--onSel:#1b1c33;--inBg:#0e2018;--outBg:#2a1419}
+:root[data-theme=oledGray][data-palette=salviaOled]{--bg:#000;--surface:#0d120f;--surface2:#1f3428;--solid:#0d120f;--field:#000;--fieldLine:#1f3428;--text:#e3f1e7;--muted:#9ebfa8;--accent:#a9d3b8;--onAccent:#15241b;--accent2:#1f3428;--red:#efa99a;--green:#a6d99a;--line:rgba(255,255,255,.08);--track:#1f3428;--shadow:none;--side:#000;--glow1:#000;--glow2:#000;--pill:#142312;--danger:#2a1612;--hero:#15241b;--heroInner:#1f3428;--heroText:#e3f1e7;--heroMuted:#9ebfa8;--fab:#a9d3b8;--onFab:#15241b;--navOn:#1c3024;--sel:#a9d3b8;--onSel:#15241b;--inBg:#142312;--outBg:#2a1612}
+:root[data-theme=oledGray][data-palette=pessegoOled]{--bg:#000;--surface:#140e0b;--surface2:#3a261c;--solid:#140e0b;--field:#000;--fieldLine:#3a261c;--text:#fbe9df;--muted:#d2ae9c;--accent:#f1c3ab;--onAccent:#2a1a13;--accent2:#3a261c;--red:#f2a9af;--green:#9dd3a6;--line:rgba(255,255,255,.08);--track:#3a261c;--shadow:none;--side:#000;--glow1:#000;--glow2:#000;--pill:#0f2014;--danger:#2b1417;--hero:#2a1a13;--heroInner:#3a261c;--heroText:#fbe9df;--heroMuted:#d2ae9c;--fab:#f1c3ab;--onFab:#2a1a13;--navOn:#382419;--sel:#f1c3ab;--onSel:#2a1a13;--inBg:#0f2014;--outBg:#2b1417}
+:root[data-theme=oledGray][data-palette=ceuOled]{--bg:#000;--surface:#0c1116;--surface2:#1b3142;--solid:#0c1116;--field:#000;--fieldLine:#1b3142;--text:#e2eef8;--muted:#9db7cc;--accent:#f4e3a8;--onAccent:#2e2610;--accent2:#1b3142;--red:#f2afa6;--green:#92d2b5;--line:rgba(255,255,255,.08);--track:#1b3142;--shadow:none;--side:#000;--glow1:#000;--glow2:#000;--pill:#0e2119;--danger:#2b1513;--hero:#12222f;--heroInner:#1b3142;--heroText:#e2eef8;--heroMuted:#9db7cc;--fab:#f4e3a8;--onFab:#2e2610;--navOn:#1a2e40;--sel:#f4e3a8;--onSel:#2e2610;--inBg:#0e2119;--outBg:#2b1513}
 
 /* ------------------------------------------------------------------ base */
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--text);background:radial-gradient(circle at 90% 5%,var(--glow1),transparent 30%),radial-gradient(circle at 0 28%,var(--glow2),transparent 28%),var(--bg);background-attachment:fixed;min-height:100vh;line-height:1.35}
-:root[data-theme=oledGray] body,:root[data-theme=gruvbox] body,:root[data-theme=gruvboxOled] body{background:var(--bg)}
+:root[data-theme=oledGray] body{background:var(--bg)}
 h1,h2,h3,h4{margin:0}
 h1{font-size:29px;margin-top:3px}
 small{color:var(--muted);font-weight:650;letter-spacing:.01em}
@@ -43,7 +48,7 @@ kbd{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 6px;
 
 .glass{background:var(--surface);border:1px solid color-mix(in srgb,#fff 55%,transparent);box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 :root:not([data-theme=light]) .glass{border-color:var(--line)}
-:root[data-theme=oledGray] .glass,:root[data-theme=gruvbox] .glass,:root[data-theme=gruvboxOled] .glass{backdrop-filter:none;-webkit-backdrop-filter:none}
+:root[data-theme=oledGray] .glass{backdrop-filter:none;-webkit-backdrop-filter:none}
 
 /* ------------------------------------------------------------------ estrutura (celular) */
 .shell{min-height:100vh}
@@ -251,11 +256,15 @@ kbd{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;padding:4px 6px;
 .swatches{display:flex;gap:4px}.swatches i{width:22px;height:9px;border-radius:9px}
 .t-auto i:nth-child(1){background:#eef4ff}.t-auto i:nth-child(2){background:#4269d8}.t-auto i:nth-child(3){background:#0f1524}.t-auto i:nth-child(4){background:#7b9bff}
 .t-light i:nth-child(1){background:#eef4ff}.t-light i:nth-child(2){background:#4269d8}.t-light i:nth-child(3){background:#20825c}.t-light i:nth-child(4){background:#c94e62}
-.t-gruvbox i:nth-child(1){background:#282828}.t-gruvbox i:nth-child(2){background:#83a598}.t-gruvbox i:nth-child(3){background:#b8bb26}.t-gruvbox i:nth-child(4){background:#fb4934}
-.t-gruvboxOled i:nth-child(1){background:#000;outline:1px solid #3c3836}.t-gruvboxOled i:nth-child(2){background:#83a598}.t-gruvboxOled i:nth-child(3){background:#b8bb26}.t-gruvboxOled i:nth-child(4){background:#fb4934}
 .t-oledGray i:nth-child(1){background:#181a1f}.t-oledGray i:nth-child(2){background:#8aa8ff}.t-oledGray i:nth-child(3){background:#63d6a5}.t-oledGray i:nth-child(4){background:#ff8a91}
-.t-tokyo i:nth-child(1){background:#1a1b26}.t-tokyo i:nth-child(2){background:#7aa2f7}.t-tokyo i:nth-child(3){background:#9ece6a}.t-tokyo i:nth-child(4){background:#f7768e}
-.t-nord i:nth-child(1){background:#2e3440}.t-nord i:nth-child(2){background:#88c0d0}.t-nord i:nth-child(3){background:#a3be8c}.t-nord i:nth-child(4){background:#bf616a}
+.t-lavanda i:nth-child(1){background:#f5f4fc}.t-lavanda i:nth-child(2){background:#cfd2f5}.t-lavanda i:nth-child(3){background:#b9bdf0}.t-lavanda i:nth-child(4){background:#2b2d5c}
+.t-lavandaOled i:nth-child(1){background:#000;outline:1px solid #333}.t-lavandaOled i:nth-child(2){background:#1b1c33}.t-lavandaOled i:nth-child(3){background:#b9bdf0}.t-lavandaOled i:nth-child(4){background:#e8e9fb}
+.t-salvia i:nth-child(1){background:#f3f7f3}.t-salvia i:nth-child(2){background:#cfe5d6}.t-salvia i:nth-child(3){background:#a9d3b8}.t-salvia i:nth-child(4){background:#213a2c}
+.t-salviaOled i:nth-child(1){background:#000;outline:1px solid #333}.t-salviaOled i:nth-child(2){background:#15241b}.t-salviaOled i:nth-child(3){background:#a9d3b8}.t-salviaOled i:nth-child(4){background:#e3f1e7}
+.t-pessego i:nth-child(1){background:#fcf7f3}.t-pessego i:nth-child(2){background:#f6d9c9}.t-pessego i:nth-child(3){background:#f1c3ab}.t-pessego i:nth-child(4){background:#4a2a1e}
+.t-pessegoOled i:nth-child(1){background:#000;outline:1px solid #333}.t-pessegoOled i:nth-child(2){background:#2a1a13}.t-pessegoOled i:nth-child(3){background:#f1c3ab}.t-pessegoOled i:nth-child(4){background:#fbe9df}
+.t-ceu i:nth-child(1){background:#f3f7fb}.t-ceu i:nth-child(2){background:#cfe3f2}.t-ceu i:nth-child(3){background:#f4e3a8}.t-ceu i:nth-child(4){background:#1e3a52}
+.t-ceuOled i:nth-child(1){background:#000;outline:1px solid #333}.t-ceuOled i:nth-child(2){background:#12222f}.t-ceuOled i:nth-child(3){background:#f4e3a8}.t-ceuOled i:nth-child(4){background:#e2eef8}
 .manageList{display:grid;gap:8px;margin:10px 0}
 .manageItem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border-radius:16px;background:color-mix(in srgb,var(--surface) 80%,var(--accent2))}
 .manageItem>div:first-child{min-width:0}.manageItem b,.manageItem small{display:block}.manageItem small{font-size:11.5px;overflow-wrap:anywhere}
@@ -472,13 +481,8 @@ body.navCollapsed .bottomNav .navTop{display:grid;place-items:center;width:48px;
 .startRow+.startRow{border-top:1px solid var(--line)}
 
 /* chave Lista | Calendário */
-.viewSwitch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:24px;margin:0 0 12px}
-.viewSwitch button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;border-radius:20px;font-weight:750;color:var(--muted)}
-.viewSwitch button.selected{background:var(--accent);color:var(--onAccent)}
 
 /* Lista: ‹ mês ›, filtros de um toque, resumo, dias */
-.periodBar{display:flex;align-items:center;gap:2px;margin:2px 0 8px}
-.periodLabel{flex:1;text-align:center;font-size:18px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .roundBtn{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none;padding:0;color:var(--accent);position:relative}
 .roundBtn::before{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--accent2);z-index:-1}
 .roundBtn{isolation:isolate}
@@ -533,7 +537,6 @@ body.navCollapsed .bottomNav .navTop{display:grid;place-items:center;width:48px;
 @media (min-width:900px){
   .calLayout{display:grid;grid-template-columns:minmax(360px,1fr) minmax(320px,1fr);gap:24px;align-items:start}
   .calLayout .calDayBox{margin-top:0}
-  .viewSwitch{max-width:420px}
 }
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -822,7 +825,7 @@ textarea{resize:vertical}
    e brilhos suaves nas cores do tema. Nos temas escuros os brilhos são mais fracos; no preto puro, quase apagados. */
 :root.glassy{--gk:1;--surface:rgba(255,255,255,.52);--surface2:rgba(255,255,255,.4);--glassLine:rgba(255,255,255,.85)}
 :root.glassy:not([data-theme=light]){--gk:.55;--surface:color-mix(in srgb,var(--solid) 66%,transparent);--surface2:color-mix(in srgb,var(--text) 6%,transparent);--glassLine:color-mix(in srgb,var(--text) 13%,transparent)}
-:root.glassy[data-theme=gruvboxOled]{--gk:.35}
+:root.glassy[data-palette$=Oled]{--gk:.35}
 :root.glassy body{background:
   radial-gradient(circle at 95% 4%,color-mix(in srgb,var(--accent) calc(32% * var(--gk)),transparent),transparent 45%),
   radial-gradient(circle at 0 24%,color-mix(in srgb,var(--red) calc(13% * var(--gk)),transparent),transparent 40%),
@@ -1187,3 +1190,38 @@ textarea{resize:vertical}
 :root.revealing::view-transition-old(root),:root.revealing::view-transition-new(root){animation:none;mix-blend-mode:normal}
 :root.revealOpen::view-transition-new(root){z-index:2}
 :root.revealClose::view-transition-old(root){z-index:2}
+
+/* ------------------------------------------------------------------ Lançamentos em pílula (como no Android)
+   Título com a pílula Lista | Calendário; o mês numa pílula larga com as setas dentro; a pílula "Filtros".
+   A opção ativa usa a cor do tema (--sel), sem azul fixo. */
+.movesHead{display:flex;align-items:center;gap:8px}.movesHead h2{flex:1;min-width:0}
+.viewSwitch{display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--accent2);flex:none;margin-left:auto}
+.viewSwitch button{display:grid;place-items:center;width:48px;min-height:40px;border-radius:999px;color:var(--muted)}
+.viewSwitch button.selected{background:var(--sel,var(--accent));color:var(--onSel,var(--onAccent))}
+.periodBar{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+.monthPill{flex:1;min-width:0;display:flex;align-items:center;min-height:48px;padding:0 2px;border-radius:999px;background:var(--accent2)}
+.monthPill .roundBtn{width:44px;height:44px;color:var(--text)}.monthPill .roundBtn::before{inset:2px;background:var(--solid)}
+.periodLabel{flex:1;text-align:center;font-size:15.5px;font-weight:800;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.filterPill{display:flex;align-items:center;gap:7px;flex:none;min-height:48px;padding:0 16px 0 14px;border-radius:999px;background:var(--accent2);color:var(--text);font-weight:650;font-size:14px}
+.filterPill.on{background:var(--sel,var(--accent));color:var(--onSel,var(--onAccent))}
+.filterPill:hover{filter:brightness(.97)}
+
+/* ------------------------------------------------------------------ temas pastel: topo, cartões e barra
+   Claro: topo em pastel sólido com texto escuro do tema. OLED: escuro tingido com texto claro. */
+:root[data-theme][data-palette] .hero{color:var(--heroText);background:var(--hero);border:1px solid transparent;box-shadow:0 12px 30px color-mix(in srgb,var(--hero) 40%,transparent)}
+:root[data-theme][data-palette] .hero .forecastLine{background:var(--heroInner)}
+:root[data-theme][data-palette] .hero :is(.balanceMain,.fcLabel,.monthProgressText small,.todayLabel,.infoBtn){color:var(--heroMuted)}
+:root[data-theme][data-palette] .hero :is(.balanceBig,.fcValue){color:var(--heroText)}
+:root[data-theme][data-palette] .hero :is(.balanceBig,.fcValue).negative{color:var(--red)!important}
+:root[data-theme][data-palette] .hero .toneTile{--tc:var(--heroText);background:var(--heroInner)}
+:root[data-theme][data-palette] .hero :is(.compareChip,.compareChip.up,.compareChip.down,.savedPill,.statusPill){color:var(--heroText);background:var(--solid)}
+:root[data-theme][data-palette] .hero .compareChip.up{color:var(--green)}
+:root[data-theme][data-palette] .hero .compareChip.down{color:var(--red)}
+:root[data-theme][data-palette] .hero .progress{background:var(--heroInner)}
+:root[data-theme][data-palette] .hero .progress i:not(.over){background:var(--heroText)}
+:root[data-theme][data-palette] .hero .infoBtn:hover{background:var(--heroInner);color:var(--heroText)}
+:root[data-palette] .flowCard.in{background:var(--inBg)}
+:root[data-palette] .flowCard.out{background:var(--outBg)}
+:root[data-palette] .bottomNav .fab{background:var(--fab);color:var(--onFab);box-shadow:0 10px 24px color-mix(in srgb,var(--fab) 45%,transparent)}
+:root[data-palette] .bottomNav button.active{color:var(--text)}
+:root[data-palette] .bottomNav button[data-view]::before{background:var(--navOn);border-color:transparent}

@@ -107,10 +107,11 @@ test('backup: ids repetidos e referências inválidas', () => {
   assert.equal(b.cardId, ''); // receita não vai para cartão
 });
 
-test('tema: Material You antigo vira Claro; Gruvbox é lido', () => {
+test('tema: Material You antigo vira Claro; temas escuros que saíram viram OLED Cinza; pastel é lido', () => {
   assert.equal(parseBackup('{"txs":[],"theme":"materialBlue"}').state.theme, 'light');
-  assert.equal(parseBackup('{"txs":[],"theme":"gruvboxOled"}').state.theme, 'gruvboxOled');
-  assert.equal(parseBackup('{"txs":[],"theme":"gruvbox"}').state.theme, 'gruvbox');
+  for (const old of ['gruvbox', 'gruvboxOled', 'tokyo', 'nord']) assert.equal(parseBackup(`{"txs":[],"theme":"${old}"}`).state.theme, 'oledGray', old);
+  for (const id of ['lavanda', 'lavandaOled', 'salvia', 'salviaOled', 'pessego', 'pessegoOled', 'ceu', 'ceuOled'])
+    assert.equal(parseBackup(`{"txs":[],"theme":"${id}"}`).state.theme, id, id);
 });
 
 test('backup: ids numéricos do Finan+ web antigo e exportação', () => {
@@ -128,13 +129,13 @@ test('backup: ids numéricos do Finan+ web antigo e exportação', () => {
 test('backup: estado antigo do Finan+ web (mf_v2) é migrado', () => {
   const old = { txs: [{ id: 1, kind: 'expense', value: 12.3, date: '2026-09-01', desc: 'Pão', category: 'Alimentação', paid: true, accountId: 'main' }],
     goals: [], accounts: [{ id: 'main', name: 'Conta principal', initial: 100 }], cards: [], recurring: [{ id: 'r', kind: 'income', desc: 'Sal', value: 10, day: 5, last: '2026-09', start: '2026-01-05', active: true }],
-    privacy: false, autoLock: 5, backupVersion: 4, cats: { expense: ['Alimentação'], income: ['Salário'] }, limits: { 'Alimentação': 300 }, pin: 'abc', theme: 'tokyo' };
+    privacy: false, autoLock: 5, backupVersion: 4, cats: { expense: ['Alimentação'], income: ['Salário'] }, limits: { 'Alimentação': 300 }, pin: 'abc', theme: 'ceuOled' };
   const s = normalize(old).state;
   assert.equal(s.txs[0].value, 1230);
   assert.equal(s.accounts[0].initial, 10000);
   assert.equal(s.recurring[0].last, ym(2026, 9));
   assert.equal(s.autoLock, 5);
-  assert.equal(s.theme, 'tokyo');
+  assert.equal(s.theme, 'ceuOled');
   assert.equal(s.limits.get('Alimentação'), 30000);
   assert.equal(s.pin, undefined);
 });

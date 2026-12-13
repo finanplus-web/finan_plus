@@ -14,7 +14,7 @@ beforeEach(() => { globalThis.sessionStorage = new MemStorage(); globalThis.loca
 
 /** "celular" de mentira: guarda o estado e a versão, como o LanServer */
 function fakePhone(initial = newState()) {
-  const phone = { data: JSON.parse(toJson(initial)), rev: 1, theme: 'abc', calls: [], palette: { id: 'tokyo' } };
+  const phone = { data: JSON.parse(toJson(initial)), rev: 1, theme: 'abc', calls: [], palette: { id: 'ceuOled' } };
   phone.fetch = async (path, o) => {
     phone.calls.push([o.method, path, o.headers.Authorization]);
     const body = o.body ? JSON.parse(o.body) : null;
@@ -42,7 +42,7 @@ test('remoto: abre os dados do celular', async () => {
   assert.equal(r.status, 'ok');
   assert.equal(r.state.txs[0].desc, 'Mercado');
   assert.equal(st.rev, 1);
-  assert.deepEqual(st.palette, { id: 'tokyo' });
+  assert.deepEqual(st.palette, { id: 'ceuOled' });
   assert.equal(st.encrypted, true);
 });
 

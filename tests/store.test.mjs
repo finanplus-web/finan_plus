@@ -37,14 +37,14 @@ test('armazenamento: grava cifrado e lê de volta', async () => {
 });
 
 test('armazenamento: migra mf_v2 do Finan+ web antigo e apaga o texto aberto só depois', async () => {
-  localStorage.setItem('mf_v2', JSON.stringify({ txs: [{ id: 1, kind: 'income', value: 50, date: '2026-09-05', desc: 'Sal', category: 'Salário', paid: true }], pin: 'abc123', theme: 'nord', backupVersion: 4 }));
+  localStorage.setItem('mf_v2', JSON.stringify({ txs: [{ id: 1, kind: 'income', value: 50, date: '2026-09-05', desc: 'Sal', category: 'Salário', paid: true }], pin: 'abc123', theme: 'salvia', backupVersion: 4 }));
   const s = new Store();
   const r = await s.open();
   assert.equal(r.status, 'ok');
   assert.equal(r.migrated, 'mf_v2');
   assert.equal(r.legacyPin, 'abc123');
   assert.equal(r.state.txs[0].value, 5000);
-  assert.equal(r.state.theme, 'nord');
+  assert.equal(r.state.theme, 'salvia');
   assert.equal(localStorage.getItem('mf_v2'), null);
   assert.equal((await new Store().open()).state.txs.length, 1);
 });

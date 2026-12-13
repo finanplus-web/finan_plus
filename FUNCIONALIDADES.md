@@ -121,7 +121,7 @@ Antes "Relatórios". Além do que está abaixo: **resultado do período** ("sobr
 
 | Cartão | O que tem |
 |---|---|
-| Aparência | Temas Sistema, Claro, Material You, OLED Cinza, Tokyo Night e Nord. "Sistema" acompanha o modo claro/escuro do aparelho. |
+| Aparência | Temas Sistema, Claro, OLED Cinza e os pastel Lavanda, Sálvia, Pêssego e Céu e manteiga, cada um em versão clara e OLED. "Sistema" acompanha o modo claro/escuro do aparelho. |
 | Privacidade e segurança | PIN de 4 a 8 números (definir, trocar, remover), ocultar valores e bloqueio automático (1, 5, 15 ou 30 min sem usar). Mostra se os dados estão criptografados. |
 | Avisos de vencimento | Notificações do navegador, uma vez por dia a partir das 9h (com o app aberto), e "Avisar agora". |
 | Assistente | 3 interruptores, restaurar dicas dispensadas e "Ver o que o assistente aprendeu". |

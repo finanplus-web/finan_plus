@@ -173,19 +173,21 @@ export function filteredTxs() {
     .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 }
 
-/** chave Lista | Calendário */
+/** chave Lista | Calendário: uma pílula com os dois ícones, ao lado do título (a ativa na cor do tema) */
 function viewSwitch() {
   const v = ctx.movesView;
-  const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" class="${v === id ? 'selected' : ''}">${icon(ic, 19)}<span>${label}</span></button>`;
-  return `<div class="viewSwitch glass" role="tablist" aria-label="Modo de exibição">${b('list', 'Lista', 'view-list')}${b('calendar', 'Calendário', 'calendar-month')}</div>`;
+  const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="${label}" class="${v === id ? 'selected' : ''}">${icon(ic, 19)}</button>`;
+  return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b('list', 'Lista', 'view-list')}${b('calendar', 'Calendário', 'calendar-month')}</div>`;
 }
 
-/** ‹ Outubro de 2026 › e o botão de período livre e situação (destacado quando há algo fora do mês inteiro) */
+/** ‹ Outubro de 2026 › numa pílula larga, com as setas dentro, e a pílula "Filtros" (período livre e situação;
+ *  destacada quando há algo fora do mês inteiro) */
 function periodBar() {
   const f = ctx.moves, custom = Period.fullMonth(f.from, f.to) == null || f.st === 'paid';
-  return `<div class="periodBar">${roundBtn('chevron-left', 'Mês anterior', 'moves-shift', { d: -1 })}
+  return `<div class="periodBar"><div class="monthPill">${roundBtn('chevron-left', 'Mês anterior', 'moves-shift', { d: -1 })}
     <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f.from, f.to))}</h3>
-    ${roundBtn('chevron-right', 'Próximo mês', 'moves-shift', { d: 1 })}${roundBtn('tune', 'Período e filtros', 'moves-filters', {}, custom ? 'on' : '')}</div>`;
+    ${roundBtn('chevron-right', 'Próximo mês', 'moves-shift', { d: 1 })}</div>
+    <button type="button" class="filterPill${custom ? ' on' : ''}" data-act="moves-filters" aria-label="Período e filtros"${custom ? ' aria-pressed="true"' : ''}>${icon('tune', 18)}<span>Filtros</span></button></div>`;
 }
 
 /** filtros de um toque: Receitas/Despesas combinam com Pendentes; "Realizados" fica em Período e filtros */
@@ -198,15 +200,15 @@ function filterChips() {
 export function movesView() {
   movesDefaults();
   const f = ctx.moves;
-  const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
   // Calendário oculto (Ajustes › Recursos do app): só a lista, sem o seletor
   const calOn = Features.visible(ctx.state, 'calendario');
-  if (calOn && ctx.movesView === 'calendar') return title + viewSwitch() + calendarView();
+  const title = `<div class="pageTitle movesHead"><h2 id="movesTitle">Lançamentos</h2>${calOn ? viewSwitch() : ''}</div>`;
+  if (calOn && ctx.movesView === 'calendar') return title + calendarView();
   const panel = `${periodBar()}
     <div class="searchField">${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
   const list = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-  return title + (calOn ? viewSwitch() : '') + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
+  return title + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
 }
 
 export function movesData() {
