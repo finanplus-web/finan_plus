@@ -2520,6 +2520,7 @@
       const kind = any(INCOME_W) ? "income" : any(EXPENSE_W) ? "expense" : catKind;
       const intent = any(BALANCE_W) ? "BALANCE" : any(AVG_W) ? "AVERAGE" : any(MAX_W) ? "MAX" : any(COUNT_W) ? "COUNT" : "TOTAL";
       for (const ws of [EXPENSE_W, INCOME_W, BALANCE_W, MAX_W, COUNT_W, AVG_W]) for (const x of ws) used.add(x);
+      void set;
       const p = period(words, today2, used);
       const rest = [...new Set(words.filter((x) => !used.has(x) && !FILLER.has(x) && !Text.STOP.has(x) && x.length >= 2 && !isDigits(x)))];
       const vocab = /* @__PURE__ */ new Set();
@@ -4382,6 +4383,7 @@ Public License instead of this License.  But first, please read
     b.focus();
   });
   var pickerDone = null;
+  var CREATE_PREFIX = "\0new:";
   function pickOption(o) {
     if (blocked()) return Promise.resolve(null);
     closePicker();
@@ -4390,6 +4392,7 @@ Public License instead of this License.  But first, please read
     d.innerHTML = `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     <div class="dialogHead"><div><h3 id="pickerTitle">${esc(o.title)}</h3></div><button type="button" class="icon closeX" data-close aria-label="Fechar">${icon("close", 20)}</button></div>
     ${withSearch ? `<div class="searchField pickSearch">${icon("search", 20)}<input type="search" id="pickQ" placeholder="Buscar" aria-label="Buscar ${attr(o.title.toLowerCase())}" autocomplete="off" maxlength="40"></div>` : ""}
+    ${o.create ? `<button type="button" class="pickRow pickNew" data-new>${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.newLabel)}</b>${o.create.newSub ? `<small>${esc(o.create.newSub)}</small>` : ""}</span></button>` : ""}
     <div class="pickList" role="listbox" aria-labelledby="pickerTitle"></div>
     ${o.footer ? `<button type="button" class="btn link pickFoot" data-foot>${o.footer.icon ? icon(o.footer.icon, 18) : ""}<span>${esc(o.footer.label)}</span>${icon("chevron-right", 18)}</button>` : ""}</div>`;
     const listEl = d.querySelector(".pickList");
@@ -4397,13 +4400,17 @@ Public License instead of this License.  But first, please read
     const draw = (q) => {
       const f2 = fold3(q || "").trim();
       const items = o.options.filter((x) => !f2 || fold3(x.label).includes(f2));
+      const newBtn = d.querySelector("[data-new]");
+      if (newBtn) newBtn.hidden = !!f2;
+      const typed = String(q || "").trim();
+      const createRow = o.create && f2 && !o.options.some((x) => fold3(x.label).trim() === f2) ? `<button type="button" class="pickRow pickCreate" data-create="${attr(typed)}">${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.label(typed))}</b></span></button>` : "";
       let lastGroup = null;
-      listEl.innerHTML = items.length ? items.map((x) => {
+      listEl.innerHTML = createRow + (items.length ? items.map((x) => {
         const head = x.group && x.group !== lastGroup ? `<h4 class="pickGroup">${esc(x.group)}</h4>` : "";
         lastGroup = x.group;
         const on = String(x.value) === String(o.value);
         return `${head}<button type="button" role="option" class="pickRow${on ? " on" : ""}" aria-selected="${on}" data-v="${attr(x.value)}">${x.icon ? toneTile(x.icon, "accent", 36) : ""}<span class="meta"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${on ? icon("check", 22) : ""}</button>`;
-      }).join("") : '<p class="muted center">Nada encontrado</p>';
+      }).join("") : createRow ? "" : '<p class="muted center">Nada encontrado</p>');
     };
     draw("");
     return new Promise((resolve) => {
@@ -4413,6 +4420,11 @@ Public License instead of this License.  But first, please read
         resolve(v);
       };
       listEl.onclick = (e) => {
+        const c = e.target.closest("[data-create]");
+        if (c) {
+          pickerDone(CREATE_PREFIX + c.dataset.create);
+          return;
+        }
         const r = e.target.closest("[data-v]");
         if (r) pickerDone(o.options.find((x) => String(x.value) === r.dataset.v)?.value ?? r.dataset.v);
       };
@@ -4424,6 +4436,10 @@ Public License instead of this License.  But first, please read
       };
       const q = d.querySelector("#pickQ");
       if (q) q.oninput = () => draw(q.value);
+      d.querySelector("[data-new]")?.addEventListener("click", () => {
+        if (o.create.placeholder) q.placeholder = o.create.placeholder;
+        q.focus();
+      });
       d.showModal();
       (listEl.querySelector(".pickRow.on") || q || listEl.querySelector(".pickRow"))?.focus();
     });
@@ -4633,6 +4649,7 @@ Public License instead of this License.  But first, please read
   var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   function buildReport(s, from, to, today2, accumulate = false) {
     if (to < from) throw new Error("período inválido");
+    void today2;
     const days = dayNum(to) - dayNum(from) + 1;
     const inRange = (t, a, b) => t.date >= a && t.date <= b;
     const period2 = s.txs.filter((t) => inRange(t, from, to));
@@ -7090,7 +7107,7 @@ ${xref}
   // js/txscreen.js
   function txScreen(kind = "expense", t = null, o = {}) {
     const s = ctx.state, today2 = ctx.today;
-    const choicesOf = (k) => TxForm.choices(s.cats[k]);
+    const choicesOf = (k) => TxForm.choices(ctx.state.cats[k]);
     const recent1 = (k) => TxForm.recentCategories(s.txs, k, choicesOf(k), 1)[0] ?? "";
     const init = {
       kind: t?.kind ?? kind,
@@ -7133,6 +7150,7 @@ ${xref}
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st2.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
       <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="chipRow" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st2.date)}" aria-label="Escolher a data" hidden>
       <label class="fLabel" for="txDesc">Descrição (opcional)</label>
@@ -7259,8 +7277,23 @@ ${xref}
         search: true,
         value: TxForm.displayCategory(st2.category),
         options: all.map((c) => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })),
-        footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" }
+        footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" },
+        create: { label: (n) => `Criar categoria “${n}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
       });
+      if (typeof v === "string" && v.startsWith(CREATE_PREFIX)) {
+        const o2 = Ops.addCategory(ctx.state, st2.kind, v.slice(CREATE_PREFIX.length));
+        if (!o2.ok) {
+          notice(o2.title, o2.message);
+          return;
+        }
+        ctx.replace(o2.state);
+        st2.category = v.slice(CREATE_PREFIX.length).trim().slice(0, 40);
+        drawCats();
+        hint();
+        toast("Categoria criada");
+        d.querySelector("#txAllCats")?.focus();
+        return;
+      }
       if (v === "\0manage") {
         if (await canClose()) {
           closeSheet();
