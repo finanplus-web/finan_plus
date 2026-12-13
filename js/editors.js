@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { esc, attr, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText } from './ui.js';
 import { ctx, money, APP_VERSION, catIcon } from './ctx.js';
 import { billImportSheet, cardHasBillPassword, forgetBillPassword } from './billsheet.js';
+export { billImportSheet };
 import { sharedEditor } from './sharedview.js';
 import { BackupCrypto } from './backupcrypto.js';
 import { txScreen, usesTxScreen } from './txscreen.js';

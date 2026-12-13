@@ -4308,7 +4308,7 @@ Public License instead of this License.  But first, please read
   var formData = (form) => Object.fromEntries([...new FormData(form).entries()]);
   var why = (text) => `<details class="why"><summary>${icon("help", 16)}<span>Por quê?</span></summary><p>${esc(text)}</p></details>`;
   var backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""} aria-label="Voltar para ${attr(label)}">${icon("chevron-left", 20)}<span>${esc(label)}</span></button>`;
-  var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${esc(l)}</button>`).join("")}</div>`;
+  var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l, ic]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${ic ? icon(ic, 18) : ""}${esc(l)}</button>`).join("")}</div>`;
   function bindSegmented(root, name, onPick) {
     const box = root.querySelector(`[data-seg="${CSS.escape(name)}"]`);
     if (!box) return;
@@ -4618,6 +4618,7 @@ Public License instead of this License.  But first, please read
     SHORTCUTS: () => SHORTCUTS,
     accountEditor: () => accountEditor,
     addChoiceSheet: () => addChoiceSheet,
+    billImportSheet: () => billImportSheet,
     cardEditor: () => cardEditor,
     deleteCategory: () => deleteCategory,
     download: () => download,
@@ -7147,11 +7148,11 @@ ${xref}
       ${t ? "" : `<button type="button" class="txBill" id="txBill">${icon("receipt-long", 18)}<span>Ler boleto</span></button>`}
     </header>
     <form id="txForm" class="txBody" novalidate>
-      ${segmented("kind", [["expense", "Despesa"], ["income", "Receita"]], st2.kind, { label: "Tipo do lançamento", cls: "txKind" })}
+      ${segmented("kind", [["expense", "Despesa", "arrow-downward"], ["income", "Receita", "arrow-upward"]], st2.kind, { label: "Tipo do lançamento", cls: "txKind" })}
       <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st2.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="chipRow" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
       <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st2.date)}" aria-label="Escolher a data" hidden>
@@ -7183,7 +7184,7 @@ ${xref}
     const drawCats = () => {
       const all = choicesOf(st2.kind), cur = TxForm.displayCategory(st2.category);
       const list2 = [...new Set([cur, ...TxForm.recentCategories(s.txs, st2.kind, all, 4), ...all].filter((c) => String(c ?? "").trim()))].slice(0, 4);
-      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="fchip${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}">${icon(catIcon(c), 18)}<span>${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="fchip" id="txAllCats" aria-haspopup="dialog"><span>Todas</span>${icon("chevron-right", 18)}</button>`;
+      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="catTile${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon("chevron-right", 24)}</span><span class="catTileName">Todas</span></button>`;
     };
     const drawDates = () => {
       const y = addDays(today2, -1), other = st2.date !== today2 && st2.date !== y;
@@ -9094,7 +9095,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <button type="button" class="flowCard out" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="expense" data-st="pending" aria-label="Falta pagar ${attr(money(t.toPay))}. Abrir as contas a pagar deste mês em Lançamentos">
       <span class="flowTop">${toneTile("arrow-downward", "exp", 36)}<span class="flowLabel">Falta pagar</span></span><b class="num">${money(t.toPay)}</b><span class="flowFill"></span><small class="flowPct">${esc(ScreenRules.payNote(s, today2))}</small></button>
   </div>`;
-    const top = hero + flow, due2 = dueCard(), assist = homeAssistCard();
+    const sc = (attrs, ic, tone, label) => `<button type="button" class="shortcut" ${attrs}><span class="shortcutIc t-${tone}" aria-hidden="true">${icon(ic, 24)}</span><span>${esc(label)}</span></button>`;
+    const shortcuts = `<nav class="shortcuts" aria-label="Atalhos">
+    ${sc('data-act="new-tx" data-kind="expense"', "arrow-downward", "exp", "Despesa")}${sc('data-act="new-tx" data-kind="income"', "arrow-upward", "inc", "Receita")}
+    ${sc('data-act="new-transfer"', "transfer", "accent", "Transferir")}${sc('data-act="bill-import"', "receipt-long", "accent", "Ler boleto")}</nav>`;
+    const top = hero + shortcuts + flow, due2 = dueCard(), assist = homeAssistCard();
     const body = ctx.cols >= 3 ? cols([top], [assist], [due2]) : ctx.cols === 2 ? cols([top, assist], [due2]) : top + assist + due2;
     return `<h2 id="homeTitle" class="srOnly">Início</h2>${body}`;
   }
@@ -10324,6 +10329,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         { action: "Desfazer", onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) }
       );
     },
+    "bill-import": () => billImportSheet(),
     "add-choice": () => {
       if (suppressPlusClick) return;
       addChoiceSheet();

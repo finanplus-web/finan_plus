@@ -282,6 +282,7 @@ const ACTIONS = {
     toast(t.paid ? 'Movimentação voltou para pendente.' : `Movimentação marcada como ${action}.`, 6000,
       { action: 'Desfazer', onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) });
   },
+  'bill-import': () => E.billImportSheet(),
   'add-choice': () => { if (suppressPlusClick) return; E.addChoiceSheet(); },
   // ocultar um recurso pelo card (Assistente no Início), com Desfazer
   'hide-feature': el => {

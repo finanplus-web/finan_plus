@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Visual novo** (o mesmo redesenho do app Android 1.19, `REDESENHO.md` de lá): nenhuma função, nome ou caminho mudou. Cartões com cantos de 28 px, botões, filtros e busca em pílula, e a barra inferior com sombra na cor de ação. No Início, o **Saldo atual** fica num cartão de vidro na cor de ação (nos temas escuros, no tom suave do destaque), com o **Previsto** num bloco translúcido, e logo abaixo há atalhos redondos para **Despesa**, **Receita**, **Transferir** e **Ler boleto**. Na tela de despesa e receita, **Despesa | Receita** ganharam setas (vermelha para baixo, verde para cima), e as categorias viraram quadradinhos com ícone e nome.
 - **Apoiar o Finan+ mais à vista** (como no app Android 1.19): a doação por Pix saiu de dentro de *Sobre* e virou um item próprio em *Ajustes › Aplicativo*, acima de **Sobre**, com o ícone de mão com coração. A tela é a mesma (QR Code, **Copiar Pix copia e cola** e **Copiar chave Pix**), e continua sem lembretes nem pedidos em outras telas.
 - **Criar categoria sem perder o lançamento** (mesma mudança do app Android 1.19): na lista **Todas** das categorias da tela de despesa e receita, ao buscar um nome que não existe aparece **Criar categoria “nome”**, e o botão **Nova categoria**, no topo da lista, leva direto ao campo do nome. Uma dica embaixo das categorias avisa que dá para criar por ali. A categoria é criada ali mesmo, já fica escolhida, e o valor, a data e o resto do que você preencheu continuam.
 

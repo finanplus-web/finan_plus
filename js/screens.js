@@ -85,7 +85,12 @@ export function homeView() {
     <button type="button" class="flowCard out" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="expense" data-st="pending" aria-label="Falta pagar ${attr(money(t.toPay))}. Abrir as contas a pagar deste mês em Lançamentos">
       <span class="flowTop">${toneTile('arrow-downward', 'exp', 36)}<span class="flowLabel">Falta pagar</span></span><b class="num">${money(t.toPay)}</b><span class="flowFill"></span><small class="flowPct">${esc(ScreenRules.payNote(s, today))}</small></button>
   </div>`;
-  const top = hero + flow, due = dueCard(), assist = homeAssistCard();
+  // atalhos redondos: as mesmas telas do menu do + (REDESENHO.md do app Android)
+  const sc = (attrs, ic, tone, label) => `<button type="button" class="shortcut" ${attrs}><span class="shortcutIc t-${tone}" aria-hidden="true">${icon(ic, 24)}</span><span>${esc(label)}</span></button>`;
+  const shortcuts = `<nav class="shortcuts" aria-label="Atalhos">
+    ${sc('data-act="new-tx" data-kind="expense"', 'arrow-downward', 'exp', 'Despesa')}${sc('data-act="new-tx" data-kind="income"', 'arrow-upward', 'inc', 'Receita')}
+    ${sc('data-act="new-transfer"', 'transfer', 'accent', 'Transferir')}${sc('data-act="bill-import"', 'receipt-long', 'accent', 'Ler boleto')}</nav>`;
+  const top = hero + shortcuts + flow, due = dueCard(), assist = homeAssistCard();
   const body = ctx.cols >= 3 ? cols([top], [assist], [due]) : ctx.cols === 2 ? cols([top, assist], [due]) : top + assist + due;
   return `<h2 id="homeTitle" class="srOnly">Início</h2>${body}`;
 }
