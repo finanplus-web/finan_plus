@@ -10135,11 +10135,42 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     if (PAGES2[view]) ctx.page[view] = page && PAGES2[view].includes(page) ? page : null;
     return view;
   }
+  var lastReveal = null;
   window.addEventListener("popstate", () => {
     closeSheet();
     showView(viewFromHash(), { pageNav: true });
   });
+  function settingsReveal(from, to) {
+    if (ctx.cols !== 1 || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    const open = from === "home" && to === "prefs", close = from === "prefs" && to === "home";
+    if (!open && !close) return null;
+    if (close) return lastReveal ? { ...lastReveal, open: false } : null;
+    const gear = $("#appHeader .headGear");
+    if (!gear || $("#appHeader").hidden) return null;
+    const r = gear.getBoundingClientRect();
+    if (!r.width) return null;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    return { open, x, y, far };
+  }
   function showView(view, o = {}) {
+    const rv = o.noReveal ? null : settingsReveal(ctx.view, view);
+    if (rv) {
+      const c = rv;
+      if (rv.open) lastReveal = rv;
+      document.documentElement.classList.add("revealing", rv.open ? "revealOpen" : "revealClose");
+      const t = document.startViewTransition(() => showView(view, { ...o, noReveal: true }));
+      t.ready.then(() => {
+        const small = `circle(0px at ${c.x}px ${c.y}px)`, big = `circle(${c.far}px at ${c.x}px ${c.y}px)`;
+        document.documentElement.animate(
+          { clipPath: rv.open ? [small, big] : [big, small] },
+          { duration: rv.open ? 460 : 320, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: rv.open ? "::view-transition-new(root)" : "::view-transition-old(root)" }
+        );
+      }).catch(() => {
+      });
+      t.finished.finally(() => document.documentElement.classList.remove("revealing", "revealOpen", "revealClose"));
+      return;
+    }
     const changed = ctx.view !== view || o.page !== void 0 || o.pageNav;
     ctx.view = view;
     document.body.classList.remove("navCollapsed");
@@ -10589,7 +10620,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   document.addEventListener("contextmenu", (e) => {
     if (e.target.closest?.(".calDay")) e.preventDefault();
   });
-  var SWIPE_TABS = ["home", "moves", "money", "reports", "prefs"];
+  var SWIPE_TABS = ["home", "moves", "money", "reports"];
   var swipe = null;
   document.addEventListener("touchstart", (e) => {
     swipe = null;
