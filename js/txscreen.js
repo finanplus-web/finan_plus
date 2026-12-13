@@ -13,7 +13,7 @@ import { Words } from './words.js';
 import { ScreenRules } from './screenrules.js';
 import { icon } from './icons.js';
 import { esc, attr, openSheet, closeSheet, notice, ask, confirmDlg, toast, why, segmented, bindSegmented, stepper, bindStepper,
-  selectField, setSelectValue, dangerText, pickOption, btn } from './ui.js';
+  selectField, setSelectValue, dangerText, pickOption, CREATE_PREFIX, btn } from './ui.js';
 import { ctx, catIcon } from './ctx.js';
 import { billImportSheet } from './billsheet.js';
 
@@ -24,7 +24,8 @@ import { billImportSheet } from './billsheet.js';
  */
 export function txScreen(kind = 'expense', t = null, o = {}) {
   const s = ctx.state, today = ctx.today;
-  const choicesOf = k => TxForm.choices(s.cats[k]);
+  // lê o estado atual: uma categoria criada aqui mesmo ("Criar categoria …") já aparece nas opções
+  const choicesOf = k => TxForm.choices(ctx.state.cats[k]);
   const recent1 = k => TxForm.recentCategories(s.txs, k, choicesOf(k), 1)[0] ?? '';
   const init = {
     kind: t?.kind ?? kind,
@@ -68,11 +69,12 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       ${t ? '' : `<button type="button" class="txBill" id="txBill">${icon('receipt-long', 18)}<span>Ler boleto</span></button>`}
     </header>
     <form id="txForm" class="txBody" novalidate>
-      ${segmented('kind', [['expense', 'Despesa'], ['income', 'Receita']], st.kind, { label: 'Tipo do lançamento', cls: 'txKind' })}
+      ${segmented('kind', [['expense', 'Despesa', 'arrow-downward'], ['income', 'Receita', 'arrow-upward']], st.kind, { label: 'Tipo do lançamento', cls: 'txKind' })}
       <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="chipRow" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st.date)}" aria-label="Escolher a data" hidden>
       <label class="fLabel" for="txDesc">Descrição (opcional)</label>
@@ -106,8 +108,9 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   const drawCats = () => {
     const all = choicesOf(st.kind), cur = TxForm.displayCategory(st.category);
     const list = [...new Set([cur, ...TxForm.recentCategories(s.txs, st.kind, all, 4), ...all].filter(c => String(c ?? '').trim()))].slice(0, 4);
-    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="fchip${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}">${icon(catIcon(c), 18)}<span>${esc(Words.ordinal(c))}</span></button>`).join('')
-      + `<button type="button" class="fchip" id="txAllCats" aria-haspopup="dialog"><span>Todas</span>${icon('chevron-right', 18)}</button>`;
+    // quadradinhos com ícone e nome embaixo (REDESENHO.md do app Android): as 4 mais usadas e "Todas"
+    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="catTile${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join('')
+      + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon('chevron-right', 24)}</span><span class="catTileName">Todas</span></button>`;
   };
   const drawDates = () => {
     const y = addDays(today, -1), other = st.date !== today && st.date !== y;
@@ -180,7 +183,18 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     if (!e.target.closest('#txAllCats')) return;
     const all = [...new Set([...choicesOf(st.kind), TxForm.displayCategory(st.category)].filter(c => String(c ?? '').trim()))];
     const v = await pickOption({ title: 'Escolher categoria', search: true, value: TxForm.displayCategory(st.category),
-      options: all.map(c => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })), footer: { label: 'Gerenciar categorias', icon: 'sell', value: '\u0000manage' } });
+      options: all.map(c => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })), footer: { label: 'Gerenciar categorias', icon: 'sell', value: '\u0000manage' },
+      create: { label: n => `Criar categoria “${n}”`, newLabel: 'Nova categoria', newSub: 'Crie aqui, sem perder o que você já preencheu', placeholder: 'Nome da nova categoria' } });
+    // criar categoria sem sair do lançamento: o valor, a data e o resto continuam
+    if (typeof v === 'string' && v.startsWith(CREATE_PREFIX)) {
+      const o2 = Ops.addCategory(ctx.state, st.kind, v.slice(CREATE_PREFIX.length));
+      if (!o2.ok) { notice(o2.title, o2.message); return; }
+      ctx.replace(o2.state);
+      st.category = v.slice(CREATE_PREFIX.length).trim().slice(0, 40); drawCats(); hint();
+      toast('Categoria criada');
+      d.querySelector('#txAllCats')?.focus();
+      return;
+    }
     if (v === '\u0000manage') { if (await canClose()) { closeSheet(); ctx.catKind = st.kind; ctx.go('money', { page: 'categorias' }); } return; }
     if (v != null) { st.category = v; drawCats(); hint(); }
     d.querySelector('#txAllCats')?.focus();

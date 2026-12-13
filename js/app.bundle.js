@@ -2520,6 +2520,7 @@
       const kind = any(INCOME_W) ? "income" : any(EXPENSE_W) ? "expense" : catKind;
       const intent = any(BALANCE_W) ? "BALANCE" : any(AVG_W) ? "AVERAGE" : any(MAX_W) ? "MAX" : any(COUNT_W) ? "COUNT" : "TOTAL";
       for (const ws of [EXPENSE_W, INCOME_W, BALANCE_W, MAX_W, COUNT_W, AVG_W]) for (const x of ws) used.add(x);
+      void set;
       const p = period(words, today2, used);
       const rest = [...new Set(words.filter((x) => !used.has(x) && !FILLER.has(x) && !Text.STOP.has(x) && x.length >= 2 && !isDigits(x)))];
       const vocab = /* @__PURE__ */ new Set();
@@ -3981,6 +3982,7 @@ Public License instead of this License.  But first, please read
     "edit": '<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
     "expand-more": '<path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/>',
     "favorite": '<path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/>',
+    "hand-heart": '<path d="M230.33,141.06a24.34,24.34,0,0,0-18.61-4.77C230.5,117.33,240,98.48,240,80c0-26.47-21.29-48-47.46-48A47.58,47.58,0,0,0,156,48.75,47.58,47.58,0,0,0,119.46,32C93.29,32,72,53.53,72,80c0,11,3.24,21.69,10.06,33a31.87,31.87,0,0,0-14.75,8.4L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM119.46,48A31.15,31.15,0,0,1,148.6,67a8,8,0,0,0,14.8,0,31.15,31.15,0,0,1,29.14-19C209.59,48,224,62.65,224,80c0,19.51-15.79,41.58-45.66,63.9l-11.09,2.55A28,28,0,0,0,140,112H100.68C92.05,100.36,88,90.12,88,80,88,62.65,102.41,48,119.46,48ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9Z"/>',
     "fingerprint": '<path d="M184,128a246.64,246.64,0,0,1-18.54,94.24,8,8,0,0,1-7.4,5,8.19,8.19,0,0,1-3-.6,8,8,0,0,1-4.36-10.45A230.67,230.67,0,0,0,168,128a8,8,0,0,1,16,0ZM128,88a40.06,40.06,0,0,1,29.81,13.33,8,8,0,1,0,11.92-10.67A56,56,0,0,0,72,128a136.06,136.06,0,0,1-17,65.85,8,8,0,1,0,14,7.76A152.14,152.14,0,0,0,88,128,40,40,0,0,1,128,88Zm0-64a103.75,103.75,0,0,0-34.67,5.92A8,8,0,0,0,98.67,45,88.05,88.05,0,0,1,216,128a281.31,281.31,0,0,1-6.94,62.23,8,8,0,0,0,6,9.57,7.77,7.77,0,0,0,1.78.2,8,8,0,0,0,7.8-6.23A298.11,298.11,0,0,0,232,128,104.11,104.11,0,0,0,128,24ZM69.34,62.42A8,8,0,1,0,58.67,50.49,104.16,104.16,0,0,0,24,128a87.29,87.29,0,0,1-8,36.66,8,8,0,0,0,14.54,6.68A103.17,103.17,0,0,0,40,128,88.13,88.13,0,0,1,69.34,62.42Zm44.58,138.32a8,8,0,0,0-10.61,3.93c-1.92,4.2-4,8.39-6.29,12.44A8,8,0,0,0,100.14,228a7.88,7.88,0,0,0,3.87,1,8,8,0,0,0,7-4.12c2.44-4.41,4.74-9,6.84-13.52A8,8,0,0,0,113.92,200.74ZM128,120a8,8,0,0,0-8,8,185.07,185.07,0,0,1-5.79,46,8,8,0,0,0,5.75,9.74,8.12,8.12,0,0,0,2,.25,8,8,0,0,0,7.74-6,200.68,200.68,0,0,0,6.3-50A8,8,0,0,0,128,120Z"/>',
     "fitness-center": '<path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64A16,16,0,0,0,88,48H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16ZM32,168V88H48v80Zm56,24H64V64H88V192Zm104,0H168V64h24V175.82c0,.06,0,.12,0,.18s0,.12,0,.18V192Zm32-24H208V88h16Z"/>',
     "flag": '<path d="M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z"/>',
@@ -4082,6 +4084,7 @@ Public License instead of this License.  But first, please read
     "edit": '<path d="M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z" opacity="0.2"/><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
     "expand-more": '<path d="M208,96l-80,80L48,96Z" opacity="0.2"/><path d="M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z"/>',
     "favorite": '<path d="M232,102c0,66-104,122-104,122S24,168,24,102A54,54,0,0,1,78,48c22.59,0,41.94,12.31,50,32,8.06-19.69,27.41-32,50-32A54,54,0,0,1,232,102Z" opacity="0.2"/><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/>',
+    "hand-heart": '<path d="M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM192.54,40A39.12,39.12,0,0,0,156,64a39.12,39.12,0,0,0-36.54-24C97.67,40,80,58.31,80,80c0,14.56,7,27.71,16.73,40H140a20,20,0,0,1,0,40h4l37.78-8.68C203.82,135.07,232,109.23,232,80,232,58.31,214.33,40,192.54,40Z" opacity="0.2"/><path d="M230.33,141.06a24.34,24.34,0,0,0-18.61-4.77C230.5,117.33,240,98.48,240,80c0-26.47-21.29-48-47.46-48A47.58,47.58,0,0,0,156,48.75,47.58,47.58,0,0,0,119.46,32C93.29,32,72,53.53,72,80c0,11,3.24,21.69,10.06,33a31.87,31.87,0,0,0-14.75,8.4L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM119.46,48A31.15,31.15,0,0,1,148.6,67a8,8,0,0,0,14.8,0,31.15,31.15,0,0,1,29.14-19C209.59,48,224,62.65,224,80c0,19.51-15.79,41.58-45.66,63.9l-11.09,2.55A28,28,0,0,0,140,112H100.68C92.05,100.36,88,90.12,88,80,88,62.65,102.41,48,119.46,48ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9Z"/>',
     "fingerprint": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M184,128a246.64,246.64,0,0,1-18.54,94.24,8,8,0,0,1-7.4,5,8.19,8.19,0,0,1-3-.6,8,8,0,0,1-4.36-10.45A230.67,230.67,0,0,0,168,128a8,8,0,0,1,16,0ZM128,88a40.06,40.06,0,0,1,29.81,13.33,8,8,0,1,0,11.92-10.67A56,56,0,0,0,72,128a136.06,136.06,0,0,1-17,65.85,8,8,0,1,0,14,7.76A152.14,152.14,0,0,0,88,128,40,40,0,0,1,128,88Zm0-64a103.75,103.75,0,0,0-34.67,5.92A8,8,0,0,0,98.67,45,88.05,88.05,0,0,1,216,128a281.31,281.31,0,0,1-6.94,62.23,8,8,0,0,0,6,9.57,7.77,7.77,0,0,0,1.78.2,8,8,0,0,0,7.8-6.23A298.11,298.11,0,0,0,232,128,104.11,104.11,0,0,0,128,24ZM69.31,62.42A8,8,0,1,0,58.64,50.49,104.16,104.16,0,0,0,24,128a87.29,87.29,0,0,1-8,36.66,8,8,0,0,0,14.54,6.68A103.17,103.17,0,0,0,40,128,88.13,88.13,0,0,1,69.31,62.42Zm44.58,138.32a8,8,0,0,0-10.6,3.93c-1.93,4.2-4.05,8.39-6.3,12.44A8,8,0,0,0,100.11,228a7.88,7.88,0,0,0,3.87,1,8,8,0,0,0,7-4.12c2.44-4.41,4.74-9,6.84-13.52A8,8,0,0,0,113.89,200.74ZM128,120a8,8,0,0,0-8,8,185.07,185.07,0,0,1-5.79,46,8,8,0,0,0,5.75,9.74,8.12,8.12,0,0,0,2,.25,8,8,0,0,0,7.74-6,200.68,200.68,0,0,0,6.3-50A8,8,0,0,0,128,120Z"/>',
     "fitness-center": '<path d="M96,64V192a8,8,0,0,1-8,8H64a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H88A8,8,0,0,1,96,64Zm96-8H168a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8h24a8,8,0,0,0,8-8V64A8,8,0,0,0,192,56Z" opacity="0.2"/><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64A16,16,0,0,0,88,48H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16ZM32,168V88H48v80Zm56,24H64V64H88V192Zm104,0H168V64h24V175.83c0,.06,0,.11,0,.17s0,.12,0,.17V192Zm32-24H208V88h16Z"/>',
     "flag": '<path d="M224,56V176c-64,55.43-112-55.43-176,0V56C112,.57,160,111.43,224,56Z" opacity="0.2"/><path d="M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z"/>',
@@ -4305,7 +4308,7 @@ Public License instead of this License.  But first, please read
   var formData = (form) => Object.fromEntries([...new FormData(form).entries()]);
   var why = (text) => `<details class="why"><summary>${icon("help", 16)}<span>Por quê?</span></summary><p>${esc(text)}</p></details>`;
   var backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""} aria-label="Voltar para ${attr(label)}">${icon("chevron-left", 20)}<span>${esc(label)}</span></button>`;
-  var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${esc(l)}</button>`).join("")}</div>`;
+  var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l, ic]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${ic ? icon(ic, 18) : ""}${esc(l)}</button>`).join("")}</div>`;
   function bindSegmented(root, name, onPick) {
     const box = root.querySelector(`[data-seg="${CSS.escape(name)}"]`);
     if (!box) return;
@@ -4382,6 +4385,7 @@ Public License instead of this License.  But first, please read
     b.focus();
   });
   var pickerDone = null;
+  var CREATE_PREFIX = "\0new:";
   function pickOption(o) {
     if (blocked()) return Promise.resolve(null);
     closePicker();
@@ -4390,6 +4394,7 @@ Public License instead of this License.  But first, please read
     d.innerHTML = `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     <div class="dialogHead"><div><h3 id="pickerTitle">${esc(o.title)}</h3></div><button type="button" class="icon closeX" data-close aria-label="Fechar">${icon("close", 20)}</button></div>
     ${withSearch ? `<div class="searchField pickSearch">${icon("search", 20)}<input type="search" id="pickQ" placeholder="Buscar" aria-label="Buscar ${attr(o.title.toLowerCase())}" autocomplete="off" maxlength="40"></div>` : ""}
+    ${o.create ? `<button type="button" class="pickRow pickNew" data-new>${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.newLabel)}</b>${o.create.newSub ? `<small>${esc(o.create.newSub)}</small>` : ""}</span></button>` : ""}
     <div class="pickList" role="listbox" aria-labelledby="pickerTitle"></div>
     ${o.footer ? `<button type="button" class="btn link pickFoot" data-foot>${o.footer.icon ? icon(o.footer.icon, 18) : ""}<span>${esc(o.footer.label)}</span>${icon("chevron-right", 18)}</button>` : ""}</div>`;
     const listEl = d.querySelector(".pickList");
@@ -4397,13 +4402,17 @@ Public License instead of this License.  But first, please read
     const draw = (q) => {
       const f2 = fold3(q || "").trim();
       const items = o.options.filter((x) => !f2 || fold3(x.label).includes(f2));
+      const newBtn = d.querySelector("[data-new]");
+      if (newBtn) newBtn.hidden = !!f2;
+      const typed = String(q || "").trim();
+      const createRow = o.create && f2 && !o.options.some((x) => fold3(x.label).trim() === f2) ? `<button type="button" class="pickRow pickCreate" data-create="${attr(typed)}">${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.label(typed))}</b></span></button>` : "";
       let lastGroup = null;
-      listEl.innerHTML = items.length ? items.map((x) => {
+      listEl.innerHTML = createRow + (items.length ? items.map((x) => {
         const head = x.group && x.group !== lastGroup ? `<h4 class="pickGroup">${esc(x.group)}</h4>` : "";
         lastGroup = x.group;
         const on = String(x.value) === String(o.value);
         return `${head}<button type="button" role="option" class="pickRow${on ? " on" : ""}" aria-selected="${on}" data-v="${attr(x.value)}">${x.icon ? toneTile(x.icon, "accent", 36) : ""}<span class="meta"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${on ? icon("check", 22) : ""}</button>`;
-      }).join("") : '<p class="muted center">Nada encontrado</p>';
+      }).join("") : createRow ? "" : '<p class="muted center">Nada encontrado</p>');
     };
     draw("");
     return new Promise((resolve) => {
@@ -4413,6 +4422,11 @@ Public License instead of this License.  But first, please read
         resolve(v);
       };
       listEl.onclick = (e) => {
+        const c = e.target.closest("[data-create]");
+        if (c) {
+          pickerDone(CREATE_PREFIX + c.dataset.create);
+          return;
+        }
         const r = e.target.closest("[data-v]");
         if (r) pickerDone(o.options.find((x) => String(x.value) === r.dataset.v)?.value ?? r.dataset.v);
       };
@@ -4424,6 +4438,10 @@ Public License instead of this License.  But first, please read
       };
       const q = d.querySelector("#pickQ");
       if (q) q.oninput = () => draw(q.value);
+      d.querySelector("[data-new]")?.addEventListener("click", () => {
+        if (o.create.placeholder) q.placeholder = o.create.placeholder;
+        q.focus();
+      });
       d.showModal();
       (listEl.querySelector(".pickRow.on") || q || listEl.querySelector(".pickRow"))?.focus();
     });
@@ -4434,7 +4452,7 @@ Public License instead of this License.  But first, please read
   }
 
   // js/ctx.js
-  var APP_VERSION = "1.8.0";
+  var APP_VERSION = "1.9.0";
   var ctx = {
     state: null,
     // dados (AppState do core)
@@ -4600,6 +4618,7 @@ Public License instead of this License.  But first, please read
     SHORTCUTS: () => SHORTCUTS,
     accountEditor: () => accountEditor,
     addChoiceSheet: () => addChoiceSheet,
+    billImportSheet: () => billImportSheet,
     cardEditor: () => cardEditor,
     deleteCategory: () => deleteCategory,
     download: () => download,
@@ -4633,6 +4652,7 @@ Public License instead of this License.  But first, please read
   var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   function buildReport(s, from, to, today2, accumulate = false) {
     if (to < from) throw new Error("período inválido");
+    void today2;
     const days = dayNum(to) - dayNum(from) + 1;
     const inRange = (t, a, b) => t.date >= a && t.date <= b;
     const period2 = s.txs.filter((t) => inRange(t, from, to));
@@ -7090,7 +7110,7 @@ ${xref}
   // js/txscreen.js
   function txScreen(kind = "expense", t = null, o = {}) {
     const s = ctx.state, today2 = ctx.today;
-    const choicesOf = (k) => TxForm.choices(s.cats[k]);
+    const choicesOf = (k) => TxForm.choices(ctx.state.cats[k]);
     const recent1 = (k) => TxForm.recentCategories(s.txs, k, choicesOf(k), 1)[0] ?? "";
     const init = {
       kind: t?.kind ?? kind,
@@ -7128,11 +7148,12 @@ ${xref}
       ${t ? "" : `<button type="button" class="txBill" id="txBill">${icon("receipt-long", 18)}<span>Ler boleto</span></button>`}
     </header>
     <form id="txForm" class="txBody" novalidate>
-      ${segmented("kind", [["expense", "Despesa"], ["income", "Receita"]], st2.kind, { label: "Tipo do lançamento", cls: "txKind" })}
+      ${segmented("kind", [["expense", "Despesa", "arrow-downward"], ["income", "Receita", "arrow-upward"]], st2.kind, { label: "Tipo do lançamento", cls: "txKind" })}
       <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st2.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="chipRow" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st2.date)}" aria-label="Escolher a data" hidden>
       <label class="fLabel" for="txDesc">Descrição (opcional)</label>
@@ -7163,7 +7184,7 @@ ${xref}
     const drawCats = () => {
       const all = choicesOf(st2.kind), cur = TxForm.displayCategory(st2.category);
       const list2 = [...new Set([cur, ...TxForm.recentCategories(s.txs, st2.kind, all, 4), ...all].filter((c) => String(c ?? "").trim()))].slice(0, 4);
-      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="fchip${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}">${icon(catIcon(c), 18)}<span>${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="fchip" id="txAllCats" aria-haspopup="dialog"><span>Todas</span>${icon("chevron-right", 18)}</button>`;
+      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="catTile${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon("chevron-right", 24)}</span><span class="catTileName">Todas</span></button>`;
     };
     const drawDates = () => {
       const y = addDays(today2, -1), other = st2.date !== today2 && st2.date !== y;
@@ -7259,8 +7280,23 @@ ${xref}
         search: true,
         value: TxForm.displayCategory(st2.category),
         options: all.map((c) => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })),
-        footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" }
+        footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" },
+        create: { label: (n) => `Criar categoria “${n}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
       });
+      if (typeof v === "string" && v.startsWith(CREATE_PREFIX)) {
+        const o2 = Ops.addCategory(ctx.state, st2.kind, v.slice(CREATE_PREFIX.length));
+        if (!o2.ok) {
+          notice(o2.title, o2.message);
+          return;
+        }
+        ctx.replace(o2.state);
+        st2.category = v.slice(CREATE_PREFIX.length).trim().slice(0, 40);
+        drawCats();
+        hint();
+        toast("Categoria criada");
+        d.querySelector("#txAllCats")?.focus();
+        return;
+      }
       if (v === "\0manage") {
         if (await canClose()) {
           closeSheet();
@@ -8093,6 +8129,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      "1.9.0 — visual novo (como no app Android 1.19): cartões mais arredondados, botões em pílula e, no Início, o saldo num cartão de vidro na cor de ação, com atalhos redondos para Despesa, Receita, Transferir e Ler boleto. Na tela de despesa e receita, as categorias viraram quadradinhos com ícone. Nenhuma função mudou de lugar.",
+      "1.9.0 — criar categoria sem perder o lançamento: na lista Todas das categorias, busque um nome que não existe e toque em Criar categoria, ou use Nova categoria no topo. O valor, a data e o resto continuam preenchidos.",
+      "1.9.0 — Ajustes abre com um círculo que cresce da engrenagem do Início, e o deslize entre abas para em Resumo. A doação por Pix virou um item próprio, Ajustes › Aplicativo › Apoiar o Finan+.",
       "1.8.0 — navegação com o + no centro (como no app Android 1.15): no celular, a barra tem Início, Lançamentos, o + no centro, Meu dinheiro e Resumo, e Ajustes vai para a engrenagem no topo do Início.",
       "1.8.0 — recursos do app (como no Android 1.16): em Ajustes › Recursos do app dá para ocultar o que você não usa, como Metas, Cartões ou Calendário. Ocultar só tira da tela: nada é apagado e nenhuma conta muda. A escolha vai no backup e vale nos dois apps.",
       "1.8.0 — apoiar o Finan+: em Ajustes › Sobre, uma seção discreta para doar por Pix de qualquer valor, com QR Code e botões para copiar o código ou a chave.",
@@ -9059,7 +9098,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <button type="button" class="flowCard out" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="expense" data-st="pending" aria-label="Falta pagar ${attr(money(t.toPay))}. Abrir as contas a pagar deste mês em Lançamentos">
       <span class="flowTop">${toneTile("arrow-downward", "exp", 36)}<span class="flowLabel">Falta pagar</span></span><b class="num">${money(t.toPay)}</b><span class="flowFill"></span><small class="flowPct">${esc(ScreenRules.payNote(s, today2))}</small></button>
   </div>`;
-    const top = hero + flow, due2 = dueCard(), assist = homeAssistCard();
+    const sc = (attrs, ic, tone, label) => `<button type="button" class="shortcut" ${attrs}><span class="shortcutIc t-${tone}" aria-hidden="true">${icon(ic, 24)}</span><span>${esc(label)}</span></button>`;
+    const shortcuts = `<nav class="shortcuts" aria-label="Atalhos">
+    ${sc('data-act="new-tx" data-kind="expense"', "arrow-downward", "exp", "Despesa")}${sc('data-act="new-tx" data-kind="income"', "arrow-upward", "inc", "Receita")}
+    ${sc('data-act="new-transfer"', "transfer", "accent", "Transferir")}${sc('data-act="bill-import"', "receipt-long", "accent", "Ler boleto")}</nav>`;
+    const top = hero + shortcuts + flow, due2 = dueCard(), assist = homeAssistCard();
     const body = ctx.cols >= 3 ? cols([top], [assist], [due2]) : ctx.cols === 2 ? cols([top, assist], [due2]) : top + assist + due2;
     return `<h2 id="homeTitle" class="srOnly">Início</h2>${body}`;
   }
@@ -9470,10 +9513,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     P.recursos = { title: "Recursos do app", icon: "tune", sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, "recurso oculto", "recursos ocultos") : "Tudo visível", body: () => `
     <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
     ${Features.groups.map((g) => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter((f2) => f2.group === g).map((f2) => check(`feature:${f2.id}`, f2.title, Features.visible(s, f2.id), { sub: f2.desc })).join("")}`).join("")}` };
+    P.apoiar = { title: "Apoiar o Finan+", icon: "hand-heart", sub: "Doação por Pix, de qualquer valor", body: donateHtml };
     P.sobre = { title: "Sobre", icon: "info", sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env2) };
     return P;
   }
-  var PREF_GROUPS = [["Personalização", ["aparencia", "recursos", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["sobre"]]];
+  var PREF_GROUPS = [["Personalização", ["aparencia", "recursos", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["apoiar", "sobre"]]];
   var PREF_PAGES = PREF_GROUPS.flatMap((g) => g[1]);
   function featureMenu(id) {
     const f2 = Features.byId?.(id) ?? FEATURES.find((x) => x.id === id);
@@ -9528,6 +9572,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var REPO_LINUX = "https://github.com/finanplus-web/finan_plus_linux";
   var LINUX_DOWNLOAD = "https://github.com/finanplus-web/finan_plus_linux/releases/latest";
   var extLink = (href, ic, title, sub) => `<a class="extLink" href="${attr(href)}" target="_blank" rel="noopener noreferrer">${icon(ic, 22)}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("open-in-new", 18)}</a>`;
+  var donateHtml = () => `
+    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
+    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
+      ${btn("Copiar Pix copia e cola", { act: "copy-pix", cls: "primary", icon: "favorite", iconSize: 18 })}
+      ${btn("Copiar chave Pix", { act: "copy-pix-key" })}
+      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>`;
   function aboutHtml(env2) {
     const paras = [
       "Finan+ é um aplicativo para gerenciamento financeiro pessoal, desenvolvido com foco em simplicidade, privacidade, leveza e funcionamento offline.",
@@ -9539,12 +9589,6 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ];
     return `${paras.map((p) => `<p class="muted">${esc(p)}</p>`).join("")}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
-    <h4 class="subhead">Apoiar o Finan+</h4>
-    <p class="muted">O Finan+ é gratuito, sem anúncios e sem coleta de dados. Se ele ajuda você, dá para apoiar o desenvolvimento com um Pix de qualquer valor. É opcional e nada muda no app.</p>
-    <div class="pixDonate">${qrSvg()}<div class="pixDonateActs">
-      ${btn("Copiar Pix copia e cola", { act: "copy-pix", cls: "primary", icon: "favorite", iconSize: 18 })}
-      ${btn("Copiar chave Pix", { act: "copy-pix-key" })}
-      <small class="muted">No celular, aponte a câmera do app do banco para o QR Code, ou copie o código e cole na área Pix. Você escolhe o valor.</small></div></div>
     <h4 class="subhead">Desenvolvimento</h4>
     <p class="muted">Finan+ é um projeto independente desenvolvido de forma colaborativa com auxílio de inteligência artificial. A concepção, as decisões de produto, os testes e o direcionamento da experiência são realizados por Juscelino Be, autor e idealizador do projeto, enquanto a inteligência artificial auxilia na implementação, revisão e evolução do código.</p>
     <div class="soft">${eyebrow("Idealizado e desenvolvido por")}<b class="big">Juscelino Be</b></div>
@@ -10094,11 +10138,42 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     if (PAGES2[view]) ctx.page[view] = page && PAGES2[view].includes(page) ? page : null;
     return view;
   }
+  var lastReveal = null;
   window.addEventListener("popstate", () => {
     closeSheet();
     showView(viewFromHash(), { pageNav: true });
   });
+  function settingsReveal(from, to) {
+    if (ctx.cols !== 1 || !document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+    const open = from === "home" && to === "prefs", close = from === "prefs" && to === "home";
+    if (!open && !close) return null;
+    if (close) return lastReveal ? { ...lastReveal, open: false } : null;
+    const gear = $("#appHeader .headGear");
+    if (!gear || $("#appHeader").hidden) return null;
+    const r = gear.getBoundingClientRect();
+    if (!r.width) return null;
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    return { open, x, y, far };
+  }
   function showView(view, o = {}) {
+    const rv = o.noReveal ? null : settingsReveal(ctx.view, view);
+    if (rv) {
+      const c = rv;
+      if (rv.open) lastReveal = rv;
+      document.documentElement.classList.add("revealing", rv.open ? "revealOpen" : "revealClose");
+      const t = document.startViewTransition(() => showView(view, { ...o, noReveal: true }));
+      t.ready.then(() => {
+        const small = `circle(0px at ${c.x}px ${c.y}px)`, big = `circle(${c.far}px at ${c.x}px ${c.y}px)`;
+        document.documentElement.animate(
+          { clipPath: rv.open ? [small, big] : [big, small] },
+          { duration: rv.open ? 460 : 320, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: rv.open ? "::view-transition-new(root)" : "::view-transition-old(root)" }
+        );
+      }).catch(() => {
+      });
+      t.finished.finally(() => document.documentElement.classList.remove("revealing", "revealOpen", "revealClose"));
+      return;
+    }
     const changed = ctx.view !== view || o.page !== void 0 || o.pageNav;
     ctx.view = view;
     document.body.classList.remove("navCollapsed");
@@ -10288,6 +10363,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         { action: "Desfazer", onAction: () => ctx.replace(Ops.togglePaid(ctx.state, id, ctx.today)) }
       );
     },
+    "bill-import": () => billImportSheet(),
     "add-choice": () => {
       if (suppressPlusClick) return;
       addChoiceSheet();
@@ -10547,7 +10623,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   document.addEventListener("contextmenu", (e) => {
     if (e.target.closest?.(".calDay")) e.preventDefault();
   });
-  var SWIPE_TABS = ["home", "moves", "money", "reports", "prefs"];
+  var SWIPE_TABS = ["home", "moves", "money", "reports"];
   var swipe = null;
   document.addEventListener("touchstart", (e) => {
     swipe = null;

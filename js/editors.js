@@ -12,6 +12,7 @@ import { icon } from './icons.js';
 import { esc, attr, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText } from './ui.js';
 import { ctx, money, APP_VERSION, catIcon } from './ctx.js';
 import { billImportSheet, cardHasBillPassword, forgetBillPassword } from './billsheet.js';
+export { billImportSheet };
 import { sharedEditor } from './sharedview.js';
 import { BackupCrypto } from './backupcrypto.js';
 import { txScreen, usesTxScreen } from './txscreen.js';
@@ -559,6 +560,9 @@ export function shortcutsDialog() {
 }
 export function whatsNew() {
   const items = [
+    '1.9.0 — visual novo (como no app Android 1.19): cartões mais arredondados, botões em pílula e, no Início, o saldo num cartão de vidro na cor de ação, com atalhos redondos para Despesa, Receita, Transferir e Ler boleto. Na tela de despesa e receita, as categorias viraram quadradinhos com ícone. Nenhuma função mudou de lugar.',
+    '1.9.0 — criar categoria sem perder o lançamento: na lista Todas das categorias, busque um nome que não existe e toque em Criar categoria, ou use Nova categoria no topo. O valor, a data e o resto continuam preenchidos.',
+    '1.9.0 — Ajustes abre com um círculo que cresce da engrenagem do Início, e o deslize entre abas para em Resumo. A doação por Pix virou um item próprio, Ajustes › Aplicativo › Apoiar o Finan+.',
     '1.8.0 — navegação com o + no centro (como no app Android 1.15): no celular, a barra tem Início, Lançamentos, o + no centro, Meu dinheiro e Resumo, e Ajustes vai para a engrenagem no topo do Início.',
     '1.8.0 — recursos do app (como no Android 1.16): em Ajustes › Recursos do app dá para ocultar o que você não usa, como Metas, Cartões ou Calendário. Ocultar só tira da tela: nada é apagado e nenhuma conta muda. A escolha vai no backup e vale nos dois apps.',
     '1.8.0 — apoiar o Finan+: em Ajustes › Sobre, uma seção discreta para doar por Pix de qualquer valor, com QR Code e botões para copiar o código ou a chave.',

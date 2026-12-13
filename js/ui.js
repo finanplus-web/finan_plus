@@ -136,8 +136,8 @@ export const why = (text) => `<details class="why"><summary>${icon('help', 16)}<
 export const backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ''}${o.id ? ` id="${o.id}"` : ''}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('') : ''} aria-label="Voltar para ${attr(label)}">${icon('chevron-left', 20)}<span>${esc(label)}</span></button>`;
 
 /** 2–3 opções lado a lado (role=radiogroup); [name] fica em data-seg; o valor escolhido tem aria-checked */
-export const segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? ' ' + o.cls : ''}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ''}>${options.map(([v, l]) =>
-  `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${esc(l)}</button>`).join('')}</div>`;
+export const segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? ' ' + o.cls : ''}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ''}>${options.map(([v, l, ic]) =>
+  `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${ic ? icon(ic, 18) : ''}${esc(l)}</button>`).join('')}</div>`;
 /** liga os botões de um segmentado; onPick(valor) */
 export function bindSegmented(root, name, onPick) {
   const box = root.querySelector(`[data-seg="${CSS.escape(name)}"]`);
@@ -225,6 +225,12 @@ let pickerDone = null;
  * o: { title, options: [{ value, label, icon, group, sub }], value, search, footer: { label, icon, value } }.
  * Devolve o valor escolhido (ou footer.value) ou null.
  */
+/** valor que pickOption devolve quando a pessoa pede para criar um item novo (o.create): CREATE_PREFIX + nome */
+export const CREATE_PREFIX = '\u0000new:';
+/**
+ * o.create (opcional): { label(nome) → texto da linha "Criar …", newLabel, newSub, placeholder }.
+ * Com ele, a busca oferece criar o que foi digitado quando nada bate, e um botão no topo leva direto ao campo do nome.
+ */
 export function pickOption(o) {
   if (blocked()) return Promise.resolve(null);
   closePicker();
@@ -233,6 +239,7 @@ export function pickOption(o) {
   d.innerHTML = `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     <div class="dialogHead"><div><h3 id="pickerTitle">${esc(o.title)}</h3></div><button type="button" class="icon closeX" data-close aria-label="Fechar">${icon('close', 20)}</button></div>
     ${withSearch ? `<div class="searchField pickSearch">${icon('search', 20)}<input type="search" id="pickQ" placeholder="Buscar" aria-label="Buscar ${attr(o.title.toLowerCase())}" autocomplete="off" maxlength="40"></div>` : ''}
+    ${o.create ? `<button type="button" class="pickRow pickNew" data-new>${toneTile('add', 'accent', 36)}<span class="meta"><b>${esc(o.create.newLabel)}</b>${o.create.newSub ? `<small>${esc(o.create.newSub)}</small>` : ''}</span></button>` : ''}
     <div class="pickList" role="listbox" aria-labelledby="pickerTitle"></div>
     ${o.footer ? `<button type="button" class="btn link pickFoot" data-foot>${o.footer.icon ? icon(o.footer.icon, 18) : ''}<span>${esc(o.footer.label)}</span>${icon('chevron-right', 18)}</button>` : ''}</div>`;
   const listEl = d.querySelector('.pickList');
@@ -240,23 +247,34 @@ export function pickOption(o) {
   const draw = q => {
     const f = fold(q || '').trim();
     const items = o.options.filter(x => !f || fold(x.label).includes(f));
+    const newBtn = d.querySelector('[data-new]');
+    if (newBtn) newBtn.hidden = !!f;
+    // digitou um nome que não existe: oferece criar (o.create)
+    const typed = String(q || '').trim();
+    const createRow = o.create && f && !o.options.some(x => fold(x.label).trim() === f)
+      ? `<button type="button" class="pickRow pickCreate" data-create="${attr(typed)}">${toneTile('add', 'accent', 36)}<span class="meta"><b>${esc(o.create.label(typed))}</b></span></button>` : '';
     let lastGroup = null;
-    listEl.innerHTML = items.length ? items.map(x => {
+    listEl.innerHTML = createRow + (items.length ? items.map(x => {
       const head = x.group && x.group !== lastGroup ? `<h4 class="pickGroup">${esc(x.group)}</h4>` : '';
       lastGroup = x.group;
       const on = String(x.value) === String(o.value);
       return `${head}<button type="button" role="option" class="pickRow${on ? ' on' : ''}" aria-selected="${on}" data-v="${attr(x.value)}">${x.icon ? toneTile(x.icon, 'accent', 36) : ''}<span class="meta"><b>${esc(x.label)}</b>${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span>${on ? icon('check', 22) : ''}</button>`;
-    }).join('') : '<p class="muted center">Nada encontrado</p>';
+    }).join('') : createRow ? '' : '<p class="muted center">Nada encontrado</p>');
   };
   draw('');
   return new Promise(resolve => {
     pickerDone = v => { pickerDone = null; d.close(); resolve(v); };
-    listEl.onclick = e => { const r = e.target.closest('[data-v]'); if (r) pickerDone(o.options.find(x => String(x.value) === r.dataset.v)?.value ?? r.dataset.v); };
+    listEl.onclick = e => {
+      const c = e.target.closest('[data-create]');
+      if (c) { pickerDone(CREATE_PREFIX + c.dataset.create); return; }
+      const r = e.target.closest('[data-v]'); if (r) pickerDone(o.options.find(x => String(x.value) === r.dataset.v)?.value ?? r.dataset.v);
+    };
     d.querySelector('[data-close]').onclick = () => pickerDone(null);
     d.querySelector('[data-foot]')?.addEventListener('click', () => pickerDone(o.footer.value));
     d.oncancel = e => { e.preventDefault(); pickerDone?.(null); };
     const q = d.querySelector('#pickQ');
     if (q) q.oninput = () => draw(q.value);
+    d.querySelector('[data-new]')?.addEventListener('click', () => { if (o.create.placeholder) q.placeholder = o.create.placeholder; q.focus(); });
     d.showModal();
     (listEl.querySelector('.pickRow.on') || q || listEl.querySelector('.pickRow'))?.focus();
   });
