@@ -125,9 +125,44 @@ function viewFromHash() {
   if (PAGES[view]) ctx.page[view] = page && PAGES[view].includes(page) ? page : null;
   return view;
 }
+let lastReveal = null;
 window.addEventListener('popstate', () => { closeSheet(); showView(viewFromHash(), { pageNav: true }); });
 
+/*
+ * Ajustes abre como um círculo que cresce a partir da engrenagem do Início e, ao voltar, encolhe até ela
+ * (como no app Android 1.19). Usa a View Transitions API do navegador; sem ela, ou com "reduzir movimento"
+ * ligado no sistema, a troca é direta, como antes.
+ */
+function settingsReveal(from, to) {
+  if (ctx.cols !== 1 || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+  const open = from === 'home' && to === 'prefs', close = from === 'prefs' && to === 'home';
+  if (!open && !close) return null;
+  // ao voltar, a engrenagem só aparece depois de desenhar o Início: o centro vem da última abertura
+  if (close) return lastReveal ? { ...lastReveal, open: false } : null;
+  const gear = $('#appHeader .headGear');
+  if (!gear || $('#appHeader').hidden) return null;
+  const r = gear.getBoundingClientRect();
+  if (!r.width) return null;
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  return { open, x, y, far };
+}
 function showView(view, o = {}) {
+  // engrenagem do Início ⇄ Ajustes: círculo que cresce ou encolhe (settingsReveal)
+  const rv = o.noReveal ? null : settingsReveal(ctx.view, view);
+  if (rv) {
+    const c = rv;
+    if (rv.open) lastReveal = rv;
+    document.documentElement.classList.add('revealing', rv.open ? 'revealOpen' : 'revealClose');
+    const t = document.startViewTransition(() => showView(view, { ...o, noReveal: true }));
+    t.ready.then(() => {
+      const small = `circle(0px at ${c.x}px ${c.y}px)`, big = `circle(${c.far}px at ${c.x}px ${c.y}px)`;
+      document.documentElement.animate({ clipPath: rv.open ? [small, big] : [big, small] },
+        { duration: rv.open ? 460 : 320, easing: 'cubic-bezier(.4,0,.2,1)', pseudoElement: rv.open ? '::view-transition-new(root)' : '::view-transition-old(root)' });
+    }).catch(() => {});
+    t.finished.finally(() => document.documentElement.classList.remove('revealing', 'revealOpen', 'revealClose'));
+    return;
+  }
   const changed = ctx.view !== view || o.page !== undefined || o.pageNav;
   ctx.view = view;
   document.body.classList.remove('navCollapsed'); // trocar de aba (ou tocar na aba atual) mostra a barra inteira
@@ -443,10 +478,11 @@ document.addEventListener('contextmenu', e => { if (e.target.closest?.('.calDay'
 
 /*
  * Deslizar para o lado (celular): sobre o calendário troca de mês; no resto da tela, troca de aba
- * na ordem Início › Lançamentos › Meu dinheiro › Resumo › Ajustes. Os botões da barra continuam funcionando.
+ * na ordem Início › Lançamentos › Meu dinheiro › Resumo. Os botões da barra continuam funcionando.
  * Fica de fora: campos de texto, fileiras que rolam para o lado, folhas e diálogos abertos.
  */
-const SWIPE_TABS = ['home', 'moves', 'money', 'reports', 'prefs'];
+// Ajustes não entra: fica na engrenagem do Início (como no app Android 1.19, o deslize para em Resumo)
+const SWIPE_TABS = ['home', 'moves', 'money', 'reports'];
 let swipe = null;
 document.addEventListener('touchstart', e => {
   swipe = null;

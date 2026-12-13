@@ -1182,3 +1182,8 @@ textarea{resize:vertical}
 .catTile.on .catTileName{font-weight:800;color:var(--accent)}
 .catTile:hover .catTileIc{background:var(--surface2)}
 .catTile.on:hover .catTileIc{background:var(--accent)}
+
+/* Ajustes abre como um círculo que cresce da engrenagem (app.js, settingsReveal) */
+:root.revealing::view-transition-old(root),:root.revealing::view-transition-new(root){animation:none;mix-blend-mode:normal}
+:root.revealOpen::view-transition-new(root){z-index:2}
+:root.revealClose::view-transition-old(root){z-index:2}
