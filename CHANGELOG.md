@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Apoiar o Finan+ mais à vista** (como no app Android 1.19): a doação por Pix saiu de dentro de *Sobre* e virou um item próprio em *Ajustes › Aplicativo*, acima de **Sobre**, com o ícone de mão com coração. A tela é a mesma (QR Code, **Copiar Pix copia e cola** e **Copiar chave Pix**), e continua sem lembretes nem pedidos em outras telas.
 - **Criar categoria sem perder o lançamento** (mesma mudança do app Android 1.19): na lista **Todas** das categorias da tela de despesa e receita, ao buscar um nome que não existe aparece **Criar categoria “nome”**, e o botão **Nova categoria**, no topo da lista, leva direto ao campo do nome. Uma dica embaixo das categorias avisa que dá para criar por ali. A categoria é criada ali mesmo, já fica escolhida, e o valor, a data e o resto do que você preencheu continuam.
 
 ## 1.8.0 — Navegação com o + no centro, recursos opcionais e doação por Pix, como no Android 1.15 a 1.18 (12/12/2026)
