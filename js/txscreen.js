@@ -69,11 +69,11 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       ${t ? '' : `<button type="button" class="txBill" id="txBill">${icon('receipt-long', 18)}<span>Ler boleto</span></button>`}
     </header>
     <form id="txForm" class="txBody" novalidate>
-      ${segmented('kind', [['expense', 'Despesa'], ['income', 'Receita']], st.kind, { label: 'Tipo do lançamento', cls: 'txKind' })}
+      ${segmented('kind', [['expense', 'Despesa', 'arrow-downward'], ['income', 'Receita', 'arrow-upward']], st.kind, { label: 'Tipo do lançamento', cls: 'txKind' })}
       <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="chipRow" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
       <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st.date)}" aria-label="Escolher a data" hidden>
@@ -108,8 +108,9 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   const drawCats = () => {
     const all = choicesOf(st.kind), cur = TxForm.displayCategory(st.category);
     const list = [...new Set([cur, ...TxForm.recentCategories(s.txs, st.kind, all, 4), ...all].filter(c => String(c ?? '').trim()))].slice(0, 4);
-    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="fchip${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}">${icon(catIcon(c), 18)}<span>${esc(Words.ordinal(c))}</span></button>`).join('')
-      + `<button type="button" class="fchip" id="txAllCats" aria-haspopup="dialog"><span>Todas</span>${icon('chevron-right', 18)}</button>`;
+    // quadradinhos com ícone e nome embaixo (REDESENHO.md do app Android): as 4 mais usadas e "Todas"
+    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="catTile${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join('')
+      + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon('chevron-right', 24)}</span><span class="catTileName">Todas</span></button>`;
   };
   const drawDates = () => {
     const y = addDays(today, -1), other = st.date !== today && st.date !== y;
