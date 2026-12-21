@@ -162,3 +162,26 @@ test('PDF só imagem e arquivo que não é PDF', async () => {
   assert.equal((await read('imagem.pdf')).status, 'noText');
   assert.equal((await readPdfText(new TextEncoder().encode('não é pdf'), '', globalThis.pdfjsLib)).status, 'error');
 });
+
+// Fatura do cartão em que a linha digitável vem sem valor e sem vencimento ("… 8 00000000000000"), impressa logo
+// depois do código do banco ("341-7"). Antes, uma janela de 44 algarismos tirada de "3417" + a linha passava por acaso
+// no verificador do código de barras e virava um valor de milhões com vencimento em 2022 (issue de dez/2026).
+test('linha digitável sem valor: valor e vencimento vêm do texto, sem janela de 44 por acaso', () => {
+  const sem = '34196.00204 66626.608401 06024.084268 8 00000000000000';
+  const b = parseBoleto(sem, TODAY);
+  assert.ok(b, 'a linha é válida');
+  const i = billFromText(`Banco Exemplo S.A. 341-7 ${sem}\nTotal desta fatura 47,39\nVencimento: 01/11/2026\n`, '2026-10-25');
+  assert.equal(i.amount.value, 4739);
+  assert.equal(i.amount.source, 'text');
+  assert.equal(i.due.value, '2026-11-01');
+  // só o código: não inventa valor nem vencimento
+  const c = billFromCode(sem, '2026-10-25');
+  assert.equal(c.amount, null);
+  assert.equal(c.due, null);
+});
+
+test('código de barras de 44 só vale sozinho, não tirado de um trecho maior', () => {
+  const bar = parseBoleto(ITAU, '2020-11-01').barcode;
+  assert.equal(billFromText(`Código de barras ${bar}\n`, '2020-11-01').amount.value, 26000);
+  assert.equal(billFromText(`Código ${'1' + bar}\n`, '2020-11-01').amount, null);
+});

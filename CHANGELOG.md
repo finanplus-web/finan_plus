@@ -2,6 +2,10 @@
 
 ## Não lançado
 
+- **Fatura com código sem valor lida errado** (a mesma correção do app Android): em faturas de cartão como a do Itaú, a linha digitável vem sem valor e sem vencimento. O Finan+ aceitava por acaso um trecho dos números ao lado e mostrava um valor de milhões com vencimento antigo. Agora o valor e o vencimento vêm do texto da fatura, e o código de barras de 44 números só vale sozinho.
+
+## Não lançado
+
 - **Temas pastel** (mesma mudança do app Android): Gruvbox, Gruvbox OLED, Tokyo Night e Nord saíram. No lugar entraram quatro temas pastel, cada um em versão clara e OLED: **Lavanda**, **Sálvia**, **Pêssego** e **Céu e manteiga**, com as mesmas cores do Android. No claro, o topo do Início fica num tom suave com texto escuro, "Falta receber" e "Falta pagar" ganham verde e rosa suaves, e o + da barra fica em pastel. No OLED, o fundo é preto puro e o pastel vira o destaque. Sistema, Claro e OLED Cinza não mudam. Quem usava um tema que saiu passa para OLED Cinza, inclusive ao restaurar um backup. Os ids novos (`lavanda`, `lavandaOled`, `salvia`, `salviaOled`, `pessego`, `pessegoOled`, `ceu`, `ceuOled`) são os mesmos do Android, então o tema também combina no Acesso pela rede.
 - **Lançamentos em pílula, nas cores do tema** (como no Android): **Lista | Calendário** virou uma pílula com os dois ícones ao lado do título; o mês fica numa pílula larga com as setas dentro, e o botão de período virou a pílula **Filtros**. A opção ativa usa a cor do tema. Vale também para o período em Resumo.
 
