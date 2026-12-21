@@ -41,6 +41,7 @@
     Money: () => Money,
     NOTE_MAX: () => NOTE_MAX,
     Ops: () => Ops,
+    PASTEL_BASE: () => PASTEL_BASE,
     PAYMENT_LIKE_NAMES: () => PAYMENT_LIKE_NAMES,
     PROJECTED_PREFIX: () => PROJECTED_PREFIX,
     Projection: () => Projection,
@@ -197,13 +198,29 @@
   var THEMES = [
     ["auto", "Sistema"],
     ["light", "Claro"],
-    ["gruvbox", "Gruvbox"],
     ["oledGray", "OLED Cinza"],
-    ["gruvboxOled", "Gruvbox OLED"],
-    ["tokyo", "Tokyo Night"],
-    ["nord", "Nord"]
+    // temas pastel (os mesmos do Android): cada um em versão clara e OLED (preto puro), lado a lado no seletor
+    ["lavanda", "Lavanda"],
+    ["lavandaOled", "Lavanda OLED"],
+    ["salvia", "Sálvia"],
+    ["salviaOled", "Sálvia OLED"],
+    ["pessego", "Pêssego"],
+    ["pessegoOled", "Pêssego OLED"],
+    ["ceu", "Céu e manteiga"],
+    ["ceuOled", "Céu e manteiga OLED"]
   ];
-  var themeOf = (s) => s === "dark" ? "oledGray" : s === "materialBlue" ? "light" : THEMES.some((t) => t[0] === s) ? s : "auto";
+  var PASTEL_BASE = {
+    lavanda: "light",
+    salvia: "light",
+    pessego: "light",
+    ceu: "light",
+    lavandaOled: "oledGray",
+    salviaOled: "oledGray",
+    pessegoOled: "oledGray",
+    ceuOled: "oledGray"
+  };
+  var OLD_DARK = ["dark", "gruvbox", "gruvboxOled", "tokyo", "nord"];
+  var themeOf = (s) => OLD_DARK.includes(s) ? "oledGray" : s === "materialBlue" ? "light" : THEMES.some((t) => t[0] === s) ? s : "auto";
   var themeLabel = (id) => (THEMES.find((t) => t[0] === id) || THEMES[0])[1];
   var seq = 0;
   function newId() {
@@ -1473,20 +1490,24 @@
   }
   var CODE_RUN = /\d[\d .-]{41,80}\d/g;
   function findBoleto(text, today2) {
-    let best = null;
+    let strong = null, weak = null;
     for (const m3 of text.replace(/\n/g, " ").matchAll(CODE_RUN)) {
       const d = digitsOf(m3[0]);
-      for (const len of [47, 48, 44]) {
+      for (const len of [47, 48]) {
         for (let st2 = 0; st2 + len <= d.length; st2++) {
           const b = parseBoleto(d.slice(st2, st2 + len), today2);
           if (!b) continue;
           const info = fromBoletoInfo(b, m3[0].trim());
           if (info.amount) return info;
-          if (!best) best = info;
+          if (!strong) strong = info;
         }
       }
+      if (d.length === 44 && !weak) {
+        const b = parseBoleto(d, today2);
+        if (b) weak = fromBoletoInfo(b, m3[0].trim());
+      }
     }
-    return best;
+    return strong || weak;
   }
   function findPix(text) {
     for (const v of [text.replace(/[\r\n]/g, ""), text.replace(/\s/g, "")]) {
@@ -9178,14 +9199,15 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function viewSwitch() {
     const v = ctx.movesView;
-    const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" class="${v === id ? "selected" : ""}">${icon(ic, 19)}<span>${label}</span></button>`;
-    return `<div class="viewSwitch glass" role="tablist" aria-label="Modo de exibição">${b("list", "Lista", "view-list")}${b("calendar", "Calendário", "calendar-month")}</div>`;
+    const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="${label}" class="${v === id ? "selected" : ""}">${icon(ic, 19)}</button>`;
+    return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b("list", "Lista", "view-list")}${b("calendar", "Calendário", "calendar-month")}</div>`;
   }
   function periodBar() {
     const f2 = ctx.moves, custom = Period.fullMonth(f2.from, f2.to) == null || f2.st === "paid";
-    return `<div class="periodBar">${roundBtn("chevron-left", "Mês anterior", "moves-shift", { d: -1 })}
+    return `<div class="periodBar"><div class="monthPill">${roundBtn("chevron-left", "Mês anterior", "moves-shift", { d: -1 })}
     <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f2.from, f2.to))}</h3>
-    ${roundBtn("chevron-right", "Próximo mês", "moves-shift", { d: 1 })}${roundBtn("tune", "Período e filtros", "moves-filters", {}, custom ? "on" : "")}</div>`;
+    ${roundBtn("chevron-right", "Próximo mês", "moves-shift", { d: 1 })}</div>
+    <button type="button" class="filterPill${custom ? " on" : ""}" data-act="moves-filters" aria-label="Período e filtros"${custom ? ' aria-pressed="true"' : ""}>${icon("tune", 18)}<span>Filtros</span></button></div>`;
   }
   function filterChips() {
     const f2 = ctx.moves;
@@ -9195,14 +9217,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function movesView() {
     movesDefaults();
     const f2 = ctx.moves;
-    const title = `<div class="pageTitle"><h2 id="movesTitle">Lançamentos</h2></div>`;
     const calOn = Features.visible(ctx.state, "calendario");
-    if (calOn && ctx.movesView === "calendar") return title + viewSwitch() + calendarView();
+    const title = `<div class="pageTitle movesHead"><h2 id="movesTitle">Lançamentos</h2>${calOn ? viewSwitch() : ""}</div>`;
+    if (calOn && ctx.movesView === "calendar") return title + calendarView();
     const panel = `${periodBar()}
     <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f2.q)}" maxlength="60"></div>
     ${filterChips()}<div id="movesTotals"></div>`;
     const list2 = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-    return title + (calOn ? viewSwitch() : "") + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
+    return title + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
   }
   function movesData() {
     const all = filteredTxs(), f2 = ctx.moves, today2 = ctx.today;
@@ -10101,12 +10123,31 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       notice("Não foi possível salvar", "Verifique o espaço livre do aparelho e tente de novo. Faça um backup JSON para não perder dados.\n(" + (e?.message || e) + ")");
     }
   }
-  var THEME_COLORS = { light: "#d9e5ff", dark: "#0f1524", gruvbox: "#282828", oledGray: "#181a1f", gruvboxOled: "#000000", tokyo: "#1a1b26", nord: "#2e3440" };
+  var THEME_COLORS = {
+    light: "#d9e5ff",
+    dark: "#0f1524",
+    oledGray: "#181a1f",
+    lavanda: "#f5f4fc",
+    salvia: "#f3f7f3",
+    pessego: "#fcf7f3",
+    ceu: "#f3f7fb",
+    lavandaOled: "#000000",
+    salviaOled: "#000000",
+    pessegoOled: "#000000",
+    ceuOled: "#000000"
+  };
   var darkMq = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme(theme) {
     const t = themeOf(theme);
     let eff = t === "auto" ? darkMq.matches ? REMOTE ? "oledGray" : "dark" : "light" : t;
-    document.documentElement.dataset.theme = eff;
+    const root = document.documentElement;
+    if (PASTEL_BASE[eff]) {
+      root.dataset.theme = PASTEL_BASE[eff];
+      root.dataset.palette = eff;
+    } else {
+      root.dataset.theme = eff;
+      delete root.dataset.palette;
+    }
     document.querySelector("meta[name=theme-color]")?.setAttribute("content", THEME_COLORS[eff] || "#d9e5ff");
     if (ctx.device && ctx.device.themeCache !== theme) updateDevice({ themeCache: theme });
   }

@@ -160,21 +160,28 @@ export function billFromCode(input, today) {
 
 const CODE_RUN = /\d[\d .-]{41,80}\d/g;
 function findBoleto(text, today) {
-  let best = null;
+  // Linha digitável (47) e boleto de arrecadação (48) têm 4 dígitos verificadores: dá para procurar dentro de um trecho
+  // maior. Uma linha válida sem valor (fatura do Itaú: "… 1 00000000000000") vale como está: o valor vem do texto.
+  // O código de barras (44) tem um só verificador, e uma janela de 44 tirada de números grudados ("341-7 34191…")
+  // passa por acaso 1 vez em 10: só vale quando o trecho tem exatamente 44 algarismos.
+  let strong = null, weak = null;
   for (const m of text.replace(/\n/g, ' ').matchAll(CODE_RUN)) {
     const d = digitsOf(m[0]);
-    // o trecho pode vir grudado em outros números: tenta as janelas de 47, 48 e 44 algarismos
-    for (const len of [47, 48, 44]) {
+    for (const len of [47, 48]) {
       for (let st = 0; st + len <= d.length; st++) {
         const b = parseBoleto(d.slice(st, st + len), today);
         if (!b) continue;
         const info = fromBoletoInfo(b, m[0].trim());
         if (info.amount) return info;
-        if (!best) best = info;
+        if (!strong) strong = info;
       }
     }
+    if (d.length === 44 && !weak) {
+      const b = parseBoleto(d, today);
+      if (b) weak = fromBoletoInfo(b, m[0].trim());
+    }
   }
-  return best;
+  return strong || weak;
 }
 function findPix(text) {
   for (const v of [text.replace(/[\r\n]/g, ''), text.replace(/\s/g, '')]) {
