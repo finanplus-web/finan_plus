@@ -8,12 +8,12 @@
 import { cpSync, rmSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname, out = root + '_site/';
-const FILES = ['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'LICENSE', 'README.md', 'FUNCIONALIDADES.md', 'ASSISTENTE.md', 'CHANGELOG.md'];
+const FILES = ['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'LICENSE', 'README.md', 'docs/recursos/FUNCIONALIDADES.md', 'docs/recursos/ASSISTENTE.md', 'CHANGELOG.md'];
 const DIRS = ['js', 'icons', 'assistente', 'licenca', 'third_party'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
-for (const f of FILES) cpSync(root + f, out + f);
+for (const f of FILES) cpSync(root + f, out + f.split('/').pop()); // tudo na raiz do site, para os endereços não mudarem
 for (const d of DIRS) cpSync(root + d, out + d, { recursive: true });
 if (!existsSync(out + 'js/app.bundle.js')) throw new Error('Falta js/app.bundle.js: rode npm run build');
 writeFileSync(out + '.nojekyll', ''); // o GitHub Pages não deve processar os arquivos

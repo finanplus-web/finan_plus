@@ -119,7 +119,7 @@ Traz para o Finan+ web tudo o que entrou no app Android 1.6.0, com o layout de c
 
 ## Ler fatura ou boleto (13/10/2026, ainda não publicado)
 
-Novo: o Finan+ lê o **valor** e o **vencimento** de uma fatura em PDF, de uma **linha digitável de boleto** ou de um **Pix copia e cola**, e preenche o lançamento para você conferir. Tudo no navegador, sem internet. Detalhes em [FATURAS.md](FATURAS.md). O mesmo foi feito no app Android e no Linux.
+Novo: o Finan+ lê o **valor** e o **vencimento** de uma fatura em PDF, de uma **linha digitável de boleto** ou de um **Pix copia e cola**, e preenche o lançamento para você conferir. Tudo no navegador, sem internet. Detalhes em [FATURAS.md](docs/recursos/FATURAS.md). O mesmo foi feito no app Android e no Linux.
 
 - **Onde:** Novo lançamento (despesa) › **Ler fatura ou boleto**, e no cartão › **Ler a fatura deste cartão (PDF)**.
 - **Boleto e Pix:** a linha digitável (bancário, 47 números, e arrecadação, 48) e o Pix copia e cola têm os dígitos verificadores e o CRC conferidos; o valor e o vencimento saem do próprio código. O fator de vencimento considera a virada de 22/02/2025.
@@ -183,7 +183,7 @@ Só aparência: os dados, os cálculos e as ações da tela são os mesmos.
 
 **Problema (relatado pelo autor):** a receita fixa "Adiantamento Quinzenal" (todo dia 15) não aparecia em novembro e dezembro no calendário, enquanto uma despesa parcelada aparecia. Causa: toda recorrência (receita ou despesa) só vira lançamento quando o mês chega; as parcelas são criadas de uma vez, por isso pareciam "fixar".
 
-**Agora:** nos meses que ainda não chegaram, as recorrências ativas aparecem como **Previsto** no calendário, na Lista (quando o período chega lá), nas pendências do mês e no saldo previsto ao fim do dia. Clicar num previsto abre a recorrência; mudar ou pausar a recorrência muda os previstos na hora. **Nada é gravado**: o lançamento real continua sendo criado quando o mês chega. Mês atual, Relatórios, PDF e backup não mudam. Mesma regra do app Android 1.4.1. Detalhes em [RECORRENCIAS.md](RECORRENCIAS.md).
+**Agora:** nos meses que ainda não chegaram, as recorrências ativas aparecem como **Previsto** no calendário, na Lista (quando o período chega lá), nas pendências do mês e no saldo previsto ao fim do dia. Clicar num previsto abre a recorrência; mudar ou pausar a recorrência muda os previstos na hora. **Nada é gravado**: o lançamento real continua sendo criado quando o mês chega. Mês atual, Relatórios, PDF e backup não mudam. Mesma regra do app Android 1.4.1. Detalhes em [RECORRENCIAS.md](docs/recursos/RECORRENCIAS.md).
 
 | Arquivo | Mudança |
 |---|---|
@@ -194,7 +194,7 @@ Só aparência: os dados, os cálculos e as ações da tela são os mesmos.
 
 ## 1.3.0 — Simulador "E se…?" e Relatórios renovados (09/10/2026)
 
-Mesmas mudanças do app Android 1.4.0, sem mexer em nenhum tema (tudo usa as cores do tema escolhido). Detalhes e contas em [SIMULADOR.md](SIMULADOR.md).
+Mesmas mudanças do app Android 1.4.0, sem mexer em nenhum tema (tudo usa as cores do tema escolhido). Detalhes e contas em [SIMULADOR.md](docs/recursos/SIMULADOR.md).
 
 - **E se…?** (em Relatórios): quatro perguntas — economizar por mês, quanto tempo para comprar algo, mudança na renda e antecipar uma dívida parcelada. Parte da média dos 3 meses completos anteriores (só realizados), que dá para ajustar. **Nada é gravado.** "Transformar em meta" abre o formulário de meta já preenchido.
 - **Relatórios:** mesmo ‹ mês › da aba Lançamentos, botão **PDF** no título, Receitas e Despesas realizadas com comparação justa (mês atual contra os mesmos dias do mês anterior; outro mês contra o anterior inteiro; período livre contra o mesmo tamanho logo antes), cartão "Nada realizado… ainda" com o que falta receber e pagar e o link **Ver no calendário**, e texto no lugar do gráfico de evolução vazio. Saíram o cartão "Este mês × mês anterior" e o cartão grande de exportar PDF.
@@ -213,7 +213,7 @@ Mesmas mudanças do app Android 1.4.0, sem mexer em nenhum tema (tudo usa as cor
 
 **Problema (relatado pelo autor):** no dia 8, com R$ 500 de receita e uma única despesa de R$ 200, o assistente avisou "Despesas podem passar das receitas" com R$ 775 previstos. A conta multiplicava aquela compra pelos dias do mês (R$ 200 ÷ 8 × 31), como se ela se repetisse todo dia. O mesmo valia para "Ritmo do limite". A regra vinha da 1.1.0 e era igual no Android e no Linux; as três versões foram corrigidas juntas.
 
-**Regra nova** (`Insights.project` em `js/assist.js`; detalhes em [ASSISTENTE.md](ASSISTENTE.md)):
+**Regra nova** (`Insights.project` em `js/assist.js`; detalhes em [ASSISTENTE.md](docs/recursos/ASSISTENTE.md)):
 - **Mínimo de dados:** a projeção só é feita com pelo menos **5 despesas variáveis pagas no mês** ("Ritmo do mês") ou **3 na categoria** ("Ritmo do limite"). Com menos, não há ritmo para projetar e a dica não aparece.
 - **Gasto pontual:** uma despesa que sozinha passa de **metade** do gasto variável conta uma vez, sem ser multiplicada pelos dias.
 - O "Por quê?" mostra o gasto pontual separado e explica o mínimo de despesas.
@@ -224,7 +224,7 @@ Testes: os dois testes antigos de ritmo usavam uma ou duas despesas (justamente 
 
 > **Publicada** no GitHub Pages em 08/10/2026 (PR #4). Mesmas mudanças do Finan+ Android 1.3.0 (PR #4 do `finan_plus_android`, ainda não publicado), com as mesmas regras e os mesmos testes.
 
-**Calendário de lançamentos** (Lançamentos › Calendário; detalhes em [CALENDARIO.md](CALENDARIO.md)):
+**Calendário de lançamentos** (Lançamentos › Calendário; detalhes em [CALENDARIO.md](docs/recursos/CALENDARIO.md)):
 - O mês em grade (semana começando no domingo), com o saldo de cada dia abreviado ("+5,2 mil", "−120"), pontinhos de receita (verde), despesa (vermelho) e cartão (roxo) e alerta nos dias com conta atrasada ou fatura vencida. Hoje tem contorno; o dia escolhido fica preenchido.
 - Faturas em aberto no dia do vencimento (tocar abre "Pagar fatura"). Compras no cartão aparecem no dia, mas só contam no saldo pela fatura.
 - Totais do mês (Entradas, Saídas, Resultado) e, no dia escolhido: lançamentos, saldo do dia, **saldo previsto ao fim do dia** (de hoje em diante) e botões **Receita** e **Despesa** já com a data.
@@ -238,7 +238,7 @@ Testes: os dois testes antigos de ritmo usavam uma ou duas despesas (justamente 
 - Celular: o topo mostra o nome, a data ("Quinta, 8 de outubro"), o selo "Privado" e o botão de ocultar valores; saiu o botão do assistente (ele abre pelo cartão do Início).
 - Embaixo de Receitas e Despesas do mês: "a receber" e "a pagar" (inclui faturas que vencem no mês). A barra de uso das receitas só aparece quando já entrou receita.
 - Saíram os botões Receita, Despesa e Meta (o + da barra e os botões do topo no computador fazem o mesmo).
-- Assistente compacto: as 2 frases mais úteis (regra em [ASSISTENTE.md](ASSISTENTE.md)), a dica principal e um link só.
+- Assistente compacto: as 2 frases mais úteis (regra em [ASSISTENTE.md](docs/recursos/ASSISTENTE.md)), a dica principal e um link só.
 - Seções com um título só; uma conta só ocupa a linha inteira; Limites e Metas só aparecem quando existem, e antes disso o cartão **"Comece por aqui"** tem os atalhos.
 - O cartão "Vencimentos (30 dias)", que só existe na versão web, continua.
 
@@ -289,7 +289,7 @@ A auditoria do Finan+ Android encontrou três erros nas regras financeiras que a
 
 > **Correção (04/10/2026):** aberto direto da pasta (`index.html` com endereço `file://`), o app ficava em branco, porque os navegadores bloqueiam módulos JavaScript nesse modo. Agora o `index.html` carrega `js/app.bundle.js` (os mesmos módulos juntados num arquivo comum por `npm run build`), e o dicionário e as licenças vão embutidos. Testado no Chromium por `file://` (com criptografia) e por `http://`. Se um navegador não oferecer IndexedDB para arquivos locais, o app guarda sem criptografia e avisa.
 
-O antigo "Minhas Finanças" (PWA 0.5.0) passa a se chamar **Finan+** e recebe **todas as funções e correções do app Android 1.1.0**, mais um **layout próprio para computador e notebook**. Os dados salvos no navegador são migrados sozinhos na primeira abertura. A lista completa está em [FUNCIONALIDADES.md](FUNCIONALIDADES.md).
+O antigo "Minhas Finanças" (PWA 0.5.0) passa a se chamar **Finan+** e recebe **todas as funções e correções do app Android 1.1.0**, mais um **layout próprio para computador e notebook**. Os dados salvos no navegador são migrados sozinhos na primeira abertura. A lista completa está em [FUNCIONALIDADES.md](docs/recursos/FUNCIONALIDADES.md).
 
 ### O que foi feito
 
