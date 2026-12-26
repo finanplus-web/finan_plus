@@ -14,11 +14,11 @@ A data da compra não muda: só a fatura em que ela entra. Numa compra parcelada
 
 Em **Contas e cartões**, abra o cartão. As setas em **Compras por fatura** passam de uma fatura para outra. Embaixo de cada compra há **Para** a fatura anterior e **Para** a seguinte. Numa compra parcelada, as parcelas seguintes vão junto. O aviso que aparece tem **Desfazer**, caso tenha tocado errado.
 
-Compras com a fatura escolhida à mão mostram "fatura escolhida" na linha.
+Compras com a fatura escolhida à mão mostram "Fatura escolhida à mão" embaixo da linha.
 
 ## O que muda com isso
 
-Tudo que depende da fatura passa a usar a escolhida: o total e o vencimento de cada fatura, o Falta pagar, o Previsto, o limite usado, a comparação com a fatura em PDF e a antecipação de parcelas. Antecipar uma parcela leva ela para a fatura aberta, como no banco, e a escolha à mão sai.
+Tudo que depende da fatura passa a usar a escolhida: o total e o vencimento de cada fatura, o Falta pagar, o Previsto, o limite usado, e a comparação com a fatura em PDF.
 
 ## Backup
 
