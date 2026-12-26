@@ -5,7 +5,7 @@
 // aberta em lilás e guardado em metas em âmbar), alerta de meta fora do prazo e cards que abrem páginas próprias
 // com "‹ Meu dinheiro": Contas e cartões, Dívidas, Limites mensais, Metas e Categorias. Despesas compartilhadas e
 // E se…? abrem as folhas de sempre. Os números vêm de MoneyView, Debts, Finance e Totals; nada de regra nova.
-import { Finance, Money, Ops, ymOf, brDate, brMonthLabel, brMonthYear, card as cardOf, Features } from './core.js';
+import { Finance, Money, Ops, ymOf, ymYear, ymMonth, MONTHS_SHORT, brDate, brMonthLabel, brMonthYear, card as cardOf, Features } from './core.js';
 import { MoneyView } from './moneyview.js';
 import { Debts } from './debts.js';
 import { ScreenRules } from './screenrules.js';
@@ -96,18 +96,32 @@ function accountsPage() {
   return pageHead('Contas e cartões') + cols2(accounts, cardsSec);
 }
 
-/** detalhe do cartão: fatura aberta com pagar, compras desta fatura, histórico de faturas e "Editar cartão" */
-export function cardDetailSheet(id) {
+/** "dez/2026" */
+const ymShort = ym => `${MONTHS_SHORT[ymMonth(ym) - 1]}/${ymYear(ym)}`;
+
+/**
+ * detalhe do cartão: fatura aberta com pagar, compras de uma fatura (as setas trocam de fatura e cada compra pode ir
+ * para a anterior ou a seguinte, FATURA-DA-COMPRA.md), histórico de faturas e "Editar cartão"
+ */
+export function cardDetailSheet(id, shownYm = null) {
   const s = ctx.state, c = cardOf(s, id);
   if (!c) return;
   const r = MoneyView.cardRow(s, c, ctx.today), st = Finance.cardStatus(s, c, ctx.today);
   const inv = r.invoice;
-  const buys = inv ? s.txs.filter(t => t.cardId === c.id && t.kind === 'expense' && Finance.invoiceYm(c, t.date) === inv.ym).sort((a, b) => a.date < b.date ? 1 : -1) : [];
+  const ym = shownYm ?? (inv ?? st.invoices.at(-1))?.ym ?? Finance.invoiceYm(c, ctx.today);
+  const buys = s.txs.filter(t => t.cardId === c.id && t.kind === 'expense' && Finance.txInvoiceYm(c, t) === ym).sort((a, b) => a.date < b.date ? 1 : -1);
+  const buyRows = buys.map(t => `<div class="invBuy">${txRow(t)}${t.invoice != null ? '<small class="muted invPicked">Fatura escolhida à mão</small>' : ''}
+      <div class="invMove">${btn(`Para ${ymShort(ym - 1)}`, { cls: 'soft small', data: { move: -1, id: t.id }, icon: 'chevron-left', iconSize: 16 })}${btn(`Para ${ymShort(ym + 1)}`, { cls: 'soft small', data: { move: 1, id: t.id }, icon: 'chevron-right', iconSize: 16 })}</div></div>`).join('');
   const hist = [...st.invoices].reverse().slice(0, 12).map(i => `<div class="msLine"><span>${esc(brMonthLabel(i.ym))} · vence ${dm(i.due)}</span><b class="num ${i.open > 0 ? 'red' : 'green'}">${i.open > 0 ? esc(`Em aberto: ${money(i.open)}`) : `Paga · ${money(i.total)}`}</b></div>`).join('');
   const body = `<section class="glass cdOpen"><small class="muted">Fatura aberta</small>
       ${inv ? `<b class="num moneyBig red">${money(inv.open)}</b><small class="muted">${esc(`${brMonthLabel(inv.ym)} · vence em ${brDate(inv.due)}`)}</small>
         <div class="sheetActions">${btn('Pagar fatura', { cls: 'primary', id: 'cdPay' })}</div>` : '<p class="muted">Sem fatura em aberto</p>'}</section>
-    <h4 class="subhead">Compras desta fatura</h4><div class="list">${buys.length ? buys.map(t => txRow(t)).join('') : '<p class="muted small">Nenhuma compra nesta fatura.</p>'}</div>
+    <h4 class="subhead">Compras por fatura</h4>
+    <div class="glass invNav">${btn('', { cls: 'icon', id: 'cdPrev', icon: 'chevron-left', iconSize: 20, label: 'Fatura anterior' })}
+      <span><b>${esc(`Fatura de ${ymShort(ym)}`)}</b><small class="muted">${esc(`fecha ${brDate(Finance.invoiceClose(c, ym))} · vence ${brDate(Finance.invoiceDue(c, ym))}`)}</small></span>
+      ${btn('', { cls: 'icon', id: 'cdNext', icon: 'chevron-right', iconSize: 20, label: 'Próxima fatura' })}</div>
+    <div class="list">${buys.length ? buyRows : '<p class="muted small">Nenhuma compra nesta fatura.</p>'}</div>
+    <p class="muted small">Se o banco colocou uma compra em outra fatura, mova para a anterior ou a seguinte. A data da compra não muda; numa compra parcelada, as parcelas seguintes vão junto.</p>
     ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="glass monthSummary">${hist}</section>` : ''}
     <div class="sheetActions">${btn('Lançar estorno neste cartão', { cls: 'soft', id: 'cdRefund', icon: 'north-east', iconSize: 18 })}${btn('Editar cartão', { cls: 'soft', id: 'cdEdit', icon: 'edit', iconSize: 18 })}</div>`;
   openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, body, onMount: d => {
@@ -115,6 +129,16 @@ export function cardDetailSheet(id) {
     d.querySelector('#cdEdit').onclick = () => ctx.actions['edit-card']({ dataset: { id: c.id } });
     // estorno no cartão (ESTORNOS.md): abre a tela de lançamento já no cartão e marcada como estorno
     d.querySelector('#cdRefund').onclick = () => { closeSheet(); txScreen('expense', null, { refundCard: c.id }); };
+    d.querySelector('#cdPrev').onclick = () => cardDetailSheet(c.id, ym - 1);
+    d.querySelector('#cdNext').onclick = () => cardDetailSheet(c.id, ym + 1);
+    for (const b of d.querySelectorAll('[data-move]')) b.onclick = e => {
+      e.stopPropagation();
+      const by = +b.dataset.move, before = ctx.state, t = before.txs.find(x => x.id === b.dataset.id);
+      if (!ctx.commit(Ops.moveInvoice(before, b.dataset.id, by))) return;
+      cardDetailSheet(c.id, ym);
+      toast(`${t ? Debts.baseName(t.desc) : 'Compra'} foi para a fatura de ${ymShort(ym + by)}`, 5000,
+        { action: 'Desfazer', onAction: () => { ctx.replace(before); cardDetailSheet(c.id, ym); } });
+    };
   } });
 }
 

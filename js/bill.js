@@ -311,7 +311,7 @@ export const BillMatch = {
     return Finance.cardStatus(s, c, today).current?.ym ?? Finance.invoiceYm(c, today);
   },
   /** total da fatura [ym] no Finan+ (compras do cartão naquele mês de fatura) */
-  appTotal: (s, c, ym) => s.txs.filter(t => t.cardId === c.id && t.kind === 'expense' && Finance.invoiceYm(c, t.date) === ym).reduce((n, t) => n + t.value, 0),
+  appTotal: (s, c, ym) => s.txs.filter(t => t.cardId === c.id && t.kind === 'expense' && Finance.txInvoiceYm(c, t) === ym).reduce((n, t) => n + t.value, 0),
   /** data de uma compra que cai na fatura [ym]: o dia do fechamento */
   dateInInvoice: (c, ym) => Finance.invoiceClose(c, ym),
 };
