@@ -149,6 +149,9 @@ export function tx(o) {
     /** Anotações (web 1.7): observação livre sobre o lançamento, além da descrição (que costuma ser o nome da loja ou
      *  da pessoa). Até NOTE_MAX caracteres, com quebras de linha. Não entra em nenhum cálculo. */
     note: o.note ?? '',
+    /** Fatura escolhida à mão numa compra no cartão (FATURA-DA-COMPRA.md), como mês (ym). null = pela data e o
+     *  fechamento. Para quando o banco fecha em outro dia, no meio do dia ou lança a compra com atraso. */
+    invoice: o.invoice ?? null,
   };
 }
 /** tamanho máximo das anotações de um lançamento */
@@ -277,6 +280,8 @@ export const Finance = {
   /** mês da fatura de uma compra: após o fechamento vai para a seguinte */
   invoiceYm(c, date) { const ym = ymOf(date); return dom(date) > Math.min(c.close, ymLen(ym)) ? ym + 1 : ym; },
   /** vencimento: mesmo mês se vence depois do fechamento, senão no mês seguinte */
+  /** fatura em que a compra entra: a escolhida à mão (t.invoice) ou a da data (FATURA-DA-COMPRA.md) */
+  txInvoiceYm: (c, t) => t.invoice ?? Finance.invoiceYm(c, t.date),
   invoiceDue: (c, ym) => ymDay(c.due > c.close ? ym : ym + 1, c.due),
   invoiceClose: (c, ym) => ymDay(ym, c.close),
 
@@ -285,7 +290,7 @@ export const Finance = {
     const purchases = s.txs.filter(t => t.cardId === c.id && t.kind === 'expense');
     const paid = sumOf(s.txs.filter(t => t.cardPayment === c.id && t.paid));
     const by = new Map();
-    for (const p of purchases) { const k = Finance.invoiceYm(c, p.date); by.set(k, (by.get(k) || 0) + p.value); }
+    for (const p of purchases) { const k = Finance.txInvoiceYm(c, p); by.set(k, (by.get(k) || 0) + p.value); }
     let left = paid;
     // estorno maior que as compras da fatura: o crédito que sobra passa para a fatura seguinte, como no banco
     let carry = 0;
@@ -567,15 +572,33 @@ export const Ops = {
       if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true };
       else {
         const [date, scheduledDate] = transactionDates(t, d.date, paid, isC, today);
-        upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate };
+        // fatura (FATURA-DA-COMPRA.md): a escolhida agora; sem escolha, a que já tinha (no mesmo cartão)
+        const cc = isC ? card(s, cardId) : null;
+        let invoice = null;
+        if (cc) {
+          const want = d.invoiceSet ? (d.invoice ?? null) : t.cardId === cardId ? t.invoice ?? null : null;
+          invoice = want != null && want !== Finance.invoiceYm(cc, date) ? want : null;
+        }
+        upd = { ...t, kind: d.kind, desc, value: signed, category, date, paid, accountId, cardId, scheduledDate, invoice };
       }
       if (note != null) upd.note = note;
-      return ok({ ...s, txs: s.txs.map(x => x.id === editId ? upd : x) });
+      // parcela movida de fatura pela tela do lançamento: as parcelas seguintes da compra vão junto
+      let shift = 0;
+      if (d.invoiceSet && t.cardId && upd.cardId === t.cardId && t.groupId) {
+        const c = card(s, t.cardId);
+        if (c) shift = (Finance.txInvoiceYm(c, upd) - Finance.invoiceYm(c, upd.date)) - (Finance.txInvoiceYm(c, t) - Finance.invoiceYm(c, t.date));
+      }
+      const later = new Set(shift ? Ops.laterInGroup(s, t).map(x => x.id) : []);
+      return ok({ ...s, txs: s.txs.map(x => x.id === editId ? upd : later.has(x.id) ? Ops.shiftInvoice(s, x, shift) : x) });
     }
     const n = Math.min(60, Math.max(1, d.reps || 1));
     if (n > 1 && d.recurring) return err('Escolha parcelas ou repetição mensal, não os dois.', 'Revise o lançamento');
     const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today);
-    const base = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note ?? '' });
+    // fatura escolhida (FATURA-DA-COMPRA.md): quantos meses depois (ou antes) da automática
+    const cc = isC ? card(s, cardId) : null;
+    const invShift = cc && d.invoiceSet && d.invoice != null ? d.invoice - Finance.invoiceYm(cc, entryDate) : 0;
+    const invoiceFor = day => cc && invShift ? Finance.invoiceYm(cc, day) + invShift : null;
+    const base = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note ?? '', invoice: invoiceFor(entryDate) });
     let added;
     if (n > 1) {
       const values = d.repsMode === 'EACH' ? Array(n).fill(value) : Finance.splitInstallments(value, n);
@@ -583,7 +606,8 @@ export const Ops = {
       const group = newId();
       added = values.map((v, i) => {
         const instPaid = isC || (i === 0 && !!d.paid);
-        return { ...base, id: newId(), value: v, date: i === 0 ? entryDate : plusMonths(d.date, i), paid: instPaid,
+        const day = i === 0 ? entryDate : plusMonths(d.date, i);
+        return { ...base, id: newId(), value: v, date: day, paid: instPaid, invoice: invoiceFor(day),
           scheduledDate: i === 0 && instPaid ? scheduledDate : null,
           desc: Ops.parcelDesc(desc, i + 1, n), groupId: group, parcelN: i + 1, parcelTotal: n };
       });
@@ -597,6 +621,27 @@ export const Ops = {
   REC_DESC_MAX: 120,
   /** "Notebook (3/10)": corta a descrição antes do sufixo para o total caber em TX_DESC_MAX */
   parcelDesc(desc, n, total) { const suffix = ` (${n}/${total})`; return [...desc].slice(0, Ops.TX_DESC_MAX - suffix.length).join('').trimEnd() + suffix; },
+  /** parcelas seguintes da mesma compra no mesmo cartão (pelo número da parcela; sem número, pela data) */
+  laterInGroup: (s, t) => !t.groupId ? [] : s.txs.filter(x => x.id !== t.id && x.groupId === t.groupId && x.cardId === t.cardId &&
+    (t.parcelN > 0 && x.parcelN > 0 ? x.parcelN > t.parcelN : x.date > t.date)),
+  /** a compra vai [months] faturas para frente (ou para trás); volta a automática quando coincide */
+  shiftInvoice(s, t, months) {
+    const c = card(s, t.cardId);
+    if (!c) return t;
+    const target = Finance.txInvoiceYm(c, t) + months;
+    return { ...t, invoice: target !== Finance.invoiceYm(c, t.date) ? target : null };
+  },
+  /** Mover uma compra do cartão para a fatura anterior (−1) ou a seguinte (+1); as parcelas seguintes vão junto.
+   *  A data da compra não muda: só a fatura em que ela entra (FATURA-DA-COMPRA.md). */
+  moveInvoice(s, id, months) {
+    const t = s.txs.find(x => x.id === id);
+    if (!t) return err('Lançamento não encontrado.');
+    if (!t.cardId || t.kind !== 'expense') return err('Só compras no cartão têm fatura.', 'Mover de fatura');
+    if (!card(s, t.cardId)) return err('O cartão desta compra não existe mais.', 'Mover de fatura');
+    if (!Number.isInteger(months) || months === 0 || Math.abs(months) > 24) return err('Escolha a fatura anterior ou a seguinte.', 'Mover de fatura');
+    const ids = new Set([t.id, ...Ops.laterInGroup(s, t).map(x => x.id)]);
+    return ok({ ...s, txs: s.txs.map(x => ids.has(x.id) ? Ops.shiftInvoice(s, x, months) : x) });
+  },
   laterParcels(s, id) {
     const t = s.txs.find(x => x.id === id);
     if (!t || !t.groupId) return [];
@@ -940,7 +985,9 @@ export function normalize(raw, { enforceLimits = true } = {}) {
       category: str(o.category, 40) || (cardPayment ? CARD_PAYMENT_CAT : goalId ? GOAL_CAT : transferId ? TRANSFER_CAT : 'Outros'),
       paid: paid || !!goalId || !!transferId, accountId: accOf(o.accountId), cardId, cardPayment,
       recurringId: safeId(o.recurringId), groupId: safeId(o.groupId), parcelN: okP ? pN : 0, parcelTotal: okP ? pTotal : 0, scheduledDate, goalId, transferId,
-      note: cleanNote(o.note) }));
+      note: cleanNote(o.note),
+      // fatura escolhida à mão (FATURA-DA-COMPRA.md): só em compra no cartão
+      invoice: cardId ? parseYm(o.invoice) : null }));
   }
 
   const goals = [];
@@ -1049,6 +1096,7 @@ export function toJson(s, meta, opts = {}) {
       if (t.goalId) x.goalId = t.goalId;
       if (t.transferId) x.transferId = t.transferId;
       if (t.note) x.note = t.note;
+      if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
       return x;
     }),
     goals: s.goals.map(g => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || '', monthly: R(g.monthly) })),

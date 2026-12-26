@@ -2,6 +2,7 @@
 
 ## Não lançado
 
+- **Escolher a fatura da compra no cartão** (como no app Android; [FATURA-DA-COMPRA.md](docs/recursos/FATURA-DA-COMPRA.md)): quando o banco fecha a fatura em outro dia, no meio da manhã ou lança a compra com atraso, dá para dizer em qual fatura a compra entra. Ao lançar no cartão, **Mais opções › Fatura** mostra a anterior, a da data e a seguinte. No detalhe do cartão, as setas passam de fatura em fatura e cada compra pode ir para a anterior ou a seguinte, com as parcelas seguintes junto. A data da compra não muda. O backup ganha o campo `invoice`.
 - **Fatura com código sem valor lida errado** (a mesma correção do app Android): em faturas de cartão como a do Itaú, a linha digitável vem sem valor e sem vencimento. O Finan+ aceitava por acaso um trecho dos números ao lado e mostrava um valor de milhões com vencimento antigo. Agora o valor e o vencimento vêm do texto da fatura, e o código de barras de 44 números só vale sozinho.
 
 ## Não lançado

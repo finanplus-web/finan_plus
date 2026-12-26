@@ -68,7 +68,7 @@ export const SummaryView = {
   cardSpend(s, list, today) {
     const buys = list.filter(t => isCard(t) && isFlow(t) && t.paid && t.kind === 'expense');
     if (!buys.length) return null;
-    const dues = [...new Set(buys.map(t => { const c = cardOf(s, t.cardId); return c ? Finance.invoiceDue(c, Finance.invoiceYm(c, t.date)) : null; })
+    const dues = [...new Set(buys.map(t => { const c = cardOf(s, t.cardId); return c ? Finance.invoiceDue(c, Finance.txInvoiceYm(c, t)) : null; })
       .filter(Boolean))].sort();
     // estornos no cartão (valor negativo) abatem as compras; só estorno no período = nada gasto no cartão
     const amount = sum(buys);

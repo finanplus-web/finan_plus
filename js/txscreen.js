@@ -6,7 +6,7 @@
 // destaque com formatação pt-BR enquanto digita, categorias e data em chips, descrição com sugestões e "Mais opções"
 // recolhido com resumo. Salva pelo mesmo Ops.saveTx de antes (nenhum campo novo) e avisa com "Desfazer".
 // Reserva para meta e pagamento de fatura continuam nos editores de antes (editors.js).
-import { Ops, Money, addDays, brDate, isFlow, isRefund, NOTE_MAX, Features } from './core.js';
+import { Ops, Money, Finance, addDays, brDate, isFlow, isRefund, NOTE_MAX, Features, ymYear, ymMonth, MONTHS_SHORT, card as cardOf } from './core.js';
 import { Categorizer } from './assist.js';
 import { AmountInput, TxForm } from './txform.js';
 import { Words } from './words.js';
@@ -37,6 +37,8 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     cardId: t?.cardId || s.cards[0]?.id || '',
     useCard: !!t?.cardId,
     refund: !!t && isRefund(t),
+    // fatura escolhida à mão (FATURA-DA-COMPRA.md): null = automática pela data
+    invoice: t?.invoice ?? null,
   };
   // aberto por "Lançar estorno neste cartão": já no cartão e marcado como estorno
   const refundCard = !t && o.refundCard && s.cards.some(c => c.id === o.refundCard) ? o.refundCard : null;
@@ -44,7 +46,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   init.category = t?.category ?? o.category ?? recent1(init.kind);
   init.paid = t ? t.paid : Ops.defaultPaid(init.date, today);
   const st = { ...init, paidTouched: false, reps: 1, repsMode: 'TOTAL', recurring: false, more: !!refundCard };
-  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'note', 'paid', 'accountId', 'cardId', 'useCard', 'refund'].some(k => st[k] !== init[k])
+  const dirty = () => ['kind', 'amount', 'category', 'date', 'desc', 'note', 'paid', 'accountId', 'cardId', 'useCard', 'refund', 'invoice'].some(k => st[k] !== init[k])
     || (!t && (st.reps !== 1 || st.repsMode !== 'TOTAL' || st.recurring));
   const canClose = async () => !dirty() || await ask('Descartar alterações?', 'O que você digitou neste formulário será perdido.', { ok: 'Descartar', cancel: 'Continuar editando', danger: true });
 
@@ -89,6 +91,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
         <div class="moreBody" id="txMore"${refundCard ? '' : ' hidden'}>
           <div id="txPayWrap"></div>
           <label class="switchRow" id="txRefundRow"><span><b>Estorno no cartão</b><small class="muted">Valor devolvido na fatura (ex.: produto com defeito). Abate a fatura e o gasto da categoria.</small></span><input type="checkbox" role="switch" name="refund"${init.refund ? ' checked' : ''}></label>
+          <div id="txInvWrap"></div>
           <div id="txPaidWrap"><h4 class="fLabel" id="txPaidLabel"></h4><div id="txPaidSeg"></div></div>
           ${t?.scheduledDate ? `<p class="muted small">Data prevista original: ${brDate(t.scheduledDate)}. Ela será restaurada se o lançamento voltar a ficar pendente.</p>` : ''}
           ${t ? '' : `<div id="txRepsWrap">${stepper('reps', 'Parcelas', 1, 1, 48, v => v === 1 ? 'À vista' : `${v}x`)}
@@ -129,7 +132,26 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     d.querySelector('#txPaidSeg').innerHTML = segmented('paid', [['1', isExp() ? 'Já paga' : 'Já recebida'], ['0', isExp() ? 'A pagar' : 'A receber']], st.paid ? '1' : '0', { label: 'Situação' });
     bindSegmented(d, 'paid', v => { st.paid = v === '1'; st.paidTouched = true; sync(); });
   };
+  // fatura da compra (FATURA-DA-COMPRA.md): a anterior, a da data e a seguinte
+  const ymShort = ym => `${MONTHS_SHORT[ymMonth(ym) - 1]}/${ymYear(ym)}`;
+  const drawInv = () => {
+    const w = d.querySelector('#txInvWrap'), c = card() ? cardOf(ctx.state, st.cardId) : null;
+    if (!c || !st.date) { w.innerHTML = ''; return; }
+    const auto = Finance.invoiceYm(c, st.date), cur = st.invoice ?? auto;
+    const opts = [...new Set([auto - 1, auto, auto + 1, ...(st.invoice != null ? [st.invoice] : [])])].sort((a, b) => a - b);
+    w.innerHTML = `<div class="invHead"><h4 class="fLabel">Fatura</h4>${st.invoice != null ? '<button type="button" class="linkBtn" id="txInvAuto">Usar automático</button>' : ''}</div>
+      <div class="invPick" role="radiogroup" aria-label="Fatura">${opts.map(ym => {
+        const on = ym === cur, due = Finance.invoiceDue(c, ym);
+        return `<button type="button" class="invOpt${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-inv="${ym}"><b>${esc(ymShort(ym))}</b><small>vence ${due.slice(8, 10)}/${due.slice(5, 7)}</small></button>`;
+      }).join('')}</div>
+      <small class="muted small">${esc(st.invoice == null ? `Automática: pela data da compra e o fechamento no dia ${c.close}. Se o banco colocou a compra em outra fatura, toque nela.`
+        : `Pela data, entraria na fatura de ${ymShort(auto)}. O Finan+ vai manter a de ${ymShort(st.invoice)}.`)}</small>`;
+    for (const b of w.querySelectorAll('[data-inv]')) b.onclick = () => { const ym = +b.dataset.inv; st.invoice = ym === auto ? null : ym; sync(); };
+    const a = w.querySelector('#txInvAuto');
+    if (a) a.onclick = () => { st.invoice = null; sync(); };
+  };
   const sync = () => {
+    drawInv();
     const pos = AmountInput.isPositive(st.amount);
     d.querySelector('#txSave').disabled = !pos;
     d.querySelector('#txSave').textContent = refund() ? 'Salvar estorno' : isExp() ? 'Salvar despesa' : 'Salvar receita';
@@ -249,7 +271,8 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     const cats = ctx.state.cats[st.kind];
     const cat = String(st.category ?? '').trim() ? st.category : cats.find(c => c === TxForm.OTHERS) ?? cats[0];
     const draft = { kind: st.kind, desc: st.desc, note: st.note, value: st.amount, category: cat, date: st.date, paid: st.paid, accountId: st.accountId,
-      cardId: card() ? st.cardId : '', reps: refund() ? 1 : st.reps, repsMode: st.repsMode, recurring: st.recurring && !refund(), refund: refund() };
+      cardId: card() ? st.cardId : '', reps: refund() ? 1 : st.reps, repsMode: st.repsMode, recurring: st.recurring && !refund(), refund: refund(),
+      invoice: st.invoice, invoiceSet: card() && st.invoice !== init.invoice };
     const before = ctx.state;
     const r = Ops.saveTx(before, t?.id ?? null, draft, today);
     if (!r.ok) { notice(r.title, r.message); return; }
