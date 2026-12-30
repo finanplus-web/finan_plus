@@ -95,13 +95,13 @@
     ymStr: () => ymStr,
     ymYear: () => ymYear
   });
-  var pad2 = (n) => String(n).padStart(2, "0");
+  var pad2 = (n3) => String(n3).padStart(2, "0");
   var dayNum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
-  var fromDayNum = (n) => {
-    const d = new Date(n * 864e5);
+  var fromDayNum = (n3) => {
+    const d = new Date(n3 * 864e5);
     return `${String(d.getUTCFullYear()).padStart(4, "0")}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
   };
-  var addDays = (s, n) => fromDayNum(dayNum(s) + n);
+  var addDays = (s, n3) => fromDayNum(dayNum(s) + n3);
   var ymOf = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
   var ymYear = (ym) => Math.floor(ym / 12);
   var ymMonth = (ym) => ym - ymYear(ym) * 12 + 1;
@@ -111,7 +111,7 @@
   var ymLast = (ym) => `${ymStr(ym)}-${pad2(ymLen(ym))}`;
   var ymDay = (ym, day) => `${ymStr(ym)}-${pad2(Math.min(Math.max(day, 1), ymLen(ym)))}`;
   var dom = (s) => +s.slice(8, 10);
-  var plusMonths = (s, n) => ymDay(ymOf(s) + n, dom(s));
+  var plusMonths = (s, n3) => ymDay(ymOf(s) + n3, dom(s));
   var weekday = (s) => {
     const w = new Date(dayNum(s) * 864e5).getUTCDay();
     return w === 0 ? 7 : w;
@@ -131,8 +131,8 @@
   var brDate = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
   var brDayMonth = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
   var fullDate = (s) => {
-    const n = MONTHS[+s.slice(5, 7) - 1];
-    return `${s.slice(8, 10)} de ${n[0].toUpperCase()}${n.slice(1)} de ${+s.slice(0, 4)}`;
+    const n3 = MONTHS[+s.slice(5, 7) - 1];
+    return `${s.slice(8, 10)} de ${n3[0].toUpperCase()}${n3.slice(1)} de ${+s.slice(0, 4)}`;
   };
   var Money = {
     /** "R$ 1.234,56" / "− R$ 0,50" (sinal de menos tipográfico, U+2212) — formatação própria, não depende do idioma do navegador */
@@ -163,19 +163,19 @@
       if (neg || s.startsWith("+")) s = s.slice(1);
       if (!s || !/^[\d.,]+$/.test(s)) return null;
       const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
-      const count = (str2, ch) => str2.split(ch).length - 1;
+      const count2 = (str2, ch) => str2.split(ch).length - 1;
       if (lc >= 0 && ld >= 0) {
         const dec2 = lc > ld ? "," : ".", thou = dec2 === "," ? "." : ",";
         s = s.split(thou).join("");
-        if (count(s, dec2) > 1) return null;
+        if (count2(s, dec2) > 1) return null;
         s = s.replace(dec2, ".");
       } else if (lc >= 0) {
-        if (count(s, ",") > 1) return null;
+        if (count2(s, ",") > 1) return null;
         s = s.replace(",", ".");
       } else if (ld >= 0 && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) {
         s = s.split(".").join("");
       }
-      if (count(s, ".") > 1) return null;
+      if (count2(s, ".") > 1) return null;
       const parts = s.split(".");
       const intPart = parts[0] || "0";
       if (intPart.length > 13) return null;
@@ -294,7 +294,7 @@
     /** descrição dos dois lados: o que a pessoa escreveu ou, sem nada, "Transferência" */
     desc: (text) => [...String(text ?? "").trim()].slice(0, 200).join("") || TRANSFER_CAT
   };
-  function newState(over2 = {}) {
+  function newState(over = {}) {
     return {
       txs: [],
       goals: [],
@@ -310,7 +310,7 @@
       shared: [],
       /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
       hiddenFeatures: [],
-      ...over2
+      ...over
     };
   }
   var cloneShared = (e) => ({ ...e, people: e.people.map((p) => ({ ...p })), payments: e.payments.map((p) => ({ ...p })) });
@@ -328,7 +328,7 @@
   });
   var account = (s, id) => s.accounts.find((a) => a.id === id);
   var card = (s, id) => s.cards.find((c) => c.id === id);
-  var sumOf = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sumOf = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var LIMITS = { txs: 5e4, accounts: 100, cards: 100, recurring: 1e3, goals: 1e3, shared: 1e3, categoriesPerKind: 500 };
   function hasSafeMoneyTotals(s) {
     let total = 0;
@@ -407,8 +407,8 @@
       return { used, available: Math.max(0, c.limit - used), credit: Math.max(0, paid - spent), invoices, current };
     },
     // ---- saldos
-    accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n, t) => t.kind === "income" ? n + t.value : n - t.value, 0),
-    currentBalance: (s) => s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0),
+    accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n3, t) => t.kind === "income" ? n3 + t.value : n3 - t.value, 0),
+    currentBalance: (s) => s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
     /** saldo previsto em [until]: pendências das contas + faturas em aberto que vencem até lá */
     futureBalance(s, until, today2) {
       let c = Finance.currentBalance(s);
@@ -427,7 +427,7 @@
      */
     balanceAt(s, until) {
       const ids = new Set(s.accounts.map((a) => a.id));
-      let c = s.accounts.reduce((n, a) => n + a.initial, 0);
+      let c = s.accounts.reduce((n3, a) => n3 + a.initial, 0);
       for (const t of s.txs) {
         if (isCard(t) || !t.paid || !ids.has(t.accountId) || t.date > until) continue;
         c += t.kind === "income" ? t.value : -t.value;
@@ -478,9 +478,9 @@
       return hasSafeMoneyTotals(next) && !growthError(s, next) ? [next, add.length] : [s, 0];
     },
     /** divide [total] em [n] parcelas; a diferença de centavos fica na primeira */
-    splitInstallments(total, n) {
-      const base2 = Math.trunc(total / n), rest = total - base2 * n;
-      return Array.from({ length: n }, (_, i) => base2 + (i === 0 ? rest : 0));
+    splitInstallments(total, n3) {
+      const base2 = Math.trunc(total / n3), rest = total - base2 * n3;
+      return Array.from({ length: n3 }, (_, i) => base2 + (i === 0 ? rest : 0));
     },
     // ---- metas
     goalPlan(g, today2) {
@@ -526,8 +526,8 @@
       for (const t of s.txs) if (t.kind === "expense" && t.paid && isFlow(t) && (!from || t.date >= from) && (!to || t.date <= to)) m3.set(t.category, (m3.get(t.category) || 0) + t.value);
       return [...m3.entries()].filter((e) => e[1] > 0).sort((a, b) => b[1] - a[1]);
     },
-    lastMonths: (s, today2, n = 6) => Array.from({ length: n }, (_, i) => {
-      const ym = ymOf(today2) - (n - 1 - i);
+    lastMonths: (s, today2, n3 = 6) => Array.from({ length: n3 }, (_, i) => {
+      const ym = ymOf(today2) - (n3 - 1 - i);
       return [ym, Finance.monthFlow(s, ym)];
     }),
     // ---- lembretes
@@ -645,7 +645,7 @@
     hideWarning(s, id, today2) {
       switch (id) {
         case "cartoes": {
-          const open = s.cards.reduce((n, c) => n + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
+          const open = s.cards.reduce((n3, c) => n3 + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
           if (open > 0) return `${open === 1 ? "Você tem 1 fatura em aberto. Ela continua" : `Você tem ${open} faturas em aberto. Elas continuam`} no "Falta pagar", no saldo previsto e nos próximos vencimentos.`;
           return s.cards.length ? "Seus cartões e as compras feitas neles continuam guardados e entram nos relatórios." : null;
         }
@@ -708,16 +708,16 @@
         const later = new Set(shift ? Ops.laterInGroup(s, t).map((x) => x.id) : []);
         return ok({ ...s, txs: s.txs.map((x) => x.id === editId ? upd : later.has(x.id) ? Ops.shiftInvoice(s, x, shift) : x) });
       }
-      const n = Math.min(60, Math.max(1, d.reps || 1));
-      if (n > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
+      const n3 = Math.min(60, Math.max(1, d.reps || 1));
+      if (n3 > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
       const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today2);
       const cc = isC ? card(s, cardId) : null;
       const invShift = cc && d.invoiceSet && d.invoice != null ? d.invoice - Finance.invoiceYm(cc, entryDate) : 0;
       const invoiceFor = (day) => cc && invShift ? Finance.invoiceYm(cc, day) + invShift : null;
       const base2 = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note3 ?? "", invoice: invoiceFor(entryDate) });
       let added;
-      if (n > 1) {
-        const values = d.repsMode === "EACH" ? Array(n).fill(value) : Finance.splitInstallments(value, n);
+      if (n3 > 1) {
+        const values = d.repsMode === "EACH" ? Array(n3).fill(value) : Finance.splitInstallments(value, n3);
         if (values.some((v) => v <= 0)) return err("O valor é pequeno demais para tantas parcelas.", "Valor inválido");
         const group = newId();
         added = values.map((v, i) => {
@@ -731,10 +731,10 @@
             paid: instPaid,
             invoice: invoiceFor(day),
             scheduledDate: i === 0 && instPaid ? scheduledDate : null,
-            desc: Ops.parcelDesc(desc, i + 1, n),
+            desc: Ops.parcelDesc(desc, i + 1, n3),
             groupId: group,
             parcelN: i + 1,
-            parcelTotal: n
+            parcelTotal: n3
           };
         });
       } else added = [base2];
@@ -745,8 +745,8 @@
     TX_DESC_MAX: 200,
     REC_DESC_MAX: 120,
     /** "Notebook (3/10)": corta a descrição antes do sufixo para o total caber em TX_DESC_MAX */
-    parcelDesc(desc, n, total) {
-      const suffix = ` (${n}/${total})`;
+    parcelDesc(desc, n3, total) {
+      const suffix = ` (${n3}/${total})`;
       return [...desc].slice(0, Ops.TX_DESC_MAX - suffix.length).join("").trimEnd() + suffix;
     },
     /** parcelas seguintes da mesma compra no mesmo cartão (pelo número da parcela; sem número, pela data) */
@@ -825,31 +825,31 @@
      * Sem [fromAccount], só o valor guardado na meta muda (como antes da 1.7.0 do Android).
      */
     saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = "", today2 = todayStr()) {
-      const n = clean(name, 60), t = Money.parse(target), m3 = blank(monthly) ? 0 : Money.parse(monthly);
-      if (!n) return err("Informe o nome da meta.");
+      const n3 = clean(name, 60), t = Money.parse(target), m3 = blank(monthly) ? 0 : Money.parse(monthly);
+      if (!n3) return err("Informe o nome da meta.");
       if (t == null || t <= 0) return err("Informe um valor de meta maior que zero. Ex.: 1500,50");
       if (m3 == null || m3 < 0) return err("Contribuição mensal inválida.");
       const mv = blank(move) ? 0 : Money.parse(move);
       if (mv == null) return err("Valor a guardar inválido.");
       if (deadline && !validDate(deadline)) return err("Informe um prazo válido ou deixe em branco.");
-      if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n, target: t, saved: 0, deadline: deadline || null, monthly: m3 }] });
+      if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n3, target: t, saved: 0, deadline: deadline || null, monthly: m3 }] });
       const old = s.goals.find((g) => g.id === id);
       if (!old) return err("Meta não encontrada.");
       const sum4 = old.saved + mv;
       if (!Number.isSafeInteger(sum4)) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
       const saved = Math.max(0, sum4);
       if (saved > MAX_ABS_CENTS) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
-      const goals = s.goals.map((g) => g.id === id ? { ...g, name: n, target: t, deadline: deadline || null, monthly: m3, saved } : g);
+      const goals = s.goals.map((g) => g.id === id ? { ...g, name: n3, target: t, deadline: deadline || null, monthly: m3, saved } : g);
       const moved = saved - old.saved;
       if (!fromAccount || moved === 0) return ok({ ...s, goals });
       const acc = account(s, accountId) ? accountId : s.accounts[0].id;
-      return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n, id, moved, acc, today2)] });
+      return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n3, id, moved, acc, today2)] });
     },
     /** Quanto desta meta saiu das contas pelo Finan+ e ainda não voltou (o que volta ao excluir a meta). */
     goalFromAccounts(s, id) {
       const g = s.goals.find((x) => x.id === id);
       if (!g) return 0;
-      const net = s.txs.filter((t) => t.goalId === id).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0);
+      const net = s.txs.filter((t) => t.goalId === id).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0);
       return Math.min(Math.max(net, 0), g.saved);
     },
     /** Exclui a meta. O que saiu das contas para ela volta para a conta do último depósito (lançamento
@@ -866,11 +866,11 @@
       return { ...rest, txs: [...rest.txs, goalTx(g.name, id, -back, acc, today2, "Meta excluída")] };
     },
     saveAccount(s, id, name, initial) {
-      const n = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
-      if (!n) return err("Informe o nome da conta.");
+      const n3 = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
+      if (!n3) return err("Informe o nome da conta.");
       if (ini == null) return err("Saldo inicial inválido. Ex.: 1.250,00 ou -300");
-      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n, initial: ini }] });
-      return ok({ ...s, accounts: s.accounts.map((a) => a.id === id ? { ...a, name: n, initial: ini } : a) });
+      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n3, initial: ini }] });
+      return ok({ ...s, accounts: s.accounts.map((a) => a.id === id ? { ...a, name: n3, initial: ini } : a) });
     },
     deleteAccount(s, id) {
       if (s.accounts.length <= 1) return err("Mantenha pelo menos uma conta.", "Conta necessária");
@@ -885,12 +885,12 @@
       });
     },
     saveCard(s, id, name, limit, close, due2) {
-      const n = clean(name, 40), lim = blank(limit) ? 0 : Money.parse(limit), c = intOf(close), d = intOf(due2);
-      if (!n) return err("Informe o nome do cartão.");
+      const n3 = clean(name, 40), lim = blank(limit) ? 0 : Money.parse(limit), c = intOf(close), d = intOf(due2);
+      if (!n3) return err("Informe o nome do cartão.");
       if (lim == null || lim < 0) return err("Limite inválido.");
       if (c == null || d == null || c < 1 || c > 31 || d < 1 || d > 31) return err("Os dias de fechamento e vencimento devem estar entre 1 e 31.");
-      if (id == null) return okGrow(s, { ...s, cards: [...s.cards, { id: newId(), name: n, limit: lim, close: c, due: d }] });
-      return ok({ ...s, cards: s.cards.map((x) => x.id === id ? { ...x, name: n, limit: lim, close: c, due: d } : x) });
+      if (id == null) return okGrow(s, { ...s, cards: [...s.cards, { id: newId(), name: n3, limit: lim, close: c, due: d }] });
+      return ok({ ...s, cards: s.cards.map((x) => x.id === id ? { ...x, name: n3, limit: lim, close: c, due: d } : x) });
     },
     deleteCard(s, id) {
       if (s.txs.some((t) => t.cardId === id || t.cardPayment === id)) return err("Este cartão tem compras ou pagamentos registrados. Exclua esses lançamentos antes de excluir o cartão.", "Cartão em uso");
@@ -965,31 +965,31 @@
       return null;
     },
     addCategory(s, kind, name) {
-      const n = clean(name, 40);
-      if (!n) return err("Digite o nome da categoria.", "Nome vazio");
-      const reserved = Ops.reservedCategoryName(kind, n);
+      const n3 = clean(name, 40);
+      if (!n3) return err("Digite o nome da categoria.", "Nome vazio");
+      const reserved = Ops.reservedCategoryName(kind, n3);
       if (reserved) return reserved;
-      if (catsOf(s, kind).some((c) => sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
-      return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n]));
+      if (catsOf(s, kind).some((c) => sameName(c, n3))) return err("Essa categoria já existe.", "Categoria duplicada");
+      return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n3]));
     },
     renameCategory(s, kind, old, name) {
-      const n = clean(name, 40);
-      if (!n) return err("Informe um nome.", "Nome vazio");
-      if (n === old) return ok(s);
-      const reserved = Ops.reservedCategoryName(kind, n);
+      const n3 = clean(name, 40);
+      if (!n3) return err("Informe um nome.", "Nome vazio");
+      if (n3 === old) return ok(s);
+      const reserved = Ops.reservedCategoryName(kind, n3);
       if (reserved) return reserved;
-      if (catsOf(s, kind).some((c) => c !== old && sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
+      if (catsOf(s, kind).some((c) => c !== old && sameName(c, n3))) return err("Essa categoria já existe.", "Categoria duplicada");
       let limits = s.limits;
       if (kind === "expense" && s.limits.has(old)) {
         limits = new Map(s.limits);
         const v = limits.get(old);
         limits.delete(old);
-        limits.set(n, v);
+        limits.set(n3, v);
       }
       return ok({
-        ...withCats(s, kind, catsOf(s, kind).map((c) => c === old ? n : c)),
-        txs: s.txs.map((t) => t.kind === kind && t.category === old ? { ...t, category: n } : t),
-        recurring: s.recurring.map((r) => r.kind === kind && r.category === old ? { ...r, category: n } : r),
+        ...withCats(s, kind, catsOf(s, kind).map((c) => c === old ? n3 : c)),
+        txs: s.txs.map((t) => t.kind === kind && t.category === old ? { ...t, category: n3 } : t),
+        recurring: s.recurring.map((r) => r.kind === kind && r.category === old ? { ...r, category: n3 } : r),
         limits
       });
     },
@@ -1023,8 +1023,8 @@
     if (typeof v === "string") {
       const t = v.trim();
       if (!NUM_RE.test(t)) return null;
-      const n = parseFloat(t);
-      return Number.isFinite(n) ? n : null;
+      const n3 = parseFloat(t);
+      return Number.isFinite(n3) ? n3 : null;
     }
     if (typeof v === "boolean") return v ? 1 : 0;
     return null;
@@ -1058,9 +1058,9 @@
     return 0;
   };
   var intIn = (v, a, b, def) => {
-    const n = num(v);
-    if (n == null) return def;
-    const r = Math.round(n);
+    const n3 = num(v);
+    if (n3 == null) return def;
+    const r = Math.round(n3);
     return r >= a && r <= b ? r : def;
   };
   var safeId = (v) => {
@@ -1098,10 +1098,10 @@
       if (!Array.isArray(list2)) continue;
       const seen = /* @__PURE__ */ new Set(), out = [];
       for (const x of list2) {
-        const n = str(x, 40);
-        if (n && !seen.has(n.toLowerCase())) {
-          seen.add(n.toLowerCase());
-          out.push(n);
+        const n3 = str(x, 40);
+        if (n3 && !seen.has(n3.toLowerCase())) {
+          seen.add(n3.toLowerCase());
+          out.push(n3);
         }
       }
       if (out.length) cats[k] = out;
@@ -1222,8 +1222,8 @@
     }
     const limits = /* @__PURE__ */ new Map();
     if (isObj(raw.limits)) for (const [k, v] of Object.entries(raw.limits)) {
-      const c = [...k.trim()].slice(0, 40).join(""), n = cents(v);
-      if (c && n > 0) limits.set(c, n);
+      const c = [...k.trim()].slice(0, 40).join(""), n3 = cents(v);
+      if (c && n3 > 0) limits.set(c, n3);
     }
     const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
     const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
@@ -1242,14 +1242,14 @@
   var SHARED_LIMITS = { NAME_MAX: 60, PERSON_MAX: 40, NOTE_MAX: 500, PEOPLE_MAX: 50, PAYMENTS_MAX: 500 };
   function normalizeShared(o, idFor) {
     if (!o) return null;
-    const L = SHARED_LIMITS;
-    const name = str(o.name, L.NAME_MAX), total = cents(o.total), date = parseDate(o.date);
+    const L2 = SHARED_LIMITS;
+    const name = str(o.name, L2.NAME_MAX), total = cents(o.total), date = parseDate(o.date);
     if (!name || total <= 0 || !date) return null;
     if (!Array.isArray(o.people)) return null;
     const idMap = /* @__PURE__ */ new Map(), people = [];
-    for (const x of o.people.slice(0, L.PEOPLE_MAX)) {
+    for (const x of o.people.slice(0, L2.PEOPLE_MAX)) {
       if (!isObj(x)) return null;
-      const pn = str(x.name, L.PERSON_MAX), share = cents(x.share);
+      const pn = str(x.name, L2.PERSON_MAX), share = cents(x.share);
       if (!pn || share < 0) return null;
       const id = idFor(x.id), k = str(x.id, 48);
       if (!idMap.has(k)) idMap.set(k, id);
@@ -1267,13 +1267,13 @@
       payerId,
       people,
       split: o.split === "custom" ? "custom" : "equal",
-      note: str(o.note, L.NOTE_MAX),
+      note: str(o.note, L2.NOTE_MAX),
       receipt,
       receiptType: receipt ? str(o.receiptType, 60) : "",
       payments: []
     };
     const left = new Map(people.map((p) => [p.id, p.id === payerId ? 0 : p.share]));
-    for (const x of Array.isArray(o.payments) ? o.payments.slice(0, L.PAYMENTS_MAX) : []) {
+    for (const x of Array.isArray(o.payments) ? o.payments.slice(0, L2.PAYMENTS_MAX) : []) {
       if (!isObj(x)) continue;
       const pid = idMap.get(str(x.person, 48));
       if (pid == null) continue;
@@ -1313,10 +1313,10 @@
     return normalize(raw, opts);
   }
   function toJson(s, meta, opts = {}) {
-    const R = (c) => `\0R${Money.reaisJson(c)}\0`;
+    const R2 = (c) => `\0R${Money.reaisJson(c)}\0`;
     const o = {
       txs: s.txs.map((t) => {
-        const x = { id: t.id, kind: t.kind, value: R(t.value), date: t.date, desc: t.desc, category: t.category, paid: t.paid, accountId: t.accountId, cardId: t.cardId };
+        const x = { id: t.id, kind: t.kind, value: R2(t.value), date: t.date, desc: t.desc, category: t.category, paid: t.paid, accountId: t.accountId, cardId: t.cardId };
         if (t.cardPayment) x.cardPayment = t.cardPayment;
         if (t.recurringId) x.recurringId = t.recurringId;
         if (t.groupId) x.groupId = t.groupId;
@@ -1328,14 +1328,14 @@
         if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
         return x;
       }),
-      goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || "", monthly: R(g.monthly) })),
-      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R(a.initial) })),
-      cards: s.cards.map((c) => ({ id: c.id, name: c.name, limit: R(c.limit), close: c.close, due: c.due })),
+      goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R2(g.target), saved: R2(g.saved), deadline: g.deadline || "", monthly: R2(g.monthly) })),
+      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R2(a.initial) })),
+      cards: s.cards.map((c) => ({ id: c.id, name: c.name, limit: R2(c.limit), close: c.close, due: c.due })),
       recurring: s.recurring.map((r) => ({
         id: r.id,
         kind: r.kind,
         desc: r.desc,
-        value: R(r.value),
+        value: R2(r.value),
         category: r.category,
         accountId: r.accountId,
         cardId: r.cardId,
@@ -1345,7 +1345,7 @@
         last: r.last != null ? ymStr(r.last) : ""
       })),
       cats: { expense: s.cats.expense, income: s.cats.income },
-      limits: Object.fromEntries([...s.limits].map(([k, v]) => [k, R(v)])),
+      limits: Object.fromEntries([...s.limits].map(([k, v]) => [k, R2(v)])),
       privacy: s.privacy,
       autoLock: s.autoLock,
       theme: s.theme
@@ -1357,13 +1357,13 @@
       const x = {
         id: e.id,
         name: e.name,
-        total: R(e.total),
+        total: R2(e.total),
         date: e.date,
         payer: e.payerId,
         split: e.split,
         note: e.note,
-        people: e.people.map((p) => ({ id: p.id, name: p.name, share: R(p.share) })),
-        payments: e.payments.map((p) => ({ id: p.id, person: p.personId, value: R(p.value), date: p.date }))
+        people: e.people.map((p) => ({ id: p.id, name: p.name, share: R2(p.share) })),
+        payments: e.payments.map((p) => ({ id: p.id, person: p.personId, value: R2(p.value), date: p.date }))
       };
       if (e.receipt) {
         x.receipt = e.receipt;
@@ -1608,11 +1608,11 @@
         if (same) {
           if (!skips(l.slice(end, same.index))) v = [moneyOf(same), lines[i]];
         } else for (let k = 1; k <= 2 && !v; k++) {
-          const n = norm[i + k];
-          if (n == null) break;
-          const m3 = moneyAt(n, 0);
+          const n3 = norm[i + k];
+          if (n3 == null) break;
+          const m3 = moneyAt(n3, 0);
           if (!m3) continue;
-          if (!skips(n.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
+          if (!skips(n3.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
         }
         if (v && v[0] > 0) {
           best = { value: v[0], source: "text", excerpt: short(v[1]) };
@@ -1660,11 +1660,11 @@
         const d0 = dateIn(l.slice(at + label.length), today2);
         if (d0) return { value: d0, source: "text", excerpt: short(raw) };
         for (let k = 1; k <= 2; k++) {
-          const n = lines[i + k];
-          if (n == null) break;
-          if (fold(n).includes("proxim")) break;
-          const d = dateIn(n, today2);
-          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n) };
+          const n3 = lines[i + k];
+          if (n3 == null) break;
+          if (fold(n3).includes("proxim")) break;
+          const d = dateIn(n3, today2);
+          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n3) };
         }
         break;
       }
@@ -1689,7 +1689,7 @@
       return Finance.cardStatus(s, c, today2).current?.ym ?? Finance.invoiceYm(c, today2);
     },
     /** total da fatura [ym] no Finan+ (compras do cartão naquele mês de fatura) */
-    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.txInvoiceYm(c, t) === ym).reduce((n, t) => n + t.value, 0),
+    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.txInvoiceYm(c, t) === ym).reduce((n3, t) => n3 + t.value, 0),
     /** data de uma compra que cai na fatura [ym]: o dia do fechamento */
     dateInInvoice: (c, ym) => Finance.invoiceClose(c, ym)
   };
@@ -1967,11 +1967,11 @@
       return { net, goals, hasFlow };
     },
     /** saldo de um dia na lista agrupada (mesma regra do calendário, sem as faturas) */
-    cashNet: (txs) => txs.reduce((n, t) => isCard(t) ? n : t.kind === "income" ? n + t.value : n - t.value, 0)
+    cashNet: (txs) => txs.reduce((n3, t) => isCard(t) ? n3 : t.kind === "income" ? n3 + t.value : n3 - t.value, 0)
   };
 
   // js/assist.js
-  var sum = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   function groupBy(list2, key) {
     const m3 = /* @__PURE__ */ new Map();
     for (const x of list2) {
@@ -2042,7 +2042,7 @@
     same: (a, b) => Text.fold(a) === Text.fold(b)
   };
   var pct = (v) => `${Math.round(Math.abs(v))}%`;
-  var plural = (n, one2, many) => n === 1 ? `1 ${one2}` : `${n} ${many}`;
+  var plural = (n3, one2, many) => n3 === 1 ? `1 ${one2}` : `${n3} ${many}`;
   var Dictionary = class _Dictionary {
     constructor(sections) {
       this.sections = sections;
@@ -2071,14 +2071,14 @@
       return new _Dictionary(out);
     }
     /** Categoria com maior peso de termos encontrados; empate entre categorias diferentes = sem sugestão. */
-    match(desc, kind, categories) {
+    match(desc, kind, categories2) {
       const folded = Text.fold(desc), padded = ` ${folded} `, words = folded.split(" ");
       const found = [];
       for (const s of this.sections) {
         if (s.kind !== kind) continue;
         let cat = null;
-        for (const n of s.names) {
-          cat = categories.find((c) => Text.same(c, n)) ?? null;
+        for (const n3 of s.names) {
+          cat = categories2.find((c) => Text.same(c, n3)) ?? null;
           if (cat) break;
         }
         if (!cat) continue;
@@ -2086,7 +2086,7 @@
         if (hits.length) found.push({ category: cat, terms: hits, section: s });
       }
       if (!found.length) return null;
-      const weight = (m3) => m3.terms.reduce((n, t) => n + t.split(" ").length, 0);
+      const weight = (m3) => m3.terms.reduce((n3, t) => n3 + t.split(" ").length, 0);
       const byCat = [...groupBy(found, (m3) => m3.category)].map(([c, l]) => ({ category: c, terms: [...new Set(l.flatMap((m3) => m3.terms))], section: l[0].section })).sort(byDesc(weight));
       if (byCat.length > 1 && weight(byCat[0]) === weight(byCat[1])) return null;
       return byCat[0];
@@ -2146,8 +2146,8 @@
       for (const c of this.categories) {
         const words = [];
         for (const [w, m3] of this.wordDocs) {
-          const n = m3.get(c);
-          if (n >= MIN_WORD_DOCS) words.push([w, n]);
+          const n3 = m3.get(c);
+          if (n3 >= MIN_WORD_DOCS) words.push([w, n3]);
         }
         words.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
         if (words.length) out.push([c, words.slice(0, perCategory)]);
@@ -2161,14 +2161,14 @@
     if (!m3) return null;
     let total = 0;
     for (const v of m3.values()) total += v[0];
-    const [cat, [n]] = [...m3].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
-    const share = n / total;
+    const [cat, [n3]] = [...m3].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
+    const share = n3 / total;
     if (share < 0.6) return null;
     return {
       category: cat,
       source: "SAME_DESCRIPTION",
       confidence: share,
-      why: `Você já lançou esta descrição ${n === 1 ? "1 vez" : `${n} vezes`} como ${cat}` + (total > n ? ` (e ${total - n} vez(es) em outra categoria).` : ".")
+      why: `Você já lançou esta descrição ${n3 === 1 ? "1 vez" : `${n3} vezes`} como ${cat}` + (total > n3 ? ` (e ${total - n3} vez(es) em outra categoria).` : ".")
     };
   };
   learned_fn = function(toks) {
@@ -2177,8 +2177,8 @@
     if (!known.length) return null;
     const vocab = this.wordDocs.size, k = this.catDocs.size;
     const scores = /* @__PURE__ */ new Map();
-    for (const [c, n] of this.catDocs) {
-      let sc = Math.log((n + 1) / (this.docs + k));
+    for (const [c, n3] of this.catDocs) {
+      let sc = Math.log((n3 + 1) / (this.docs + k));
       for (const w of known) sc += Math.log(((this.wordDocs.get(w).get(c) || 0) + ALPHA) / (this.catWords.get(c) + ALPHA * vocab));
       scores.set(c, sc);
     }
@@ -2364,7 +2364,7 @@
     },
     subscriptionsSummary(subs, today2, money3) {
       if (!subs.length) return null;
-      const total = subs.reduce((n, m3) => n + m3.last.value, 0);
+      const total = subs.reduce((n3, m3) => n3 + m3.last.value, 0);
       const list2 = subs.slice(0, 5).map((m3) => `${m3.name} (${money3(m3.last.value)})`).join(", ") + (subs.length > 5 ? ` e mais ${subs.length - 5}` : "");
       return insight(
         `subs:${ymOf(today2)}:${subs.length}:${total}`,
@@ -2528,9 +2528,9 @@
     const f2 = ` ${w.join(" ")} `, has = (...p) => p.some((x) => f2.includes(` ${x} `)), ym = ymOf(today2), year = ymYear(ym);
     const m3 = / ultimos (\d{1,3}) dias /.exec(f2);
     if (m3) {
-      const n = Math.min(366, Math.max(1, +m3[1]));
+      const n3 = Math.min(366, Math.max(1, +m3[1]));
       used.add(m3[1]);
-      return per(addDays(today2, 1 - n), today2, `últimos ${n} dias`);
+      return per(addDays(today2, 1 - n3), today2, `últimos ${n3} dias`);
     }
     if (has("hoje")) return per(today2, today2, "hoje");
     if (has("ontem")) {
@@ -2586,7 +2586,6 @@
       const kind = any(INCOME_W) ? "income" : any(EXPENSE_W) ? "expense" : catKind;
       const intent = any(BALANCE_W) ? "BALANCE" : any(AVG_W) ? "AVERAGE" : any(MAX_W) ? "MAX" : any(COUNT_W) ? "COUNT" : "TOTAL";
       for (const ws of [EXPENSE_W, INCOME_W, BALANCE_W, MAX_W, COUNT_W, AVG_W]) for (const x of ws) used.add(x);
-      void set;
       const p = period(words, today2, used);
       const rest = [...new Set(words.filter((x) => !used.has(x) && !FILLER.has(x) && !Text.STOP.has(x) && x.length >= 2 && !isDigits(x)))];
       const vocab = /* @__PURE__ */ new Set();
@@ -3648,17 +3647,17 @@ Public License instead of this License.  But first, please read
             this.key = key;
             this.savedAt = box.savedAt || 0;
             this.rev = cur?.rev;
-            const n = normalize(JSON.parse(text), OWN);
-            return { status: "ok", state: n.state, dropped: n.droppedTotal };
+            const n3 = normalize(JSON.parse(text), OWN);
+            return { status: "ok", state: n3.state, dropped: n3.droppedTotal };
           }
           this.key = key || await __privateMethod(this, _Store_instances, ensureKey_fn).call(this);
           const plain2 = readPlain() ?? legacy;
           if (plain2) {
-            const n = normalize(plain2.raw, OWN);
-            await this.save(n.state);
+            const n3 = normalize(plain2.raw, OWN);
+            await this.save(n3.state);
             await __privateMethod(this, _Store_instances, verify_fn).call(this);
             __privateMethod(this, _Store_instances, cleanupPlain_fn).call(this, true);
-            return { status: "ok", state: n.state, dropped: n.droppedTotal, migrated: plain2.from, legacyPin: plain2.pin };
+            return { status: "ok", state: n3.state, dropped: n3.droppedTotal, migrated: plain2.from, legacyPin: plain2.pin };
           }
           return { status: "new", state: newState() };
         } catch (e) {
@@ -3668,8 +3667,8 @@ Public License instead of this License.  But first, please read
       this.mode = ls() ? "plain" : "none";
       const plain = readPlain() ?? legacy;
       if (plain) {
-        const n = normalize(plain.raw, OWN);
-        return { status: "ok", state: n.state, dropped: n.droppedTotal, migrated: plain.from === LS_PLAIN ? null : plain.from, legacyPin: plain.pin };
+        const n3 = normalize(plain.raw, OWN);
+        return { status: "ok", state: n3.state, dropped: n3.droppedTotal, migrated: plain.from === LS_PLAIN ? null : plain.from, legacyPin: plain.pin };
       }
       return { status: "new", state: newState() };
     }
@@ -3686,11 +3685,11 @@ Public License instead of this License.  But first, please read
         return newState();
       }
       const text = await decrypt(key, box);
-      const n = normalize(JSON.parse(text), OWN);
+      const n3 = normalize(JSON.parse(text), OWN);
       this.key = key;
       this.rev = box.rev;
       this.savedAt = box.savedAt || 0;
-      return n.state;
+      return n3.state;
     }
     close() {
       try {
@@ -3993,10 +3992,10 @@ Public License instead of this License.  But first, please read
   async function verifyPin(pin, stored) {
     if (!stored) return { ok: false, upgrade: false };
     if (stored.startsWith("pbkdf2-sha256$")) {
-      const [, it, salt, hash] = stored.split("$");
-      const n = parseInt(it, 10);
-      if (!(n >= 1e3 && n <= 1e7)) return { ok: false, upgrade: false };
-      return { ok: sameBytes(await pbkdf2(pin, b64d(salt), n), b64d(hash)), upgrade: n < PIN_ITERATIONS };
+      const [, it, salt, hash2] = stored.split("$");
+      const n3 = parseInt(it, 10);
+      if (!(n3 >= 1e3 && n3 <= 1e7)) return { ok: false, upgrade: false };
+      return { ok: sameBytes(await pbkdf2(pin, b64d(salt), n3), b64d(hash2)), upgrade: n3 < PIN_ITERATIONS };
     }
     if (/^[0-9a-f]{64}$/.test(stored) && hasCrypto()) {
       const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("mf" + pin)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -4117,108 +4116,110 @@ Public License instead of this License.  But first, please read
     "sports-esports": '<path d="M176,112H152a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM104,96H96V88a8,8,0,0,0-16,0v8H72a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16ZM241.48,200.65a36,36,0,0,1-54.94,4.81c-.12-.12-.24-.24-.35-.37L146.48,160h-37L69.81,205.09l-.35.37A36.08,36.08,0,0,1,44,216,36,36,0,0,1,8.56,173.75a.68.68,0,0,1,0-.14L24.93,89.52A59.88,59.88,0,0,1,83.89,40H172a60.08,60.08,0,0,1,59,49.25c0,.06,0,.12,0,.18l16.37,84.17a.68.68,0,0,1,0,.14A35.74,35.74,0,0,1,241.48,200.65ZM172,144a44,44,0,0,0,0-88H83.89A43.9,43.9,0,0,0,40.68,92.37l0,.13L24.3,176.59A20,20,0,0,0,58,194.3l41.92-47.59a8,8,0,0,1,6-2.71Zm59.7,32.59-8.74-45A60,60,0,0,1,172,160h-4.2L198,194.31a20.09,20.09,0,0,0,17.46,5.39,20,20,0,0,0,16.23-23.11Z"/>',
     "trending-up": '<path d="M240,56v64a8,8,0,0,1-16,0V75.31l-82.34,82.35a8,8,0,0,1-11.32,0L96,123.31,29.66,189.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0L136,140.69,212.69,64H168a8,8,0,0,1,0-16h64A8,8,0,0,1,240,56Z"/>',
     "wifi": '<path d="M140,204a12,12,0,1,1-12-12A12,12,0,0,1,140,204ZM237.08,87A172,172,0,0,0,18.92,87,8,8,0,0,0,29.08,99.37a156,156,0,0,1,197.84,0A8,8,0,0,0,237.08,87ZM205,122.77a124,124,0,0,0-153.94,0A8,8,0,0,0,61,135.31a108,108,0,0,1,134.06,0,8,8,0,0,0,11.24-1.3A8,8,0,0,0,205,122.77Zm-32.26,35.76a76.05,76.05,0,0,0-89.42,0,8,8,0,0,0,9.42,12.94,60,60,0,0,1,70.58,0,8,8,0,1,0,9.42-12.94Z"/>',
-    "transfer": '<path d="M224,48V152a16,16,0,0,1-16,16H99.31l10.35,10.34a8,8,0,0,1-11.32,11.32l-24-24a8,8,0,0,1,0-11.32l24-24a8,8,0,0,1,11.32,11.32L99.31,152H208V48H96v8a8,8,0,0,1-16,0V48A16,16,0,0,1,96,32H208A16,16,0,0,1,224,48ZM168,192a8,8,0,0,0-8,8v8H48V104H156.69l-10.35,10.34a8,8,0,0,0,11.32,11.32l24-24a8,8,0,0,0,0-11.32l-24-24a8,8,0,0,0-11.32,11.32L156.69,88H48a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16H160a16,16,0,0,0,16-16v-8A8,8,0,0,0,168,192Z"/>'
+    "transfer": '<path d="M224,48V152a16,16,0,0,1-16,16H99.31l10.35,10.34a8,8,0,0,1-11.32,11.32l-24-24a8,8,0,0,1,0-11.32l24-24a8,8,0,0,1,11.32,11.32L99.31,152H208V48H96v8a8,8,0,0,1-16,0V48A16,16,0,0,1,96,32H208A16,16,0,0,1,224,48ZM168,192a8,8,0,0,0-8,8v8H48V104H156.69l-10.35,10.34a8,8,0,0,0,11.32,11.32l24-24a8,8,0,0,0,0-11.32l-24-24a8,8,0,0,0-11.32,11.32L156.69,88H48a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16H160a16,16,0,0,0,16-16v-8A8,8,0,0,0,168,192Z"/>',
+    "barcode": '<path d="M232,48V88a8,8,0,0,1-16,0V56H184a8,8,0,0,1,0-16h40A8,8,0,0,1,232,48ZM72,200H40V168a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16Zm152-40a8,8,0,0,0-8,8v32H184a8,8,0,0,0,0,16h40a8,8,0,0,0,8-8V168A8,8,0,0,0,224,160ZM32,96a8,8,0,0,0,8-8V56H72a8,8,0,0,0,0-16H32a8,8,0,0,0-8,8V88A8,8,0,0,0,32,96ZM80,80a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V88A8,8,0,0,0,80,80Zm104,88V88a8,8,0,0,0-16,0v80a8,8,0,0,0,16,0ZM144,80a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V88A8,8,0,0,0,144,80Zm-32,0a8,8,0,0,0-8,8v80a8,8,0,0,0,16,0V88A8,8,0,0,0,112,80Z"/>'
   };
-  var DUO = {
-    "account-balance": '<path d="M232,96H24L128,32Z" opacity="0.2"/><path d="M24,104H48v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16H208V104h24a8,8,0,0,0,4.19-14.81l-104-64a8,8,0,0,0-8.38,0l-104,64A8,8,0,0,0,24,104Zm40,0H96v64H64Zm80,0v64H112V104Zm48,64H160V104h32ZM128,41.39,203.74,88H52.26ZM248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208Z"/>',
-    "account-balance-wallet": '<path d="M224,80V192a8,8,0,0,1-8,8H56a16,16,0,0,1-16-16V56A16,16,0,0,0,56,72H216A8,8,0,0,1,224,80Z" opacity="0.2"/><path d="M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm0,128H56a8,8,0,0,1-8-8V78.63A23.84,23.84,0,0,0,56,80H216Zm-48-60a12,12,0,1,1,12,12A12,12,0,0,1,168,132Z"/>',
-    "add": '<path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z" opacity="0.2"/><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/>',
-    "arrow-back": '<path d="M112,56V200L40,128Z" opacity="0.2"/><path d="M216,120H120V56a8,8,0,0,0-13.66-5.66l-72,72a8,8,0,0,0,0,11.32l72,72A8,8,0,0,0,120,200V136h96a8,8,0,0,0,0-16ZM104,180.69,51.31,128,104,75.31Z"/>',
-    "arrow-downward": '<path d="M200,144l-72,72L56,144Z" opacity="0.2"/><path d="M207.39,140.94A8,8,0,0,0,200,136H136V40a8,8,0,0,0-16,0v96H56a8,8,0,0,0-5.66,13.66l72,72a8,8,0,0,0,11.32,0l72-72A8,8,0,0,0,207.39,140.94ZM128,204.69,75.31,152H180.69Z"/>',
-    "arrow-upward": '<path d="M200,112H56l72-72Z" opacity="0.2"/><path d="M205.66,106.34l-72-72a8,8,0,0,0-11.32,0l-72,72A8,8,0,0,0,56,120h64v96a8,8,0,0,0,16,0V120h64a8,8,0,0,0,5.66-13.66ZM75.31,104,128,51.31,180.69,104Z"/>',
-    "attach-money": '<path d="M240,132c0,19.88-35.82,36-80,36-19.6,0-37.56-3.17-51.47-8.44h0C146.76,156.85,176,142,176,124V96.72h0C212.52,100.06,240,114.58,240,132ZM176,84c0-19.88-35.82-36-80-36S16,64.12,16,84s35.82,36,80,36S176,103.88,176,84Z" opacity="0.2"/><path d="M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.68,184,89.57ZM232,132c0,13.22-30.79,28-72,28-3.73,0-7.43-.13-11.08-.37C170.49,151.77,184,139,184,124V105.74C213.87,110.19,232,122.27,232,132ZM72,150.25V126.46A183.74,183.74,0,0,0,96,128a183.74,183.74,0,0,0,24-1.54v23.79A163,163,0,0,1,96,152,163,163,0,0,1,72,150.25Zm96-40.32V124c0,8.39-12.41,17.4-32,22.87V123.5C148.91,120.37,159.84,115.71,168,109.93ZM96,56c41.21,0,72,14.78,72,28s-30.79,28-72,28S24,97.22,24,84,54.79,56,96,56ZM24,124V109.93c8.16,5.78,19.09,10.44,32,13.57v23.37C36.41,141.4,24,132.39,24,124Zm64,48v-4.17c2.63.1,5.29.17,8,.17,3.88,0,7.67-.13,11.39-.35A121.92,121.92,0,0,0,120,171.41v23.46C100.41,189.4,88,180.39,88,172Zm48,26.25V174.4a179.48,179.48,0,0,0,24,1.6,183.74,183.74,0,0,0,24-1.54v23.79a165.45,165.45,0,0,1-48,0Zm64-3.38V171.5c12.91-3.13,23.84-7.79,32-13.57V172C232,180.39,219.59,189.4,200,194.87Z"/>',
-    "auto-awesome": '<path d="M194.82,151.43l-55.09,20.3-20.3,55.09a7.92,7.92,0,0,1-14.86,0l-20.3-55.09-55.09-20.3a7.92,7.92,0,0,1,0-14.86l55.09-20.3,20.3-55.09a7.92,7.92,0,0,1,14.86,0l20.3,55.09,55.09,20.3A7.92,7.92,0,0,1,194.82,151.43Z" opacity="0.2"/><path d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"/>',
-    "backspace": '<path d="M224,56V200a8,8,0,0,1-8,8H68.53a8,8,0,0,1-6.86-3.88L16,128,61.67,51.88A8,8,0,0,1,68.53,48H216A8,8,0,0,1,224,56Z" opacity="0.2"/><path d="M216,40H68.53a16.08,16.08,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11A16.08,16.08,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM61.67,204.12,68.53,200h0ZM216,200H68.53l-43.2-72,43.2-72H216ZM106.34,146.34,124.69,128l-18.35-18.34a8,8,0,0,1,11.32-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128l18.35,18.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.34,18.35a8,8,0,0,1-11.32-11.32Z"/>',
-    "bar-chart": '<path d="M208,40V208H152V40Z" opacity="0.2"/><path d="M224,200h-8V40a8,8,0,0,0-8-8H152a8,8,0,0,0-8,8V80H96a8,8,0,0,0-8,8v40H48a8,8,0,0,0-8,8v64H32a8,8,0,0,0,0,16H224a8,8,0,0,0,0-16ZM160,48h40V200H160ZM104,96h40V200H104ZM56,144H88v56H56Z"/>',
-    "calendar-month": '<path d="M216,48V88H40V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" opacity="0.2"/><path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Zm-68-76a12,12,0,1,1-12-12A12,12,0,0,1,140,132Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,132ZM96,172a12,12,0,1,1-12-12A12,12,0,0,1,96,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,140,172Zm44,0a12,12,0,1,1-12-12A12,12,0,0,1,184,172Z"/>',
-    "category": '<path d="M112,56v48a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8h48A8,8,0,0,1,112,56Zm88-8H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V56A8,8,0,0,0,200,48Zm-96,96H56a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,104,144Zm96,0H152a8,8,0,0,0-8,8v48a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,200,144Z" opacity="0.2"/><path d="M200,136H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Zm0,64H152V152h48v48ZM104,40H56A16,16,0,0,0,40,56v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,104,40Zm0,64H56V56h48v48Zm96-64H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm0,64H152V56h48v48Zm-96,32H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm0,64H56V152h48v48Z"/>',
-    "check": '<path d="M232,56V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Z" opacity="0.2"/><path d="M205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/>',
-    "checkroom": '<path d="M247.11,78.77l-19.27,36.81a8.44,8.44,0,0,1-7.5,4.42H192V40l51.78,28.25A7.81,7.81,0,0,1,247.11,78.77Zm-238.22,0,19.27,36.81a8.44,8.44,0,0,0,7.5,4.42H64V40L12.22,68.25A7.81,7.81,0,0,0,8.89,78.77Z" opacity="0.2"/><path d="M247.59,61.22,195.83,33A8,8,0,0,0,192,32H160a8,8,0,0,0-8,8,24,24,0,0,1-48,0,8,8,0,0,0-8-8H64a8,8,0,0,0-3.84,1L8.41,61.22A15.76,15.76,0,0,0,1.82,82.48l19.27,36.81A16.37,16.37,0,0,0,35.67,128H56v80a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V128h20.34a16.37,16.37,0,0,0,14.58-8.71l19.27-36.81A15.76,15.76,0,0,0,247.59,61.22ZM35.67,112a.62.62,0,0,1-.41-.13L16.09,75.26,56,53.48V112ZM184,208H72V48h16.8a40,40,0,0,0,78.38,0H184Zm36.75-96.14a.55.55,0,0,1-.41.14H200V53.48l39.92,21.78Z"/>',
-    "chevron-left": '<path d="M160,48V208L80,128Z" opacity="0.2"/><path d="M163.06,40.61a8,8,0,0,0-8.72,1.73l-80,80a8,8,0,0,0,0,11.32l80,80A8,8,0,0,0,168,208V48A8,8,0,0,0,163.06,40.61ZM152,188.69,91.31,128,152,67.31Z"/>',
-    "view-list": '<path d="M216,64V192H88V64Z" opacity="0.2"/><path d="M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,1,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z"/>',
-    "chevron-right": '<path d="M176,128,96,208V48Z" opacity="0.2"/><path d="M181.66,122.34l-80-80A8,8,0,0,0,88,48V208a8,8,0,0,0,13.66,5.66l80-80A8,8,0,0,0,181.66,122.34ZM104,188.69V67.31L164.69,128Z"/>',
-    "close": '<path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z" opacity="0.2"/><path d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>',
-    "code": '<path d="M240,128l-48,40H64L16,128,64,88H192Z" opacity="0.2"/><path d="M69.12,94.15,28.5,128l40.62,33.85a8,8,0,1,1-10.24,12.29l-48-40a8,8,0,0,1,0-12.29l48-40a8,8,0,0,1,10.24,12.3Zm176,27.7-48-40a8,8,0,1,0-10.24,12.3L227.5,128l-40.62,33.85a8,8,0,1,0,10.24,12.29l48-40a8,8,0,0,0,0-12.29ZM162.73,32.48a8,8,0,0,0-10.25,4.79l-64,176a8,8,0,0,0,4.79,10.26A8.14,8.14,0,0,0,96,224a8,8,0,0,0,7.52-5.27l64-176A8,8,0,0,0,162.73,32.48Z"/>',
-    "computer": '<path d="M224,64v88H32V64A16,16,0,0,1,48,48H208A16,16,0,0,1,224,64Z" opacity="0.2"/><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40ZM48,56H208a8,8,0,0,1,8,8v80H40V64A8,8,0,0,1,48,56ZM208,184H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z"/>',
-    "credit-card": '<path d="M232,96v96a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V96Z" opacity="0.2"/><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88H32V64Zm0,128H32V104H224v88Zm-16-24a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h32A8,8,0,0,1,208,168Zm-64,0a8,8,0,0,1-8,8H120a8,8,0,0,1,0-16h16A8,8,0,0,1,144,168Z"/>',
-    "dark-mode": '<path d="M227.89,147.89A96,96,0,1,1,108.11,28.11,96.09,96.09,0,0,0,227.89,147.89Z" opacity="0.2"/><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/>',
-    "database": '<path d="M216,80c0,26.51-39.4,48-88,48S40,106.51,40,80s39.4-48,88-48S216,53.49,216,80Z" opacity="0.2"/><path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/>',
-    "delete": '<path d="M200,56V208a8,8,0,0,1-8,8H64a8,8,0,0,1-8-8V56Z" opacity="0.2"/><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/>',
-    "directions-car": '<path d="M184,176h40v24a8,8,0,0,1-8,8H192a8,8,0,0,1-8-8ZM32,200a8,8,0,0,0,8,8H64a8,8,0,0,0,8-8V176H32ZM194.11,44.75A8,8,0,0,0,186.8,40H69.2a8,8,0,0,0-7.31,4.75L32,112H224Z" opacity="0.2"/><path d="M240,104H229.2L201.42,41.5A16,16,0,0,0,186.8,32H69.2a16,16,0,0,0-14.62,9.5L26.8,104H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16V184h96v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V120h8a8,8,0,0,0,0-16ZM69.2,48H186.8l24.89,56H44.31ZM64,200H40V184H64Zm128,0V184h24v16Zm24-32H40V120H216ZM56,144a8,8,0,0,1,8-8H80a8,8,0,0,1,0,16H64A8,8,0,0,1,56,144Zm112,0a8,8,0,0,1,8-8h16a8,8,0,0,1,0,16H176A8,8,0,0,1,168,144Z"/>',
-    "donut-large": '<path d="M224,128a96,96,0,0,1-96,96V168a40,40,0,0,0,0-80V32A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24a8,8,0,0,0-8,8V88a8,8,0,0,0,8,8,32,32,0,1,1-27.72,16,8,8,0,0,0-2.93-10.93l-48.5-28A8,8,0,0,0,37.92,76,104,104,0,1,0,128,24ZM48.09,91.1,83,111.26A48.09,48.09,0,0,0,80,128c0,1.53.08,3,.22,4.52L41.28,143A88.16,88.16,0,0,1,48.09,91.1Zm-2.67,67.31,39-10.44A48.1,48.1,0,0,0,120,175.32v40.31A88.2,88.2,0,0,1,45.42,158.41ZM136,215.63V175.32a48,48,0,0,0,0-94.65V40.36a88,88,0,0,1,0,175.27Z"/>',
-    "download": '<path d="M216,48V208H40V48A16,16,0,0,1,56,32H200A16,16,0,0,1,216,48Z" opacity="0.2"/><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/>',
-    "edit": '<path d="M221.66,90.34,192,120,136,64l29.66-29.66a8,8,0,0,1,11.31,0L221.66,79A8,8,0,0,1,221.66,90.34Z" opacity="0.2"/><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
-    "expand-more": '<path d="M208,96l-80,80L48,96Z" opacity="0.2"/><path d="M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z"/>',
-    "favorite": '<path d="M232,102c0,66-104,122-104,122S24,168,24,102A54,54,0,0,1,78,48c22.59,0,41.94,12.31,50,32,8.06-19.69,27.41-32,50-32A54,54,0,0,1,232,102Z" opacity="0.2"/><path d="M178,40c-20.65,0-38.73,8.88-50,23.89C116.73,48.88,98.65,40,78,40a62.07,62.07,0,0,0-62,62c0,70,103.79,126.66,108.21,129a8,8,0,0,0,7.58,0C136.21,228.66,240,172,240,102A62.07,62.07,0,0,0,178,40ZM128,214.8C109.74,204.16,32,155.69,32,102A46.06,46.06,0,0,1,78,56c19.45,0,35.78,10.36,42.6,27a8,8,0,0,0,14.8,0c6.82-16.67,23.15-27,42.6-27a46.06,46.06,0,0,1,46,46C224,155.61,146.24,204.15,128,214.8Z"/>',
-    "hand-heart": '<path d="M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM192.54,40A39.12,39.12,0,0,0,156,64a39.12,39.12,0,0,0-36.54-24C97.67,40,80,58.31,80,80c0,14.56,7,27.71,16.73,40H140a20,20,0,0,1,0,40h4l37.78-8.68C203.82,135.07,232,109.23,232,80,232,58.31,214.33,40,192.54,40Z" opacity="0.2"/><path d="M230.33,141.06a24.34,24.34,0,0,0-18.61-4.77C230.5,117.33,240,98.48,240,80c0-26.47-21.29-48-47.46-48A47.58,47.58,0,0,0,156,48.75,47.58,47.58,0,0,0,119.46,32C93.29,32,72,53.53,72,80c0,11,3.24,21.69,10.06,33a31.87,31.87,0,0,0-14.75,8.4L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM119.46,48A31.15,31.15,0,0,1,148.6,67a8,8,0,0,0,14.8,0,31.15,31.15,0,0,1,29.14-19C209.59,48,224,62.65,224,80c0,19.51-15.79,41.58-45.66,63.9l-11.09,2.55A28,28,0,0,0,140,112H100.68C92.05,100.36,88,90.12,88,80,88,62.65,102.41,48,119.46,48ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9Z"/>',
-    "fingerprint": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M184,128a246.64,246.64,0,0,1-18.54,94.24,8,8,0,0,1-7.4,5,8.19,8.19,0,0,1-3-.6,8,8,0,0,1-4.36-10.45A230.67,230.67,0,0,0,168,128a8,8,0,0,1,16,0ZM128,88a40.06,40.06,0,0,1,29.81,13.33,8,8,0,1,0,11.92-10.67A56,56,0,0,0,72,128a136.06,136.06,0,0,1-17,65.85,8,8,0,1,0,14,7.76A152.14,152.14,0,0,0,88,128,40,40,0,0,1,128,88Zm0-64a103.75,103.75,0,0,0-34.67,5.92A8,8,0,0,0,98.67,45,88.05,88.05,0,0,1,216,128a281.31,281.31,0,0,1-6.94,62.23,8,8,0,0,0,6,9.57,7.77,7.77,0,0,0,1.78.2,8,8,0,0,0,7.8-6.23A298.11,298.11,0,0,0,232,128,104.11,104.11,0,0,0,128,24ZM69.31,62.42A8,8,0,1,0,58.64,50.49,104.16,104.16,0,0,0,24,128a87.29,87.29,0,0,1-8,36.66,8,8,0,0,0,14.54,6.68A103.17,103.17,0,0,0,40,128,88.13,88.13,0,0,1,69.31,62.42Zm44.58,138.32a8,8,0,0,0-10.6,3.93c-1.93,4.2-4.05,8.39-6.3,12.44A8,8,0,0,0,100.11,228a7.88,7.88,0,0,0,3.87,1,8,8,0,0,0,7-4.12c2.44-4.41,4.74-9,6.84-13.52A8,8,0,0,0,113.89,200.74ZM128,120a8,8,0,0,0-8,8,185.07,185.07,0,0,1-5.79,46,8,8,0,0,0,5.75,9.74,8.12,8.12,0,0,0,2,.25,8,8,0,0,0,7.74-6,200.68,200.68,0,0,0,6.3-50A8,8,0,0,0,128,120Z"/>',
-    "fitness-center": '<path d="M96,64V192a8,8,0,0,1-8,8H64a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H88A8,8,0,0,1,96,64Zm96-8H168a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8h24a8,8,0,0,0,8-8V64A8,8,0,0,0,192,56Z" opacity="0.2"/><path d="M248,120h-8V88a16,16,0,0,0-16-16H208V64a16,16,0,0,0-16-16H168a16,16,0,0,0-16,16v56H104V64A16,16,0,0,0,88,48H64A16,16,0,0,0,48,64v8H32A16,16,0,0,0,16,88v32H8a8,8,0,0,0,0,16h8v32a16,16,0,0,0,16,16H48v8a16,16,0,0,0,16,16H88a16,16,0,0,0,16-16V136h48v56a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16v-8h16a16,16,0,0,0,16-16V136h8a8,8,0,0,0,0-16ZM32,168V88H48v80Zm56,24H64V64H88V192Zm104,0H168V64h24V175.83c0,.06,0,.11,0,.17s0,.12,0,.17V192Zm32-24H208V88h16Z"/>',
-    "flag": '<path d="M224,56V176c-64,55.43-112-55.43-176,0V56C112,.57,160,111.43,224,56Z" opacity="0.2"/><path d="M42.76,50A8,8,0,0,0,40,56V224a8,8,0,0,0,16,0V179.77c26.79-21.16,49.87-9.75,76.45,3.41,16.4,8.11,34.06,16.85,53,16.85,13.93,0,28.54-4.75,43.82-18a8,8,0,0,0,2.76-6V56A8,8,0,0,0,218.76,50c-28,24.23-51.72,12.49-79.21-1.12C111.07,34.76,78.78,18.79,42.76,50ZM216,172.25c-26.79,21.16-49.87,9.74-76.45-3.41-25-12.35-52.81-26.13-83.55-8.4V59.79c26.79-21.16,49.87-9.75,76.45,3.4,25,12.35,52.82,26.13,83.55,8.4Z"/>',
-    "help": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M140,180a12,12,0,1,1-12-12A12,12,0,0,1,140,180ZM128,72c-22.06,0-40,16.15-40,36v4a8,8,0,0,0,16,0v-4c0-11,10.77-20,24-20s24,9,24,20-10.77,20-24,20a8,8,0,0,0-8,8v8a8,8,0,0,0,16,0v-.72c18.24-3.35,32-17.9,32-35.28C168,88.15,150.06,72,128,72Zm104,56A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"/>',
-    "history": '<path d="M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z" opacity="0.2"/><path d="M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"/>',
-    "home": '<path d="M216,120v96H152V152H104v64H40V120a8,8,0,0,1,2.34-5.66l80-80a8,8,0,0,1,11.32,0l80,80A8,8,0,0,1,216,120Z" opacity="0.2"/><path d="M219.31,108.68l-80-80a16,16,0,0,0-22.62,0l-80,80A15.87,15.87,0,0,0,32,120v96a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V160h32v56a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8V120A15.87,15.87,0,0,0,219.31,108.68ZM208,208H160V152a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8v56H48V120l80-80,80,80Z"/>',
-    "info": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M144,176a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176Zm88-48A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128ZM124,96a12,12,0,1,0-12-12A12,12,0,0,0,124,96Z"/>',
-    "key": '<path d="M232,98.36C230.73,136.92,198.67,168,160.09,168a71.68,71.68,0,0,1-26.92-5.17h0L120,176H96v24H72v24H40a8,8,0,0,1-8-8V187.31a8,8,0,0,1,2.34-5.65l58.83-58.83h0A71.68,71.68,0,0,1,88,95.91c0-38.58,31.08-70.64,69.64-71.87A72,72,0,0,1,232,98.36Z" opacity="0.2"/><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/>',
-    "keyboard": '<path d="M232,64V192a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H224A8,8,0,0,1,232,64Z" opacity="0.2"/><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,144H32V64H224V192Zm-16-64a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16H200A8,8,0,0,1,208,128Zm0-32a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16H200A8,8,0,0,1,208,96ZM72,160a8,8,0,0,1-8,8H56a8,8,0,0,1,0-16h8A8,8,0,0,1,72,160Zm96,0a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,160Zm40,0a8,8,0,0,1-8,8h-8a8,8,0,0,1,0-16h8A8,8,0,0,1,208,160Z"/>',
-    "light-mode": '<path d="M184,128a56,56,0,1,1-56-56A56,56,0,0,1,184,128Z" opacity="0.2"/><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/>',
-    "local-gas-station": '<path d="M168,56V216H56V56A16,16,0,0,1,72,40h80A16,16,0,0,1,168,56Z" opacity="0.2"/><path d="M241,69.66,221.66,50.34a8,8,0,0,0-11.32,11.32L229.66,81A8,8,0,0,1,232,86.63V168a8,8,0,0,1-16,0V128a24,24,0,0,0-24-24H176V56a24,24,0,0,0-24-24H72A24,24,0,0,0,48,56V208H32a8,8,0,0,0,0,16H192a8,8,0,0,0,0-16H176V120h16a8,8,0,0,1,8,8v40a24,24,0,0,0,48,0V86.63A23.85,23.85,0,0,0,241,69.66ZM64,208V56a8,8,0,0,1,8-8h80a8,8,0,0,1,8,8V208Zm80-96a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h48A8,8,0,0,1,144,112Z"/>',
-    "lock": '<path d="M216,96V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H208A8,8,0,0,1,216,96Z" opacity="0.2"/><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/>',
-    "lock-open": '<path d="M216,96V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96a8,8,0,0,1,8-8H208A8,8,0,0,1,216,96Z" opacity="0.2"/><path d="M208,80H96V56a32,32,0,0,1,32-32c15.37,0,29.2,11,32.16,25.59a8,8,0,0,0,15.68-3.18C171.32,24.15,151.2,8,128,8A48.05,48.05,0,0,0,80,56V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80Zm0,128H48V96H208V208Z"/>',
-    "menu": '<path d="M216,64V192H40V64Z" opacity="0.2"/><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z"/>',
-    "more-horiz": '<path d="M240,96v64a16,16,0,0,1-16,16H32a16,16,0,0,1-16-16V96A16,16,0,0,1,32,80H224A16,16,0,0,1,240,96Z" opacity="0.2"/><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/>',
-    "notifications": '<path d="M208,192H48a8,8,0,0,1-6.88-12C47.71,168.6,56,139.81,56,104a72,72,0,0,1,144,0c0,35.82,8.3,64.6,14.9,76A8,8,0,0,1,208,192Z" opacity="0.2"/><path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216ZM48,184c7.7-13.24,16-43.92,16-80a64,64,0,1,1,128,0c0,36.05,8.28,66.73,16,80Z"/>',
-    "open-in-new": '<path d="M184,80V208a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V80a8,8,0,0,1,8-8H176A8,8,0,0,1,184,80Z" opacity="0.2"/><path d="M224,104a8,8,0,0,1-16,0V59.32l-66.33,66.34a8,8,0,0,1-11.32-11.32L196.68,48H152a8,8,0,0,1,0-16h64a8,8,0,0,1,8,8Zm-40,24a8,8,0,0,0-8,8v72H48V80h72a8,8,0,0,0,0-16H48A16,16,0,0,0,32,80V208a16,16,0,0,0,16,16H176a16,16,0,0,0,16-16V136A8,8,0,0,0,184,128Z"/>',
-    "palette": '<path d="M224,127.17a96.48,96.48,0,0,1-2.39,22.18A24,24,0,0,1,198.21,168H152a24,24,0,0,0-24,24,24,24,0,0,1-32,22.61C58.73,201.44,32,169.81,32,128a96,96,0,0,1,95-96C179.84,31.47,223.55,74.35,224,127.17Z" opacity="0.2"/><path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z"/>',
-    "payments": '<path d="M160,128a32,32,0,1,1-32-32A32,32,0,0,1,160,128Zm40-64a48.85,48.85,0,0,0,40,40V64Zm0,128h40V152A48.85,48.85,0,0,0,200,192ZM16,152v40H56A48.85,48.85,0,0,0,16,152Zm0-48A48.85,48.85,0,0,0,56,64H16Z" opacity="0.2"/><path d="M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152ZM240,56H16a8,8,0,0,0-8,8V192a8,8,0,0,0,8,8H240a8,8,0,0,0,8-8V64A8,8,0,0,0,240,56ZM24,72H45.37A40.81,40.81,0,0,1,24,93.37Zm0,112V162.63A40.81,40.81,0,0,1,45.37,184Zm208,0H210.63A40.81,40.81,0,0,1,232,162.63Zm0-38.35A56.78,56.78,0,0,0,193.65,184H62.35A56.78,56.78,0,0,0,24,145.65v-35.3A56.78,56.78,0,0,0,62.35,72h131.3A56.78,56.78,0,0,0,232,110.35Zm0-52.28A40.81,40.81,0,0,1,210.63,72H232Z"/>',
-    "pets": '<path d="M232,108a20,20,0,1,1-20-20A20,20,0,0,1,232,108ZM64,108a20,20,0,1,0-20,20A20,20,0,0,0,64,108ZM92,80A20,20,0,1,0,72,60,20,20,0,0,0,92,80Zm72,0a20,20,0,1,0-20-20A20,20,0,0,0,164,80Zm19.24,75.85A43.46,43.46,0,0,1,162.57,130a36,36,0,0,0-69.14,0,43.49,43.49,0,0,1-20.67,25.9,32,32,0,0,0,27.73,57.62,72.49,72.49,0,0,1,55,0,32,32,0,0,0,27.73-57.62Z" opacity="0.2"/><path d="M212,80a28,28,0,1,0,28,28A28,28,0,0,0,212,80Zm0,40a12,12,0,1,1,12-12A12,12,0,0,1,212,120ZM72,108a28,28,0,1,0-28,28A28,28,0,0,0,72,108ZM44,120a12,12,0,1,1,12-12A12,12,0,0,1,44,120ZM92,88A28,28,0,1,0,64,60,28,28,0,0,0,92,88Zm0-40A12,12,0,1,1,80,60,12,12,0,0,1,92,48Zm72,40a28,28,0,1,0-28-28A28,28,0,0,0,164,88Zm0-40a12,12,0,1,1-12,12A12,12,0,0,1,164,48Zm23.12,100.86a35.3,35.3,0,0,1-16.87-21.14,44,44,0,0,0-84.5,0A35.25,35.25,0,0,1,69,148.82,40,40,0,0,0,88,224a39.48,39.48,0,0,0,15.52-3.13,64.09,64.09,0,0,1,48.87,0,40,40,0,0,0,34.73-72ZM168,208a24,24,0,0,1-9.45-1.93,80.14,80.14,0,0,0-61.19,0,24,24,0,0,1-20.71-43.26,51.22,51.22,0,0,0,24.46-30.67,28,28,0,0,1,53.78,0,51.27,51.27,0,0,0,24.53,30.71A24,24,0,0,1,168,208Z"/>',
-    "picture-as-pdf": '<path d="M208,88H152V32Z" opacity="0.2"/><path d="M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z"/>',
-    "pie-chart": '<path d="M96,37.5v72l-62.4,36A96,96,0,0,1,96,37.5Z" opacity="0.2"/><path d="M100,116.43a8,8,0,0,0,4-6.93v-72A8,8,0,0,0,93.34,30,104.06,104.06,0,0,0,25.73,147a8,8,0,0,0,4.52,5.81,7.86,7.86,0,0,0,3.35.74,8,8,0,0,0,4-1.07ZM88,49.62v55.26L40.12,132.51C40,131,40,129.48,40,128A88.12,88.12,0,0,1,88,49.62ZM128,24a8,8,0,0,0-8,8v91.82L41.19,169.73a8,8,0,0,0-2.87,11A104,104,0,1,0,128,24Zm0,192a88.47,88.47,0,0,1-71.49-36.68l75.52-44a8,8,0,0,0,4-6.92V40.36A88,88,0,0,1,128,216Z"/>',
-    "receipt-long": '<path d="M224,56V208l-32-16-32,16-32-16L96,208,64,192,32,208V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" opacity="0.2"/><path d="M72,104a8,8,0,0,1,8-8h96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,104Zm8,40h96a8,8,0,0,0,0-16H80a8,8,0,0,0,0,16ZM232,56V208a8,8,0,0,1-11.58,7.15L192,200.94l-28.42,14.21a8,8,0,0,1-7.16,0L128,200.94,99.58,215.15a8,8,0,0,1-7.16,0L64,200.94,35.58,215.15A8,8,0,0,1,24,208V56A16,16,0,0,1,40,40H216A16,16,0,0,1,232,56Zm-16,0H40V195.06l20.42-10.22a8,8,0,0,1,7.16,0L96,199.06l28.42-14.22a8,8,0,0,1,7.16,0L160,199.06l28.42-14.22a8,8,0,0,1,7.16,0L216,195.06Z"/>',
-    "redeem": '<path d="M208,128v72a8,8,0,0,1-8,8H56a8,8,0,0,1-8-8V128Z" opacity="0.2"/><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08a13.69,13.69,0,0,1-4.5,10c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51Zm-64.09.36A16.63,16.63,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92-9.72-1-25.44-4-34.92-12.39a13.69,13.69,0,0,1-4.5-10A16.6,16.6,0,0,1,84.87,36.87ZM40,88h80v32H40Zm16,48h64v64H56Zm144,64H136V136h64Zm16-80H136V88h80v32Z"/>',
-    "remove": '<path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z" opacity="0.2"/><path d="M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128Z"/>',
-    "repeat": '<path d="M224,64v64a64,64,0,0,1-64,64H32V128A64,64,0,0,1,96,64Z" opacity="0.2"/><path d="M24,128A72.08,72.08,0,0,1,96,56H204.69L194.34,45.66a8,8,0,0,1,11.32-11.32l24,24a8,8,0,0,1,0,11.32l-24,24a8,8,0,0,1-11.32-11.32L204.69,72H96a56.06,56.06,0,0,0-56,56,8,8,0,0,1-16,0Zm200-8a8,8,0,0,0-8,8,56.06,56.06,0,0,1-56,56H51.31l10.35-10.34a8,8,0,0,0-11.32-11.32l-24,24a8,8,0,0,0,0,11.32l24,24a8,8,0,0,0,11.32-11.32L51.31,200H160a72.08,72.08,0,0,0,72-72A8,8,0,0,0,224,120Z"/>',
-    "restaurant": '<path d="M208,40V168H152S152,64,208,40Z" opacity="0.2"/><path d="M72,88V40a8,8,0,0,1,16,0V88a8,8,0,0,1-16,0ZM216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40ZM200,53.9c-32.17,24.57-38.47,84.42-39.7,106.1H200ZM119.89,38.69a8,8,0,1,0-15.78,2.63L112,88.63a32,32,0,0,1-64,0l7.88-47.31a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/>',
-    "savings": '<path d="M240,112v32a16,16,0,0,1-16,16h-8l-18.1,50.69a8,8,0,0,1-7.54,5.31H177.64a8,8,0,0,1-7.54-5.31L166.29,200H97.71L93.9,210.69A8,8,0,0,1,86.36,216H73.64a8,8,0,0,1-7.54-5.31L53,174a79.7,79.7,0,0,1-21-54h0a80,80,0,0,1,80-80h32a80,80,0,0,1,73.44,48.22,82.22,82.22,0,0,1,2.9,7.78H224A16,16,0,0,1,240,112Z" opacity="0.2"/><path d="M192,116a12,12,0,1,1-12-12A12,12,0,0,1,192,116ZM152,64H112a8,8,0,0,0,0,16h40a8,8,0,0,0,0-16Zm96,48v32a24,24,0,0,1-24,24h-2.36l-16.21,45.38A16,16,0,0,1,190.36,224H177.64a16,16,0,0,1-15.07-10.62L160.65,208h-57.3l-1.92,5.38A16,16,0,0,1,86.36,224H73.64a16,16,0,0,1-15.07-10.62L46,178.22a87.69,87.69,0,0,1-21.44-48.38A16,16,0,0,0,16,144a8,8,0,0,1-16,0,32,32,0,0,1,24.28-31A88.12,88.12,0,0,1,112,32H216a8,8,0,0,1,0,16H194.61a87.93,87.93,0,0,1,30.17,37c.43,1,.85,2,1.25,3A24,24,0,0,1,248,112Zm-16,0a8,8,0,0,0-8-8h-3.66a8,8,0,0,1-7.64-5.6A71.9,71.9,0,0,0,144,48H112A72,72,0,0,0,58.91,168.64a8,8,0,0,1,1.64,2.71L73.64,208H86.36l3.82-10.69A8,8,0,0,1,97.71,192h68.58a8,8,0,0,1,7.53,5.31L177.64,208h12.72l18.11-50.69A8,8,0,0,1,216,152h8a8,8,0,0,0,8-8Z"/>',
-    "school": '<path d="M216,113.07v53.22a8,8,0,0,1-2,5.31c-11.3,12.59-38.9,36.4-86,36.4s-74.68-23.81-86-36.4a8,8,0,0,1-2-5.31V113.07L128,160Z" opacity="0.2"/><path d="M251.76,88.94l-120-64a8,8,0,0,0-7.52,0l-120,64a8,8,0,0,0,0,14.12L32,117.87v48.42a15.91,15.91,0,0,0,4.06,10.65C49.16,191.53,78.51,216,128,216a130,130,0,0,0,48-8.76V240a8,8,0,0,0,16,0V199.51a115.63,115.63,0,0,0,27.94-22.57A15.91,15.91,0,0,0,224,166.29V117.87l27.76-14.81a8,8,0,0,0,0-14.12ZM128,200c-43.27,0-68.72-21.14-80-33.71V126.4l76.24,40.66a8,8,0,0,0,7.52,0L176,143.47v46.34C163.4,195.69,147.52,200,128,200Zm80-33.75a97.83,97.83,0,0,1-16,14.25V134.93l16-8.53ZM188,118.94l-.22-.13-56-29.87a8,8,0,0,0-7.52,14.12L171,128l-43,22.93L25,96,128,41.07,231,96Z"/>',
-    "search": '<path d="M192,112a80,80,0,1,1-80-80A80,80,0,0,1,192,112Z" opacity="0.2"/><path d="M229.66,218.34,179.6,168.28a88.21,88.21,0,1,0-11.32,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/>',
-    "send": '<path d="M223.69,42.18l-58.22,192a8,8,0,0,1-14.92,1.25L108,148,20.58,105.45a8,8,0,0,1,1.25-14.92l192-58.22A8,8,0,0,1,223.69,42.18Z" opacity="0.2"/><path d="M227.32,28.68a16,16,0,0,0-15.66-4.08l-.15,0L19.57,82.84a16,16,0,0,0-2.49,29.8L102,154l41.3,84.87A15.86,15.86,0,0,0,157.74,248q.69,0,1.38-.06a15.88,15.88,0,0,0,14-11.51l58.2-191.94c0-.05,0-.1,0-.15A16,16,0,0,0,227.32,28.68ZM157.83,231.85l-.05.14,0-.07-40.06-82.3,48-48a8,8,0,0,0-11.31-11.31l-48,48L24.08,98.25l-.07,0,.14,0L216,40Z"/>',
-    "settings": '<path d="M230.1,108.76,198.25,90.62c-.64-1.16-1.31-2.29-2-3.41l-.12-36A104.61,104.61,0,0,0,162,32L130,49.89c-1.34,0-2.69,0-4,0L94,32A104.58,104.58,0,0,0,59.89,51.25l-.16,36c-.7,1.12-1.37,2.26-2,3.41l-31.84,18.1a99.15,99.15,0,0,0,0,38.46l31.85,18.14c.64,1.16,1.31,2.29,2,3.41l.12,36A104.61,104.61,0,0,0,94,224l32-17.87c1.34,0,2.69,0,4,0L162,224a104.58,104.58,0,0,0,34.08-19.25l.16-36c.7-1.12,1.37-2.26,2-3.41l31.84-18.1A99.15,99.15,0,0,0,230.1,108.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z" opacity="0.2"/><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm109.94-52.79a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21Zm-15,34.91-28.57,16.25a8,8,0,0,0-3,3c-.58,1-1.19,2.06-1.81,3.06a7.94,7.94,0,0,0-1.22,4.21l-.15,32.25a95.89,95.89,0,0,1-25.37,14.3L134,199.13a8,8,0,0,0-3.91-1h-.19c-1.21,0-2.43,0-3.64,0a8.1,8.1,0,0,0-4.1,1l-28.84,16.1A96,96,0,0,1,67.88,201l-.11-32.2a8,8,0,0,0-1.22-4.22c-.62-1-1.23-2-1.8-3.06a8.09,8.09,0,0,0-3-3.06l-28.6-16.29a90.49,90.49,0,0,1,0-28.26L61.67,97.63a8,8,0,0,0,3-3c.58-1,1.19-2.06,1.81-3.06a7.94,7.94,0,0,0,1.22-4.21l.15-32.25a95.89,95.89,0,0,1,25.37-14.3L122,56.87a8,8,0,0,0,4.1,1c1.21,0,2.43,0,3.64,0a8,8,0,0,0,4.1-1l28.84-16.1A96,96,0,0,1,188.12,55l.11,32.2a8,8,0,0,0,1.22,4.22c.62,1,1.23,2,1.8,3.06a8.09,8.09,0,0,0,3,3.06l28.6,16.29A90.49,90.49,0,0,1,222.9,142.12Z"/>',
-    "shield": '<path d="M216,56v56c0,96-88,120-88,120S40,208,40,112V56a8,8,0,0,1,8-8H208A8,8,0,0,1,216,56Z" opacity="0.2"/><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.27,47,25.53a8,8,0,0,0,4.2,0c1-.26,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm0,72c0,37.07-13.66,67.16-40.6,89.42A129.3,129.3,0,0,1,128,223.62a128.25,128.25,0,0,1-38.92-21.81C61.82,179.51,48,149.3,48,112l0-56,160,0Z"/>',
-    "shopping-bag": '<path d="M224,56V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H216A8,8,0,0,1,224,56Z" opacity="0.2"/><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM176,88a48,48,0,0,1-96,0,8,8,0,0,1,16,0,32,32,0,0,0,64,0,8,8,0,0,1,16,0Z"/>',
-    "shopping-cart": '<path d="M224,64l-12.16,66.86A16,16,0,0,1,196.1,144H70.55L56,64Z" opacity="0.2"/><path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Zm4-74.57A8,8,0,0,1,196.1,136H77.22L65.59,72H214.41Z"/>',
-    "spa": '<path d="M128,200c-15.37,0-40.77-.18-70-17.64S19.31,143,16.28,131.82A7.94,7.94,0,0,1,21.74,122a69.59,69.59,0,0,1,30.82-.64h0c-7.63-23.88-4-42.44-1-51.71A8.2,8.2,0,0,1,61,64.18C68.56,65.79,81.28,70,94.6,80.8v0A108.49,108.49,0,0,0,88,119.18C88,178,128,200,128,200Zm106.26-78a69.59,69.59,0,0,0-30.82-.64h0c7.63-23.88,4-42.44,1-51.71A8.2,8.2,0,0,0,195,64.18c-7.52,1.61-20.24,5.8-33.56,16.62v0A108.49,108.49,0,0,1,168,119.18C168,178,128,200,128,200c15.37,0,40.77-.18,70-17.64s38.69-39.34,41.72-50.54A7.94,7.94,0,0,0,234.26,122Z" opacity="0.2"/><path d="M245.83,121.63a15.53,15.53,0,0,0-9.52-7.33,73.51,73.51,0,0,0-22.17-2.22c4-19.85,1-35.55-2.06-44.86a16.15,16.15,0,0,0-18.79-10.88,85.53,85.53,0,0,0-28.55,12.12,94.58,94.58,0,0,0-27.11-33.25,16.05,16.05,0,0,0-19.26,0A94.48,94.48,0,0,0,91.26,68.46,85.53,85.53,0,0,0,62.71,56.34,16.15,16.15,0,0,0,43.92,67.22c-3,9.31-6,25-2.06,44.86a73.51,73.51,0,0,0-22.17,2.22,15.53,15.53,0,0,0-9.52,7.33,16,16,0,0,0-1.6,12.27c3.39,12.57,13.8,36.48,45.33,55.32S113.13,208,128.05,208s42.67,0,74-18.78c31.53-18.84,41.94-42.75,45.33-55.32A16,16,0,0,0,245.83,121.63ZM59.14,72.14a.2.2,0,0,1,.23-.15A70.43,70.43,0,0,1,85.18,83.66,118.65,118.65,0,0,0,80,119.17c0,18.74,3.77,34,9.11,46.28A123.59,123.59,0,0,1,69.57,140C51.55,108.62,55.3,84,59.14,72.14Zm3,103.35C35.47,159.57,26.82,140.05,24,129.7a59.82,59.82,0,0,1,22.5-1.17,129.08,129.08,0,0,0,9.15,19.41,142.28,142.28,0,0,0,34,39.56A114.92,114.92,0,0,1,62.1,175.49ZM128,190.4c-9.33-6.94-32-28.23-32-71.23C96,76.7,118.38,55.24,128,48c9.62,7.26,32,28.72,32,71.19C160,162.17,137.33,183.46,128,190.4ZM170.82,83.66A70.43,70.43,0,0,1,196.63,72a.2.2,0,0,1,.23.15C200.7,84,204.45,108.62,186.43,140a123.32,123.32,0,0,1-19.54,25.48c5.34-12.26,9.11-27.54,9.11-46.28A118.65,118.65,0,0,0,170.82,83.66ZM232,129.72c-2.77,10.25-11.4,29.81-38.09,45.77a114.92,114.92,0,0,1-27.55,12,142.28,142.28,0,0,0,34-39.56,129.08,129.08,0,0,0,9.15-19.41A59.69,59.69,0,0,1,232,129.71Z"/>',
-    "subscriptions": '<path d="M208,48H48A16,16,0,0,0,32,64V176a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V64A16,16,0,0,0,208,48ZM112,152V88l48,32Z" opacity="0.2"/><path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm8,136a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8Zm-48,48a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224Zm-3.56-110.66-48-32A8,8,0,0,0,104,88v64a8,8,0,0,0,12.44,6.66l48-32a8,8,0,0,0,0-13.32ZM120,137.05V103l25.58,17Z"/>',
-    "swap-horiz": '<path d="M208,80v96H48V80Z" opacity="0.2"/><path d="M213.66,181.66l-32,32a8,8,0,0,1-11.32-11.32L188.69,184H48a8,8,0,0,1,0-16H188.69l-18.35-18.34a8,8,0,0,1,11.32-11.32l32,32A8,8,0,0,1,213.66,181.66Zm-139.32-64a8,8,0,0,0,11.32-11.32L67.31,88H208a8,8,0,0,0,0-16H67.31L85.66,53.66A8,8,0,0,0,74.34,42.34l-32,32a8,8,0,0,0,0,11.32Z"/>',
-    "sync": '<path d="M216,128a88,88,0,1,1-88-88A88,88,0,0,1,216,128Z" opacity="0.2"/><path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1,0-16h28.69L182.06,73.37a79.56,79.56,0,0,0-56.13-23.43h-.45A79.52,79.52,0,0,0,69.59,72.71,8,8,0,0,1,58.41,61.27a96,96,0,0,1,135,.79L208,76.69V48a8,8,0,0,1,16,0ZM186.41,183.29a80,80,0,0,1-112.47-.66L59.31,168H88a8,8,0,0,0,0-16H40a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V179.31l14.63,14.63A95.43,95.43,0,0,0,130,222.06h.53a95.36,95.36,0,0,0,67.07-27.33,8,8,0,0,0-11.18-11.44Z"/>',
-    "table-view": '<path d="M88,104v96H32V104Z" opacity="0.2"/><path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM216,64V96H40V64ZM40,160H80v32H40Zm176,32H96V160H216v32Z"/>',
-    "theaters": '<path d="M67.71,64.59l47.79,27.6L40.43,112,32.27,82a7.76,7.76,0,0,1,5.58-9.52ZM199.84,37.76a7.9,7.9,0,0,0-9.66-5.49L126.61,49.05,174.4,76.64,208,67.77Z" opacity="0.2"/><path d="M216,104H102.09L210,75.51a8,8,0,0,0,5.68-9.84l-8.16-30a15.93,15.93,0,0,0-19.42-11.13L35.81,64.74a15.75,15.75,0,0,0-9.7,7.4,15.51,15.51,0,0,0-1.55,12L32,111.56c0,.14,0,.29,0,.44v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V112A8,8,0,0,0,216,104ZM192.16,40l6,22.07-22.62,6L147.42,51.83Zm-66.69,17.6,28.12,16.24-36.94,9.75L88.53,67.37Zm-79.4,44.62-6-22.08,26.5-7L94.69,89.4ZM208,200H48V120H208v80Z"/>',
-    "tune": '<path d="M128,80a24,24,0,1,1-24-24A24,24,0,0,1,128,80Zm40,72a24,24,0,1,0,24,24A24,24,0,0,0,168,152Z" opacity="0.2"/><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/>',
-    "upload": '<path d="M216,48V208H40V48A16,16,0,0,1,56,32H200A16,16,0,0,1,216,48Z" opacity="0.2"/><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM93.66,77.66,120,51.31V144a8,8,0,0,0,16,0V51.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,77.66Z"/>',
-    "visibility": '<path d="M128,56C48,56,16,128,16,128s32,72,112,72,112-72,112-72S208,56,128,56Zm0,112a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z" opacity="0.2"/><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.47,133.47,0,0,1,25,128,133.33,133.33,0,0,1,48.07,97.25C70.33,75.19,97.22,64,128,64s57.67,11.19,79.93,33.25A133.46,133.46,0,0,1,231.05,128C223.84,141.46,192.43,192,128,192Zm0-112a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Z"/>',
-    "visibility-off": '<path d="M128,56C48,56,16,128,16,128s32,72,112,72,112-72,112-72S208,56,128,56Zm0,112a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z" opacity="0.2"/><path d="M53.92,34.62A8,8,0,1,0,42.08,45.38L61.32,66.55C25,88.84,9.38,123.2,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208a127.11,127.11,0,0,0,52.07-10.83l22,24.21a8,8,0,1,0,11.84-10.76Zm47.33,75.84,41.67,45.85a32,32,0,0,1-41.67-45.85ZM128,192c-30.78,0-57.67-11.19-79.93-33.25A133.16,133.16,0,0,1,25,128c4.69-8.79,19.66-33.39,47.35-49.38l18,19.75a48,48,0,0,0,63.66,70l14.73,16.2A112,112,0,0,1,128,192Zm6-95.43a8,8,0,0,1,3-15.72,48.16,48.16,0,0,1,38.77,42.64,8,8,0,0,1-7.22,8.71,6.39,6.39,0,0,1-.75,0,8,8,0,0,1-8-7.26A32.09,32.09,0,0,0,134,96.57Zm113.28,34.69c-.42.94-10.55,23.37-33.36,43.8a8,8,0,1,1-10.67-11.92A132.77,132.77,0,0,0,231.05,128a133.15,133.15,0,0,0-23.12-30.77C185.67,75.19,158.78,64,128,64a118.37,118.37,0,0,0-19.36,1.57A8,8,0,1,1,106,49.79,134,134,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41A8,8,0,0,1,247.31,131.26Z"/>',
-    "warning": '<path d="M215.46,216H40.54C27.92,216,20,202.79,26.13,192.09L113.59,40.22c6.3-11,22.52-11,28.82,0l87.46,151.87C236,202.79,228.08,216,215.46,216Z" opacity="0.2"/><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM222.93,203.8a8.5,8.5,0,0,1-7.48,4.2H40.55a8.5,8.5,0,0,1-7.48-4.2,7.59,7.59,0,0,1,0-7.72L120.52,44.21a8.75,8.75,0,0,1,15,0l87.45,151.87A7.59,7.59,0,0,1,222.93,203.8ZM120,144V104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm20,36a12,12,0,1,1-12-12A12,12,0,0,1,140,180Z"/>',
-    "work": '<path d="M224,118.31V200a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V118.31h0A191.14,191.14,0,0,0,128,144,191.08,191.08,0,0,0,224,118.31Z" opacity="0.2"/><path d="M104,112a8,8,0,0,1,8-8h32a8,8,0,0,1,0,16H112A8,8,0,0,1,104,112ZM232,72V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8ZM40,72v41.62A184.07,184.07,0,0,0,128,136a184,184,0,0,0,88-22.39V72ZM216,200V131.63A200.25,200.25,0,0,1,128,152a200.19,200.19,0,0,1-88-20.36V200H216Z"/>',
-    "south-west": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm37.66-85.66a8,8,0,0,1,0,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L120,148.69V88a8,8,0,0,1,16,0v60.69l18.34-18.35A8,8,0,0,1,165.66,130.34Z"/>',
-    "north-east": '<path d="M224,128a96,96,0,1,1-96-96A96,96,0,0,1,224,128Z" opacity="0.2"/><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm37.66-101.66a8,8,0,0,1-11.32,11.32L136,107.31V168a8,8,0,0,1-16,0V107.31l-18.34,18.35a8,8,0,0,1-11.32-11.32l32-32a8,8,0,0,1,11.32,0Z"/>',
-    "track-changes": '<path d="M176,128a48,48,0,1,1-48-48A48,48,0,0,1,176,128Z" opacity="0.2"/><path d="M221.87,83.16A104.1,104.1,0,1,1,195.67,49l22.67-22.68a8,8,0,0,1,11.32,11.32l-96,96a8,8,0,0,1-11.32-11.32l27.72-27.72a40,40,0,1,0,17.87,31.09,8,8,0,1,1,16-.9,56,56,0,1,1-22.38-41.65L184.3,60.39a87.88,87.88,0,1,0,23.13,29.67,8,8,0,0,1,14.44-6.9Z"/>',
-    "group": '<path d="M168,144a40,40,0,1,1-40-40A40,40,0,0,1,168,144ZM64,56A32,32,0,1,0,96,88,32,32,0,0,0,64,56Zm128,0a32,32,0,1,0,32,32A32,32,0,0,0,192,56Z" opacity="0.2"/><path d="M244.8,150.4a8,8,0,0,1-11.2-1.6A51.6,51.6,0,0,0,192,128a8,8,0,0,1,0-16,24,24,0,1,0-23.24-30,8,8,0,1,1-15.5-4A40,40,0,1,1,219,117.51a67.94,67.94,0,0,1,27.43,21.68A8,8,0,0,1,244.8,150.4ZM190.92,212a8,8,0,1,1-13.85,8,57,57,0,0,0-98.15,0,8,8,0,1,1-13.84-8,72.06,72.06,0,0,1,33.74-29.92,48,48,0,1,1,58.36,0A72.06,72.06,0,0,1,190.92,212ZM128,176a32,32,0,1,0-32-32A32,32,0,0,0,128,176ZM72,120a8,8,0,0,0-8-8A24,24,0,1,1,87.24,82a8,8,0,1,0,15.5-4A40,40,0,1,0,37,117.51,67.94,67.94,0,0,0,9.6,139.19a8,8,0,1,0,12.8,9.61A51.6,51.6,0,0,1,64,128,8,8,0,0,0,72,120Z"/>',
-    "share": '<path d="M208,200a32,32,0,1,1-32-32A32,32,0,0,1,208,200ZM176,88a32,32,0,1,0-32-32A32,32,0,0,0,176,88Z" opacity="0.2"/><path d="M176,160a39.89,39.89,0,0,0-28.62,12.09l-46.1-29.63a39.8,39.8,0,0,0,0-28.92l46.1-29.63a40,40,0,1,0-8.66-13.45l-46.1,29.63a40,40,0,1,0,0,55.82l46.1,29.63A40,40,0,1,0,176,160Zm0-128a24,24,0,1,1-24,24A24,24,0,0,1,176,32ZM64,152a24,24,0,1,1,24-24A24,24,0,0,1,64,152Zm112,72a24,24,0,1,1,24-24A24,24,0,0,1,176,224Z"/>',
-    "attach-file": '<path d="M180.75,104.75,204,128l-82.06,81.94a48,48,0,0,1-67.88-67.88L153.37,41.37a32,32,0,0,1,45.26,45.26Z" opacity="0.2"/><path d="M209.66,122.34a8,8,0,0,1,0,11.32l-82.05,82a56,56,0,0,1-79.2-79.21L147.67,35.73a40,40,0,1,1,56.61,56.55L105,193A24,24,0,1,1,71,159L154.3,74.38A8,8,0,1,1,165.7,85.6L82.39,170.31a8,8,0,1,0,11.27,11.36L192.93,81A24,24,0,1,0,159,47L59.76,147.68a40,40,0,1,0,56.53,56.62l82.06-82A8,8,0,0,1,209.66,122.34Z"/>',
-    "archive": '<path d="M216,96v96a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V96Z" opacity="0.2"/><path d="M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM208,192H48V104H208ZM224,88H32V64H224V88ZM96,136a8,8,0,0,1,8-8h48a8,8,0,0,1,0,16H104A8,8,0,0,1,96,136Z"/>',
-    "arrow-drop-down": '<path d="M208,96l-80,80L48,96Z" opacity="0.2"/><path d="M215.39,92.94A8,8,0,0,0,208,88H48a8,8,0,0,0-5.66,13.66l80,80a8,8,0,0,0,11.32,0l80-80A8,8,0,0,0,215.39,92.94ZM128,164.69,67.31,104H188.69Z"/>',
-    "calculate": '<path d="M176,64v48H80V64Z" opacity="0.2"/><path d="M80,120h96a8,8,0,0,0,8-8V64a8,8,0,0,0-8-8H80a8,8,0,0,0-8,8v48A8,8,0,0,0,80,120Zm8-48h80v32H88ZM200,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V40A16,16,0,0,0,200,24Zm0,192H56V40H200ZM100,148a12,12,0,1,1-12-12A12,12,0,0,1,100,148Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,140,148Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,180,148Zm-80,40a12,12,0,1,1-12-12A12,12,0,0,1,100,188Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,140,188Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,180,188Z"/>',
-    "drag-indicator": '<path d="M208,32V224a16,16,0,0,1-16,16H64a16,16,0,0,1-16-16V32A16,16,0,0,1,64,16H192A16,16,0,0,1,208,32Z" opacity="0.2"/><path d="M104,60A12,12,0,1,1,92,48,12,12,0,0,1,104,60Zm60,12a12,12,0,1,0-12-12A12,12,0,0,0,164,72ZM92,116a12,12,0,1,0,12,12A12,12,0,0,0,92,116Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,116ZM92,184a12,12,0,1,0,12,12A12,12,0,0,0,92,184Zm72,0a12,12,0,1,0,12,12A12,12,0,0,0,164,184Z"/>',
-    "request-quote": '<path d="M224,104v88a8,8,0,0,1-8,8H168V104Z" opacity="0.2"/><path d="M28,128a8,8,0,0,1,0-16H56a8,8,0,0,0,0-16H40a24,24,0,0,1,0-48,8,8,0,0,1,16,0h8a8,8,0,0,1,0,16H40a8,8,0,0,0,0,16H56a24,24,0,0,1,0,48,8,8,0,0,1-16,0ZM232,56V192a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V152a8,8,0,0,1,16,0v40H160V160H80a8,8,0,0,1,0-16h80V112H104a8,8,0,0,1,0-16H216V64H96a8,8,0,0,1,0-16H224A8,8,0,0,1,232,56Zm-56,88h40V112H176Zm40,48V160H176v32Z"/>',
-    "science": '<path d="M208,216H48a8,8,0,0,1-6.86-12.12l30.48-50.8h0c13.23-2.48,32-1.41,56.37,10.92,32.25,16.33,54.75,12.91,67.5,7.65h0l19.34,32.23A8,8,0,0,1,208,216Z" opacity="0.2"/><path d="M221.69,199.77,160,96.92V40h8a8,8,0,0,0,0-16H88a8,8,0,0,0,0,16h8V96.92L34.31,199.77A16,16,0,0,0,48,224H208a16,16,0,0,0,13.72-24.23ZM110.86,103.25A7.93,7.93,0,0,0,112,99.14V40h32V99.14a7.93,7.93,0,0,0,1.14,4.11L183.36,167c-12,2.37-29.07,1.37-51.75-10.11-15.91-8.05-31.05-12.32-45.22-12.81ZM48,208l28.54-47.58c14.25-1.73,30.31,1.85,47.82,10.72,19,9.61,35,12.88,48,12.88a69.89,69.89,0,0,0,19.55-2.7L208,208Z"/>',
-    "sell": '<path d="M237.66,153,153,237.66a8,8,0,0,1-11.31,0L42.34,138.34A8,8,0,0,1,40,132.69V40h92.69a8,8,0,0,1,5.65,2.34l99.32,99.32A8,8,0,0,1,237.66,153Z" opacity="0.2"/><path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63Zm-96,96L48,132.69V48h84.69L232,147.31ZM96,84A12,12,0,1,1,84,72,12,12,0,0,1,96,84Z"/>',
-    "speed": '<path d="M232,152v24a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V153.13C24,95.65,70.15,48.2,127.63,48A104,104,0,0,1,232,152Z" opacity="0.2"/><path d="M207.06,72.67A111.24,111.24,0,0,0,128,40h-.4C66.07,40.21,16,91,16,153.13V176a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V152A111.25,111.25,0,0,0,207.06,72.67ZM224,176H119.71l54.76-75.3a8,8,0,0,0-12.94-9.42L99.92,176H32V153.13c0-3.08.15-6.12.43-9.13H56a8,8,0,0,0,0-16H35.27c10.32-38.86,44-68.24,84.73-71.66V80a8,8,0,0,0,16,0V56.33A96.14,96.14,0,0,1,221,128H200a8,8,0,0,0,0,16h23.67c.21,2.65.33,5.31.33,8Z"/>',
-    "sports-esports": '<path d="M216.86,207.57a28,28,0,0,1-24.66-7.77L150.09,152H172a51.94,51.94,0,0,0,51.2-61h0l16.36,84.17A28,28,0,0,1,216.86,207.57Z" opacity="0.2"/><path d="M176,112H152a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM104,96H96V88a8,8,0,0,0-16,0v8H72a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16ZM241.48,200.65a36,36,0,0,1-54.94,4.81c-.12-.12-.24-.24-.35-.37L146.48,160h-37L69.81,205.09l-.35.37A36.08,36.08,0,0,1,44,216,36,36,0,0,1,8.56,173.75a.68.68,0,0,1,0-.14L24.93,89.52A59.88,59.88,0,0,1,83.89,40H172a60.08,60.08,0,0,1,59,49.25c0,.06,0,.12,0,.18l16.37,84.17a.68.68,0,0,1,0,.14A35.74,35.74,0,0,1,241.48,200.65ZM172,144a44,44,0,0,0,0-88H83.89A43.9,43.9,0,0,0,40.68,92.37l0,.13L24.3,176.59A20,20,0,0,0,58,194.3l41.92-47.59a8,8,0,0,1,6-2.71Zm59.7,32.59-8.74-45A60,60,0,0,1,172,160h-4.2L198,194.31a20.09,20.09,0,0,0,17.46,5.39,20,20,0,0,0,16.23-23.11Z"/>',
-    "trending-up": '<path d="M232,56v64L168,56Z" opacity="0.2"/><path d="M232,48H168a8,8,0,0,0-5.66,13.66L188.69,88,136,140.69l-34.34-34.35a8,8,0,0,0-11.32,0l-72,72a8,8,0,0,0,11.32,11.32L96,123.31l34.34,34.35a8,8,0,0,0,11.32,0L200,99.31l26.34,26.35A8,8,0,0,0,240,120V56A8,8,0,0,0,232,48Zm-8,52.69L187.31,64H224Z"/>',
-    "wifi": '<path d="M238.2,87.69l-104,125.43a8,8,0,0,1-12.3,0L17.8,87.69a7.79,7.79,0,0,1,1.31-11.21,180.75,180.75,0,0,1,217.78,0A7.79,7.79,0,0,1,238.2,87.69Z" opacity="0.2"/><path d="M247.89,80.91a15.93,15.93,0,0,0-6.17-10.81A186.67,186.67,0,0,0,128,32,186.67,186.67,0,0,0,14.28,70.1,15.93,15.93,0,0,0,8.11,80.91,15.65,15.65,0,0,0,11.65,92.8l104,125.43A15.93,15.93,0,0,0,128,224h0a15.93,15.93,0,0,0,12.31-5.77l104-125.43A15.65,15.65,0,0,0,247.89,80.91ZM128,208,24.09,82.74A170.76,170.76,0,0,1,128,48,170.76,170.76,0,0,1,231.91,82.74Z"/>',
-    "transfer": '<path d="M216,48V152a8,8,0,0,1-8,8H168v48a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V104a8,8,0,0,1,8-8H88V48a8,8,0,0,1,8-8H208A8,8,0,0,1,216,48Z" opacity="0.2"/><path d="M224,48V152a16,16,0,0,1-16,16H99.31l10.35,10.34a8,8,0,0,1-11.32,11.32l-24-24a8,8,0,0,1,0-11.32l24-24a8,8,0,0,1,11.32,11.32L99.31,152H208V48H96v8a8,8,0,0,1-16,0V48A16,16,0,0,1,96,32H208A16,16,0,0,1,224,48ZM168,192a8,8,0,0,0-8,8v8H48V104H156.69l-10.35,10.34a8,8,0,0,0,11.32,11.32l24-24a8,8,0,0,0,0-11.32l-24-24a8,8,0,0,0-11.32,11.32L156.69,88H48a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16H160a16,16,0,0,0,16-16v-8A8,8,0,0,0,168,192Z"/>'
+  var FILL = {
+    "account-balance": '<path d="M248,208a8,8,0,0,1-8,8H16a8,8,0,0,1,0-16H240A8,8,0,0,1,248,208ZM16.3,98.18a8,8,0,0,1,3.51-9l104-64a8,8,0,0,1,8.38,0l104,64A8,8,0,0,1,232,104H208v64h16a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H48V104H24A8,8,0,0,1,16.3,98.18ZM144,160a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Zm-48,0a8,8,0,0,0,16,0V112a8,8,0,0,0-16,0Z"/>',
+    "account-balance-wallet": '<path d="M216,64H56a8,8,0,0,1,0-16H192a8,8,0,0,0,0-16H56A24,24,0,0,0,32,56V184a24,24,0,0,0,24,24H216a16,16,0,0,0,16-16V80A16,16,0,0,0,216,64Zm-36,80a12,12,0,1,1,12-12A12,12,0,0,1,180,144Z"/>',
+    "add": '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H136v48a8,8,0,0,1-16,0V136H72a8,8,0,0,1,0-16h48V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/>',
+    "arrow-back": '<path d="M224,128a8,8,0,0,1-8,8H120v64a8,8,0,0,1-13.66,5.66l-72-72a8,8,0,0,1,0-11.32l72-72A8,8,0,0,1,120,56v64h96A8,8,0,0,1,224,128Z"/>',
+    "arrow-downward": '<path d="M205.66,149.66l-72,72a8,8,0,0,1-11.32,0l-72-72A8,8,0,0,1,56,136h64V40a8,8,0,0,1,16,0v96h64a8,8,0,0,1,5.66,13.66Z"/>',
+    "arrow-upward": '<path d="M207.39,115.06A8,8,0,0,1,200,120H136v96a8,8,0,0,1-16,0V120H56a8,8,0,0,1-5.66-13.66l72-72a8,8,0,0,1,11.32,0l72,72A8,8,0,0,1,207.39,115.06Z"/>',
+    "attach-money": '<path d="M184,89.57V84c0-25.08-37.83-44-88-44S8,58.92,8,84v40c0,20.89,26.25,37.49,64,42.46V172c0,25.08,37.83,44,88,44s88-18.92,88-44V132C248,111.3,222.58,94.68,184,89.57ZM56,146.87C36.41,141.4,24,132.39,24,124V109.93c8.16,5.78,19.09,10.44,32,13.57Zm80-23.37c12.91-3.13,23.84-7.79,32-13.57V124c0,8.39-12.41,17.4-32,22.87Zm-16,71.37C100.41,189.4,88,180.39,88,172v-4.17c2.63.1,5.29.17,8,.17,3.88,0,7.67-.13,11.39-.35A121.92,121.92,0,0,0,120,171.41Zm0-44.62A163,163,0,0,1,96,152a163,163,0,0,1-24-1.75V126.46A183.74,183.74,0,0,0,96,128a183.74,183.74,0,0,0,24-1.54Zm64,48a165.45,165.45,0,0,1-48,0V174.4a179.48,179.48,0,0,0,24,1.6,183.74,183.74,0,0,0,24-1.54ZM232,172c0,8.39-12.41,17.4-32,22.87V171.5c12.91-3.13,23.84-7.79,32-13.57Z"/>',
+    "auto-awesome": '<path d="M208,144a15.78,15.78,0,0,1-10.42,14.94L146,178l-19,51.62a15.92,15.92,0,0,1-29.88,0L78,178l-51.62-19a15.92,15.92,0,0,1,0-29.88L78,110l19-51.62a15.92,15.92,0,0,1,29.88,0L146,110l51.62,19A15.78,15.78,0,0,1,208,144ZM152,48h16V64a8,8,0,0,0,16,0V48h16a8,8,0,0,0,0-16H184V16a8,8,0,0,0-16,0V32H152a8,8,0,0,0,0,16Zm88,32h-8V72a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0V96h8a8,8,0,0,0,0-16Z"/>',
+    "backspace": '<path d="M216,40H68.53a16.12,16.12,0,0,0-13.72,7.77L9.14,123.88a8,8,0,0,0,0,8.24l45.67,76.11h0A16.11,16.11,0,0,0,68.53,216H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM165.66,146.34a8,8,0,0,1-11.32,11.32L136,139.31l-18.35,18.35a8,8,0,0,1-11.31-11.32L124.69,128l-18.35-18.34a8,8,0,1,1,11.31-11.32L136,116.69l18.34-18.35a8,8,0,0,1,11.32,11.32L147.31,128Z"/>',
+    "bar-chart": '<path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"/>',
+    "calendar-month": '<path d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM84,184a12,12,0,1,1,12-12A12,12,0,0,1,84,184Zm44,0a12,12,0,1,1,12-12A12,12,0,0,1,128,184Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,128,144Zm44,40a12,12,0,1,1,12-12A12,12,0,0,1,172,184Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,172,144Zm36-64H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z"/>',
+    "category": '<path d="M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z"/>',
+    "check": '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/>',
+    "checkroom": '<path d="M247.59,61.22,195.83,33A8,8,0,0,0,192,32H160a8,8,0,0,0-8,8,24,24,0,0,1-48,0,8,8,0,0,0-8-8H64a8,8,0,0,0-3.84,1L8.41,61.22A15.76,15.76,0,0,0,1.82,82.48l19.27,36.81A16.37,16.37,0,0,0,35.67,128H56v80a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V128h20.34a16.37,16.37,0,0,0,14.58-8.71l19.27-36.81A15.76,15.76,0,0,0,247.59,61.22ZM35.67,112a.62.62,0,0,1-.41-.13L16.09,75.26,56,53.48V112Zm185.07-.14a.55.55,0,0,1-.41.14H200V53.48l39.92,21.78Z"/>',
+    "chevron-left": '<path d="M168,48V208a8,8,0,0,1-13.66,5.66l-80-80a8,8,0,0,1,0-11.32l80-80A8,8,0,0,1,168,48Z"/>',
+    "view-list": '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM68,188a12,12,0,1,1,12-12A12,12,0,0,1,68,188Zm0-48a12,12,0,1,1,12-12A12,12,0,0,1,68,140Zm0-48A12,12,0,1,1,80,80,12,12,0,0,1,68,92Zm124,92H104a8,8,0,0,1,0-16h88a8,8,0,0,1,0,16Zm0-48H104a8,8,0,0,1,0-16h88a8,8,0,0,1,0,16Zm0-48H104a8,8,0,0,1,0-16h88a8,8,0,0,1,0,16Z"/>',
+    "chevron-right": '<path d="M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"/>',
+    "close": '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/>',
+    "code": '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM92.8,145.6a8,8,0,1,1-9.6,12.8l-32-24a8,8,0,0,1,0-12.8l32-24a8,8,0,0,1,9.6,12.8L69.33,128Zm58.89-71.4-32,112a8,8,0,1,1-15.38-4.4l32-112a8,8,0,0,1,15.38,4.4Zm53.11,60.2-32,24a8,8,0,0,1-9.6-12.8L186.67,128,163.2,110.4a8,8,0,1,1,9.6-12.8l32,24a8,8,0,0,1,0,12.8Z"/>',
+    "computer": '<path d="M208,40H48A24,24,0,0,0,24,64V176a24,24,0,0,0,24,24h72v16H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V200h72a24,24,0,0,0,24-24V64A24,24,0,0,0,208,40Zm0,144H48a8,8,0,0,1-8-8V160H216v16A8,8,0,0,1,208,184Z"/>',
+    "credit-card": '<path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM136,176H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm64,0H168a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16ZM32,88V64H224V88Z"/>',
+    "dark-mode": '<path d="M235.54,150.21a104.84,104.84,0,0,1-37,52.91A104,104,0,0,1,32,120,103.09,103.09,0,0,1,52.88,57.48a104.84,104.84,0,0,1,52.91-37,8,8,0,0,1,10,10,88.08,88.08,0,0,0,109.8,109.8,8,8,0,0,1,10,10Z"/>',
+    "database": '<path d="M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64Zm-21.61,74.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"/>',
+    "delete": '<path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/>',
+    "directions-car": '<path d="M240,104H229.2L201.42,41.5A16,16,0,0,0,186.8,32H69.2a16,16,0,0,0-14.62,9.5L26.8,104H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16v-8h96v8a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V120h8a8,8,0,0,0,0-16ZM80,152H56a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm120,0H176a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM44.31,104,69.2,48H186.8l24.89,56Z"/>',
+    "donut-large": '<path d="M120,161.94v65.34a4,4,0,0,1-4.46,4,104.28,104.28,0,0,1-84-64.5,4,4,0,0,1,2.69-5.34L97.32,144.5a4,4,0,0,1,4.35,1.66,32.25,32.25,0,0,0,15.59,12A4,4,0,0,1,120,161.94ZM128.06,24A8,8,0,0,0,120,32V88a7.94,7.94,0,0,0,7.87,8,32,32,0,0,1,10.86,62.15,4,4,0,0,0-2.73,3.79v65.34a4,4,0,0,0,4.45,4A104,104,0,0,0,128.06,24Zm-32,101.49a32,32,0,0,1,4.15-13.42l0-.07a8,8,0,0,0-.57-8.87A8.36,8.36,0,0,0,97.18,101L48.85,73.06A8,8,0,0,0,37.92,76,104.12,104.12,0,0,0,25,142.68,4,4,0,0,0,30,146L93.22,129A3.94,3.94,0,0,0,96.1,125.49Z"/>',
+    "download": '<path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,168,96H136V32a8,8,0,0,0-16,0V96H88a8,8,0,0,0-5.66,13.66Z"/>',
+    "edit": '<path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"/>',
+    "expand-more": '<path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"/>',
+    "favorite": '<path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/>',
+    "hand-heart": '<path d="M230.33,141.06a24.34,24.34,0,0,0-18.61-4.77C230.5,117.33,240,98.48,240,80c0-26.47-21.29-48-47.46-48A47.58,47.58,0,0,0,156,48.75,47.58,47.58,0,0,0,119.46,32C93.29,32,72,53.53,72,80c0,11,3.24,21.69,10.06,33a31.87,31.87,0,0,0-14.75,8.4L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56Zm-10.9,27.15-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9Z"/>',
+    "fingerprint": '<path d="M126.41,24C70.72,24.85,25.21,70.07,24,125.75a103.48,103.48,0,0,0,13.51,53.5,4,4,0,0,0,7.1-.29A119.29,119.29,0,0,0,56,128,71.93,71.93,0,0,1,73.74,80.67a8.22,8.22,0,0,1,10.8-1.59A8,8,0,0,1,86,91a55.92,55.92,0,0,0-14,37,135.12,135.12,0,0,1-18.44,68.31,4,4,0,0,0,.61,4.85A104.33,104.33,0,0,0,67,212.21,4,4,0,0,0,72.82,211,159.58,159.58,0,0,0,84,189a8,8,0,1,1,14.8,6.1,176.9,176.9,0,0,1-11.85,23.54,4,4,0,0,0,1.89,5.74,103.46,103.46,0,0,0,25,6.7,4,4,0,0,0,4.07-2,206.86,206.86,0,0,0,25.57-85.61,8,8,0,1,1,15.95,1.16,222.83,222.83,0,0,1-21.58,80.75,4,4,0,0,0,4.08,5.74,103.72,103.72,0,0,0,20.6-4.95,4,4,0,0,0,2.35-2.23A247.29,247.29,0,0,0,184,129.76c.22-30.64-23.4-56.67-54-57.73a56.72,56.72,0,0,0-16,1.73,8,8,0,0,1-9.84-6.21,8.23,8.23,0,0,1,6.29-9.39A72.05,72.05,0,0,1,200,128a264.82,264.82,0,0,1-10.66,74.63,4,4,0,0,0,6.47,4.15A104,104,0,0,0,126.41,24ZM128,96a32.05,32.05,0,0,1,23.85,10.67,8,8,0,0,1-1.24,11.79,8.26,8.26,0,0,1-10.88-1.34,16,16,0,0,0-16.78-4.3,16.39,16.39,0,0,0-11,15.67,176.89,176.89,0,0,1-3.19,33A8,8,0,0,1,101,168a7.69,7.69,0,0,1-1.5-.14,8.3,8.3,0,0,1-6.31-9.66A161.12,161.12,0,0,0,96,128,32,32,0,0,1,128,96Z"/>',
+    "fitness-center": '<path d="M200,64V192a16,16,0,0,1-16,16H168a16,16,0,0,1-16-16V136H104v56a16,16,0,0,1-16,16H72a16,16,0,0,1-16-16V64A16,16,0,0,1,72,48H88a16,16,0,0,1,16,16v56h48V64a16,16,0,0,1,16-16h16A16,16,0,0,1,200,64ZM36,72H32A16,16,0,0,0,16,88v32H8.27A8.18,8.18,0,0,0,0,127.47,8,8,0,0,0,8,136h8v32a16,16,0,0,0,16,16h4a4,4,0,0,0,4-4V76A4,4,0,0,0,36,72Zm220,55.47a8.18,8.18,0,0,0-8.25-7.47H240V88a16,16,0,0,0-16-16h-4a4,4,0,0,0-4,4V180a4,4,0,0,0,4,4h4a16,16,0,0,0,16-16V136h8A8,8,0,0,0,256,127.47Z"/>',
+    "flag": '<path d="M232,56V176a8,8,0,0,1-2.76,6c-15.28,13.23-29.89,18-43.82,18-18.91,0-36.57-8.74-53-16.85C105.87,170,82.79,158.61,56,179.77V224a8,8,0,0,1-16,0V56a8,8,0,0,1,2.77-6h0c36-31.18,68.31-15.21,96.79-1.12C167,62.46,190.79,74.2,218.76,50A8,8,0,0,1,232,56Z"/>',
+    "help": '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z"/>',
+    "history": '<path d="M224,128A96,96,0,0,1,62.11,197.82a8,8,0,1,1,11-11.64A80,80,0,1,0,71.43,71.43C67.9,75,64.58,78.51,61.35,82L77.66,98.34A8,8,0,0,1,72,112H32a8,8,0,0,1-8-8V64a8,8,0,0,1,13.66-5.66L50,70.7c3.22-3.49,6.54-7,10.06-10.55A96,96,0,0,1,224,128ZM128,72a8,8,0,0,0-8,8v48a8,8,0,0,0,3.88,6.86l40,24a8,8,0,1,0,8.24-13.72L136,123.47V80A8,8,0,0,0,128,72Z"/>',
+    "home": '<path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/>',
+    "info": '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z"/>',
+    "key": '<path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM180,92a16,16,0,1,1,16-16A16,16,0,0,1,180,92Z"/>',
+    "keyboard": '<path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM64,168H48a8,8,0,0,1,0-16H64a8,8,0,0,1,0,16Zm96,0H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm48,0H192a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-32H48a8,8,0,0,1,0-16H208a8,8,0,0,1,0,16Zm0-32H48a8,8,0,0,1,0-16H208a8,8,0,0,1,0,16Z"/>',
+    "light-mode": '<path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/>',
+    "local-gas-station": '<path d="M241,69.66,221.66,50.34a8,8,0,0,0-11.32,11.32L229.66,81A8,8,0,0,1,232,86.63V168a8,8,0,0,1-16,0V128a24,24,0,0,0-24-24H176V56a24,24,0,0,0-24-24H72A24,24,0,0,0,48,56V208H32a8,8,0,0,0,0,16H192a8,8,0,0,0,0-16H176V120h16a8,8,0,0,1,8,8v40a24,24,0,0,0,48,0V86.63A23.85,23.85,0,0,0,241,69.66ZM144,120H80a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z"/>',
+    "lock": '<path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96Z"/>',
+    "lock-open": '<path d="M224,96V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V96A16,16,0,0,1,48,80H80V56A48.05,48.05,0,0,1,128,8c23.2,0,43.32,16.15,47.84,38.41a8,8,0,0,1-15.68,3.18C157.2,35,143.37,24,128,24A32,32,0,0,0,96,56V80H208A16,16,0,0,1,224,96Z"/>',
+    "menu": '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM192,184H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Zm0-48H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Zm0-48H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Z"/>',
+    "more-horiz": '<path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/>',
+    "notifications": '<path d="M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216Z"/>',
+    "open-in-new": '<path d="M192,136v72a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V80A16,16,0,0,1,48,64h72a8,8,0,0,1,0,16H48V208H176V136a8,8,0,0,1,16,0Zm32-96a8,8,0,0,0-8-8H152a8,8,0,0,0-5.66,13.66L172.69,72l-42.35,42.34a8,8,0,0,0,11.32,11.32L184,83.31l26.34,26.35A8,8,0,0,0,224,104Z"/>',
+    "palette": '<path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89ZM84,168a12,12,0,1,1,12-12A12,12,0,0,1,84,168Zm0-56a12,12,0,1,1,12-12A12,12,0,0,1,84,112Zm44-24a12,12,0,1,1,12-12A12,12,0,0,1,128,88Zm44,24a12,12,0,1,1,12-12A12,12,0,0,1,172,112Z"/>',
+    "payments": '<path d="M168,128a40,40,0,1,1-40-40A40,40,0,0,1,168,128Zm80-64V192a8,8,0,0,1-8,8H16a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8H240A8,8,0,0,1,248,64Zm-16,46.35A56.78,56.78,0,0,1,193.65,72H62.35A56.78,56.78,0,0,1,24,110.35v35.3A56.78,56.78,0,0,1,62.35,184h131.3A56.78,56.78,0,0,1,232,145.65Z"/>',
+    "pets": '<path d="M240,108a28,28,0,1,1-28-28A28,28,0,0,1,240,108ZM72,108a28,28,0,1,0-28,28A28,28,0,0,0,72,108ZM92,88A28,28,0,1,0,64,60,28,28,0,0,0,92,88Zm72,0a28,28,0,1,0-28-28A28,28,0,0,0,164,88Zm23.12,60.86a35.3,35.3,0,0,1-16.87-21.14,44,44,0,0,0-84.5,0A35.25,35.25,0,0,1,69,148.82,40,40,0,0,0,88,224a39.48,39.48,0,0,0,15.52-3.13,64.09,64.09,0,0,1,48.87,0,40,40,0,0,0,34.73-72Z"/>',
+    "picture-as-pdf": '<path d="M44,120H212a4,4,0,0,0,4-4V88a8,8,0,0,0-2.34-5.66l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40v76A4,4,0,0,0,44,120ZM152,44l44,44H152Zm72,108.53a8.18,8.18,0,0,1-8.25,7.47H192v16h15.73a8.17,8.17,0,0,1,8.25,7.47,8,8,0,0,1-8,8.53H192v15.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152.53ZM64,144H48a8,8,0,0,0-8,8v55.73A8.17,8.17,0,0,0,47.47,216,8,8,0,0,0,56,208v-8h7.4c15.24,0,28.14-11.92,28.59-27.15A28,28,0,0,0,64,144Zm-.35,40H56V160h8a12,12,0,0,1,12,13.16A12.25,12.25,0,0,1,63.65,184ZM128,144H112a8,8,0,0,0-8,8v56a8,8,0,0,0,8,8h15.32c19.66,0,36.21-15.48,36.67-35.13A36,36,0,0,0,128,144Zm-.49,56H120V160h8a20,20,0,0,1,20,20.77C147.58,191.59,138.34,200,127.51,200Z"/>',
+    "pie-chart": '<path d="M100,116.43a8,8,0,0,0,4-6.93v-72A8,8,0,0,0,93.34,30,104.06,104.06,0,0,0,25.73,147a8,8,0,0,0,4.52,5.81,7.86,7.86,0,0,0,3.35.74,8,8,0,0,0,4-1.07ZM88,49.62v55.26L40.12,132.51C40,131,40,129.48,40,128A88.12,88.12,0,0,1,88,49.62ZM232,128A104,104,0,0,1,38.32,180.7a8,8,0,0,1,2.87-11L120,123.83V32a8,8,0,0,1,8-8,104.05,104.05,0,0,1,89.74,51.48c.11.16.21.32.31.49s.2.37.29.55A103.34,103.34,0,0,1,232,128Z"/>',
+    "receipt-long": '<path d="M216,40H40A16,16,0,0,0,24,56V208a8,8,0,0,0,11.58,7.15L64,200.94l28.42,14.21a8,8,0,0,0,7.16,0L128,200.94l28.42,14.21a8,8,0,0,0,7.16,0L192,200.94l28.42,14.21A8,8,0,0,0,232,208V56A16,16,0,0,0,216,40ZM176,144H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Zm0-32H80a8,8,0,0,1,0-16h96a8,8,0,0,1,0,16Z"/>',
+    "redeem": '<path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/>',
+    "remove": '<path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H72a8,8,0,0,1,0-16H184a8,8,0,0,1,0,16Z"/>',
+    "repeat": '<path d="M24,128A72.08,72.08,0,0,1,96,56h96V40a8,8,0,0,1,13.66-5.66l24,24a8,8,0,0,1,0,11.32l-24,24A8,8,0,0,1,192,88V72H96a56.06,56.06,0,0,0-56,56,8,8,0,0,1-16,0Zm200-8a8,8,0,0,0-8,8,56.06,56.06,0,0,1-56,56H64V168a8,8,0,0,0-13.66-5.66l-24,24a8,8,0,0,0,0,11.32l24,24A8,8,0,0,0,64,216V200h96a72.08,72.08,0,0,0,72-72A8,8,0,0,0,224,120Z"/>',
+    "restaurant": '<path d="M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"/>',
+    "savings": '<path d="M226,88.08c-.4-1-.82-2-1.25-3a87.93,87.93,0,0,0-30.17-37H216a8,8,0,0,0,0-16H112a88.12,88.12,0,0,0-87.72,81A32,32,0,0,0,0,144a8,8,0,0,0,16,0,16,16,0,0,1,8.57-14.16A87.69,87.69,0,0,0,46,178.22l12.56,35.16A16,16,0,0,0,73.64,224H86.36a16,16,0,0,0,15.07-10.62l1.92-5.38h57.3l1.92,5.38A16,16,0,0,0,177.64,224h12.72a16,16,0,0,0,15.07-10.62L221.64,168H224a24,24,0,0,0,24-24V112A24,24,0,0,0,226,88.08ZM152,72H112a8,8,0,0,1,0-16h40a8,8,0,0,1,0,16Zm28,56a12,12,0,1,1,12-12A12,12,0,0,1,180,128Z"/>',
+    "school": '<path d="M176,207.24a119,119,0,0,0,16-7.73V240a8,8,0,0,1-16,0Zm11.76-88.43-56-29.87a8,8,0,0,0-7.52,14.12L171,128l17-9.06Zm64-29.87-120-64a8,8,0,0,0-7.52,0l-120,64a8,8,0,0,0,0,14.12L32,117.87v48.42a15.91,15.91,0,0,0,4.06,10.65C49.16,191.53,78.51,216,128,216a130,130,0,0,0,48-8.76V130.67L171,128l-43,22.93L43.83,106l0,0L25,96,128,41.07,231,96l-18.78,10-.06,0L188,118.94a8,8,0,0,1,4,6.93v73.64a115.63,115.63,0,0,0,27.94-22.57A15.91,15.91,0,0,0,224,166.29V117.87l27.76-14.81a8,8,0,0,0,0-14.12Z"/>',
+    "search": '<path d="M168,112a56,56,0,1,1-56-56A56,56,0,0,1,168,112Zm61.66,117.66a8,8,0,0,1-11.32,0l-50.06-50.07a88,88,0,1,1,11.32-11.31l50.06,50.06A8,8,0,0,1,229.66,229.66ZM112,184a72,72,0,1,0-72-72A72.08,72.08,0,0,0,112,184Z"/>',
+    "send": '<path d="M231.4,44.34s0,.1,0,.15l-58.2,191.94a15.88,15.88,0,0,1-14,11.51q-.69.06-1.38.06a15.86,15.86,0,0,1-14.42-9.15L107,164.15a4,4,0,0,1,.77-4.58l57.92-57.92a8,8,0,0,0-11.31-11.31L96.43,148.26a4,4,0,0,1-4.58.77L17.08,112.64a16,16,0,0,1,2.49-29.8l191.94-58.2.15,0A16,16,0,0,1,231.4,44.34Z"/>',
+    "settings": '<path d="M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/>',
+    "shield": '<path d="M224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Z"/>',
+    "shopping-bag": '<path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm-88,96A48.05,48.05,0,0,1,80,88a8,8,0,0,1,16,0,32,32,0,0,0,64,0,8,8,0,0,1,16,0A48.05,48.05,0,0,1,128,136Z"/>',
+    "shopping-cart": '<path d="M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Z"/>',
+    "spa": '<path d="M245.83,121.63a15.53,15.53,0,0,0-9.52-7.33,73.55,73.55,0,0,0-22.17-2.22c4-19.85,1-35.55-2-44.86a16.17,16.17,0,0,0-18.8-10.88,85.53,85.53,0,0,0-28.55,12.12,94.58,94.58,0,0,0-27.11-33.25,16.05,16.05,0,0,0-19.26,0A94.58,94.58,0,0,0,91.26,68.46,85.53,85.53,0,0,0,62.71,56.34,16.14,16.14,0,0,0,43.92,67.22c-3,9.31-6,25-2.06,44.86a73.55,73.55,0,0,0-22.17,2.22,15.53,15.53,0,0,0-9.52,7.33,16,16,0,0,0-1.6,12.26c3.39,12.58,13.8,36.49,45.33,55.33S113.13,208,128.05,208s42.67,0,74-18.78c31.53-18.84,41.94-42.75,45.33-55.33A16,16,0,0,0,245.83,121.63ZM62.1,175.49C35.47,159.57,26.82,140.05,24,129.7a59.61,59.61,0,0,1,22.5-1.17,129.08,129.08,0,0,0,9.15,19.41,142.28,142.28,0,0,0,34,39.56A114.92,114.92,0,0,1,62.1,175.49ZM128,190.4c-9.33-6.94-32-28.23-32-71.23C96,76.7,118.38,55.24,128,48c9.62,7.26,32,28.72,32,71.19C160,162.17,137.33,183.46,128,190.4Zm104-60.68c-2.77,10.24-11.4,29.81-38.09,45.77a114.92,114.92,0,0,1-27.55,12,142.28,142.28,0,0,0,34-39.56,129.08,129.08,0,0,0,9.15-19.41A59.69,59.69,0,0,1,232,129.71Z"/>',
+    "subscriptions": '<path d="M168,224a8,8,0,0,1-8,8H96a8,8,0,0,1,0-16h64A8,8,0,0,1,168,224ZM232,64V176a24,24,0,0,1-24,24H48a24,24,0,0,1-24-24V64A24,24,0,0,1,48,40H208A24,24,0,0,1,232,64Zm-68,56a8,8,0,0,0-3.41-6.55l-40-28A8,8,0,0,0,108,92v56a8,8,0,0,0,12.59,6.55l40-28A8,8,0,0,0,164,120Z"/>',
+    "swap-horiz": '<path d="M42.34,85.66a8,8,0,0,1,0-11.32l32-32A8,8,0,0,1,88,48V72H208a8,8,0,0,1,0,16H88v24a8,8,0,0,1-13.66,5.66Zm171.32,84.68-32-32A8,8,0,0,0,168,144v24H48a8,8,0,0,0,0,16H168v24a8,8,0,0,0,13.66,5.66l32-32A8,8,0,0,0,213.66,170.34Z"/>',
+    "sync": '<path d="M224,48V96a8,8,0,0,1-8,8H168a8,8,0,0,1-5.66-13.66L180.65,72a79.48,79.48,0,0,0-54.72-22.09h-.45A79.52,79.52,0,0,0,69.59,72.71,8,8,0,0,1,58.41,61.27,96,96,0,0,1,192,60.7l18.36-18.36A8,8,0,0,1,224,48ZM186.41,183.29A80,80,0,0,1,75.35,184l18.31-18.31A8,8,0,0,0,88,152H40a8,8,0,0,0-8,8v48a8,8,0,0,0,13.66,5.66L64,195.3a95.42,95.42,0,0,0,66,26.76h.53a95.36,95.36,0,0,0,67.07-27.33,8,8,0,0,0-11.18-11.44Z"/>',
+    "table-view": '<path d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM40,160H80v32H40Zm176,32H96V160H216v32Z"/>',
+    "theaters": '<path d="M216,104H102.09L210,75.51a8,8,0,0,0,5.68-9.84l-8.16-30a15.93,15.93,0,0,0-19.42-11.13L35.81,64.74a15.75,15.75,0,0,0-9.7,7.4,15.51,15.51,0,0,0-1.55,12L32,111.56c0,.14,0,.29,0,.44v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V112A8,8,0,0,0,216,104ZM192.16,40l6,22.07L164.57,71,136.44,54.72ZM77.55,70.27l28.12,16.24-59.6,15.73-6-22.08Z"/>',
+    "tune": '<path d="M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"/>',
+    "upload": '<path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM88,80h32v64a8,8,0,0,0,16,0V80h32a8,8,0,0,0,5.66-13.66l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,88,80Z"/>',
+    "visibility": '<path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/>',
+    "visibility-off": '<path d="M96.68,57.87a4,4,0,0,1,2.08-6.6A130.13,130.13,0,0,1,128,48c34.88,0,66.57,13.26,91.66,38.35,18.83,18.83,27.3,37.62,27.65,38.41a8,8,0,0,1,0,6.5c-.35.79-8.82,19.57-27.65,38.4q-4.28,4.26-8.79,8.07a4,4,0,0,1-5.55-.36ZM213.92,210.62a8,8,0,1,1-11.84,10.76L180,197.13A127.21,127.21,0,0,1,128,208c-34.88,0-66.57-13.26-91.66-38.34C17.51,150.83,9,132.05,8.69,131.26a8,8,0,0,1,0-6.5C9,124,17.51,105.18,36.34,86.35a135,135,0,0,1,25-19.78L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-65.49-48.25-52.69-58a40,40,0,0,0,52.69,58Z"/>',
+    "warning": '<path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/>',
+    "work": '<path d="M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z"/>',
+    "south-west": '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,117.66-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L120,148.69V88a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32Z"/>',
+    "north-east": '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,101.66a8,8,0,0,1-11.32,0L136,107.31V168a8,8,0,0,1-16,0V107.31l-18.34,18.35a8,8,0,0,1-11.32-11.32l32-32a8,8,0,0,1,11.32,0l32,32A8,8,0,0,1,165.66,125.66Z"/>',
+    "track-changes": '<path d="M221.87,83.16A104.1,104.1,0,1,1,195.67,49l22.67-22.68a8,8,0,0,1,11.32,11.32L167.6,99.71h0l-37.71,37.71-23.95,23.95a40,40,0,0,0,62-35.67,8,8,0,1,1,16-.9,56,56,0,0,1-95.5,42.79h0a56,56,0,0,1,73.13-84.43L184.3,60.39a87.88,87.88,0,1,0,23.13,29.67,8,8,0,0,1,14.44-6.9Z"/>',
+    "group": '<path d="M64.12,147.8a4,4,0,0,1-4,4.2H16a8,8,0,0,1-7.8-6.17,8.35,8.35,0,0,1,1.62-6.93A67.79,67.79,0,0,1,37,117.51a40,40,0,1,1,66.46-35.8,3.94,3.94,0,0,1-2.27,4.18A64.08,64.08,0,0,0,64,144C64,145.28,64,146.54,64.12,147.8Zm182-8.91A67.76,67.76,0,0,0,219,117.51a40,40,0,1,0-66.46-35.8,3.94,3.94,0,0,0,2.27,4.18A64.08,64.08,0,0,1,192,144c0,1.28,0,2.54-.12,3.8a4,4,0,0,0,4,4.2H240a8,8,0,0,0,7.8-6.17A8.33,8.33,0,0,0,246.17,138.89Zm-89,43.18a48,48,0,1,0-58.37,0A72.13,72.13,0,0,0,65.07,212,8,8,0,0,0,72,224H184a8,8,0,0,0,6.93-12A72.15,72.15,0,0,0,157.19,182.07Z"/>',
+    "share": '<path d="M212,200a36,36,0,1,1-69.85-12.25l-53-34.05a36,36,0,1,1,0-51.4l53-34a36.09,36.09,0,1,1,8.67,13.45l-53,34.05a36,36,0,0,1,0,24.5l53,34.05A36,36,0,0,1,212,200Z"/>',
+    "attach-file": '<path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,50.34a8,8,0,0,0-11.32,0L87.09,143A24,24,0,1,0,121,177l49.32-50.32a8,8,0,1,1,11.42,11.2l-49.37,50.38a40,40,0,1,1-56.62-56.51L143,63.09A24,24,0,1,1,177,97L109.71,165.6a8,8,0,1,1-11.42-11.2L165.6,85.71a8,8,0,0,0,.06-11.37Z"/>',
+    "archive": '<path d="M224,48H32A16,16,0,0,0,16,64V88a16,16,0,0,0,16,16v88a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V104a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm-72,96H104a8,8,0,0,1,0-16h48a8,8,0,0,1,0,16Zm72-56H32V64H224V88Z"/>',
+    "arrow-drop-down": '<path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z"/>',
+    "calculate": '<path d="M200,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V40A16,16,0,0,0,200,24ZM88,200a12,12,0,1,1,12-12A12,12,0,0,1,88,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,88,160Zm40,40a12,12,0,1,1,12-12A12,12,0,0,1,128,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,128,160Zm40,40a12,12,0,1,1,12-12A12,12,0,0,1,168,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,168,160Zm16-56a8,8,0,0,1-8,8H80a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8h96a8,8,0,0,1,8,8Z"/>',
+    "drag-indicator": '<path d="M192,16H64A16,16,0,0,0,48,32V224a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V32A16,16,0,0,0,192,16ZM100,200a12,12,0,1,1,12-12A12,12,0,0,1,100,200Zm0-60a12,12,0,1,1,12-12A12,12,0,0,1,100,140Zm0-60a12,12,0,1,1,12-12A12,12,0,0,1,100,80Zm56,120a12,12,0,1,1,12-12A12,12,0,0,1,156,200Zm0-60a12,12,0,1,1,12-12A12,12,0,0,1,156,140Zm0-60a12,12,0,1,1,12-12A12,12,0,0,1,156,80Z"/>',
+    "request-quote": '<path d="M28,128a8,8,0,0,1,0-16H56a8,8,0,0,0,0-16H40a24,24,0,0,1,0-48,8,8,0,0,1,16,0h8a8,8,0,0,1,0,16H40a8,8,0,0,0,0,16H56a24,24,0,0,1,0,48,8,8,0,0,1-16,0ZM224,48H96a8,8,0,0,0,0,16H216V96H104a8,8,0,0,0,0,16h56v32H80a8,8,0,0,0,0,16h80v32H40V152a8,8,0,0,0-16,0v40a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48Z"/>',
+    "science": '<path d="M221.69,199.77,160,96.92V40h8a8,8,0,0,0,0-16H88a8,8,0,0,0,0,16h8V96.92L34.31,199.77A16,16,0,0,0,48,224H208a16,16,0,0,0,13.72-24.23Zm-90.08-42.91c-15.91-8.05-31.05-12.32-45.22-12.81l24.47-40.8A7.93,7.93,0,0,0,112,99.14V40h32V99.14a7.93,7.93,0,0,0,1.14,4.11L183.36,167C171.4,169.34,154.29,168.34,131.61,156.86Z"/>',
+    "sell": '<path d="M243.31,136,144,36.69A15.86,15.86,0,0,0,132.69,32H40a8,8,0,0,0-8,8v92.69A15.86,15.86,0,0,0,36.69,144L136,243.31a16,16,0,0,0,22.63,0l84.68-84.68a16,16,0,0,0,0-22.63ZM84,96A12,12,0,1,1,96,84,12,12,0,0,1,84,96Z"/>',
+    "speed": '<path d="M240,152v24a16,16,0,0,1-16,16H115.93a4,4,0,0,1-3.24-6.35L174.27,101a8.21,8.21,0,0,0-1.37-11.3,8,8,0,0,0-11.37,1.61l-72,99.06A4,4,0,0,1,86.25,192H32a16,16,0,0,1-16-16V153.13c0-1.79,0-3.57.13-5.33a4,4,0,0,1,4-3.8H48a8,8,0,0,0,8-8.53A8.17,8.17,0,0,0,47.73,128H23.92a4,4,0,0,1-3.87-5c12-43.84,49.66-77.13,95.52-82.28a4,4,0,0,1,4.43,4V72a8,8,0,0,0,8.53,8A8.17,8.17,0,0,0,136,71.73V44.67a4,4,0,0,1,4.43-4A112.18,112.18,0,0,1,236.23,123a4,4,0,0,1-3.88,5H208.27a8.17,8.17,0,0,0-8.25,7.47,8,8,0,0,0,8,8.53h27.92a4,4,0,0,1,4,3.86C240,149.23,240,150.61,240,152Z"/>',
+    "sports-esports": '<path d="M247.44,173.75a.68.68,0,0,0,0-.14L231.05,89.44c0-.06,0-.12,0-.18A60.08,60.08,0,0,0,172,40H83.89a59.88,59.88,0,0,0-59,49.52L8.58,173.61a.68.68,0,0,0,0,.14,36,36,0,0,0,60.9,31.71l.35-.37L109.52,160h37l39.71,45.09c.11.13.23.25.35.37A36.08,36.08,0,0,0,212,216a36,36,0,0,0,35.43-42.25ZM104,112H96v8a8,8,0,0,1-16,0v-8H72a8,8,0,0,1,0-16h8V88a8,8,0,0,1,16,0v8h8a8,8,0,0,1,0,16Zm40-8a8,8,0,0,1,8-8h24a8,8,0,0,1,0,16H152A8,8,0,0,1,144,104Zm84.37,87.47a19.84,19.84,0,0,1-12.9,8.23A20.09,20.09,0,0,1,198,194.31L167.8,160H172a60,60,0,0,0,51-28.38l8.74,45A19.82,19.82,0,0,1,228.37,191.47Z"/>',
+    "trending-up": '<path d="M240,56v64a8,8,0,0,1-13.66,5.66L200,99.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31,29.66,189.66a8,8,0,0,1-11.32-11.32l72-72a8,8,0,0,1,11.32,0L136,140.69,188.69,88,162.34,61.66A8,8,0,0,1,168,48h64A8,8,0,0,1,240,56Z"/>',
+    "wifi": '<path d="M244.35,92.8l-104,125.43A15.93,15.93,0,0,1,128,224h0a15.93,15.93,0,0,1-12.31-5.77L11.65,92.8A15.65,15.65,0,0,1,8.11,80.91,15.93,15.93,0,0,1,14.28,70.1,186.67,186.67,0,0,1,128,32,186.67,186.67,0,0,1,241.72,70.1a15.93,15.93,0,0,1,6.17,10.81A15.65,15.65,0,0,1,244.35,92.8Z"/>',
+    "transfer": '<path d="M224,48V152a16,16,0,0,1-16,16H112v16a8,8,0,0,1-13.66,5.66l-24-24a8,8,0,0,1,0-11.32l24-24A8,8,0,0,1,112,136v16h96V48H96v8a8,8,0,0,1-16,0V48A16,16,0,0,1,96,32H208A16,16,0,0,1,224,48ZM168,192a8,8,0,0,0-8,8v8H48V104h96v16a8,8,0,0,0,13.66,5.66l24-24a8,8,0,0,0,0-11.32l-24-24A8,8,0,0,0,144,72V88H48a16,16,0,0,0-16,16V208a16,16,0,0,0,16,16H160a16,16,0,0,0,16-16v-8A8,8,0,0,0,168,192Z"/>',
+    "barcode": '<path d="M224,40H32a8,8,0,0,0-8,8V208a8,8,0,0,0,8,8H224a8,8,0,0,0,8-8V48A8,8,0,0,0,224,40ZM40,64a8,8,0,0,1,8-8H80a8,8,0,0,1,0,16H56V96a8,8,0,0,1-16,0ZM80,200H48a8,8,0,0,1-8-8V160a8,8,0,0,1,16,0v24H80a8,8,0,0,1,0,16Zm24-48a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm24,8a8,8,0,0,1-8-8V104a8,8,0,0,1,16,0v48A8,8,0,0,1,160,160Zm56,32a8,8,0,0,1-8,8H176a8,8,0,0,1,0-16h24V160a8,8,0,0,1,16,0Zm0-96a8,8,0,0,1-16,0V72H176a8,8,0,0,1,0-16h32a8,8,0,0,1,8,8Z"/>'
   };
   function icon(name, size = 22, cls = "") {
-    const d = /(^|\s)duo(\s|$)/.test(cls) ? DUO[name] : null;
+    const d = /(^|\s)fill(\s|$)/.test(cls) ? FILL[name] : null;
     const i = d ?? ICONS[name] ?? ICONS["help"];
     return `<svg class="ic${cls ? " " + cls : ""}" width="${size}" height="${size}" viewBox="0 0 256 256" aria-hidden="true" focusable="false">${i}</svg>`;
   }
@@ -4331,6 +4332,7 @@ Public License instead of this License.  But first, please read
       sheetOnClose = null;
       d.close();
     }
+    d.dataset.ground = o.ground || "base";
     d.className = "sheet" + (o.wide ? " wide" : "") + (o.cls ? " " + o.cls : "");
     d.innerHTML = o.raw ? o.body : `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     ${o.back ? backLink(o.back.label, { id: "sheetBack" }) : ""}
@@ -4370,10 +4372,9 @@ Public License instead of this License.  But first, please read
   var check = (name, label, on, o = {}) => `<label class="switchRow"><span><b>${esc(label)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span><input type="checkbox" role="switch" name="${name}"${on ? " checked" : ""}${o.disabled ? " disabled" : ""}></label>`;
   var btn = (label, o = {}) => `<button type="${o.submit ? "submit" : "button"}" class="btn ${o.cls || "soft"}"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""}${o.label ? ` aria-label="${attr(o.label)}"` : ""}${o.disabled ? " disabled" : ""}>${o.icon ? icon(o.icon, o.iconSize || 20) : ""}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
   var eyebrow = (t) => `<small class="eyebrow">${esc(t)}</small>`;
-  var pageTitle = (id, eyebrowText, title, sub) => `<div class="pageTitle"><small class="eyebrow">${esc(eyebrowText)}</small><h2 id="${id}">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
   var formData = (form) => Object.fromEntries([...new FormData(form).entries()]);
   var why = (text) => `<details class="why"><summary>${icon("help", 16)}<span>Por quê?</span></summary><p>${esc(text)}</p></details>`;
-  var backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""} aria-label="Voltar para ${attr(label)}">${icon("chevron-left", 20)}<span>${esc(label)}</span></button>`;
+  var backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""} aria-label="Voltar para ${attr(label)}">${icon("chevron-left", 22)}<span>${esc(label)}</span></button>`;
   var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l, ic]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${ic ? icon(ic, 18) : ""}${esc(l)}</button>`).join("")}</div>`;
   function bindSegmented(root, name, onPick) {
     const box = root.querySelector(`[data-seg="${CSS.escape(name)}"]`);
@@ -4391,9 +4392,9 @@ Public License instead of this License.  But first, please read
       b.onkeydown = (e) => {
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
         e.preventDefault();
-        const all = [...box.querySelectorAll("[role=radio]")], i = all.indexOf(b), n = all[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? all.length - 1 : 1)) % all.length];
-        n.focus();
-        n.click();
+        const all = [...box.querySelectorAll("[role=radio]")], i = all.indexOf(b), n3 = all[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? all.length - 1 : 1)) % all.length];
+        n3.focus();
+        n3.click();
       };
     });
     return set;
@@ -4417,7 +4418,40 @@ Public License instead of this License.  But first, please read
     });
   }
   var dangerText = (label, o = {}) => `<button type="button" class="dangerText"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}>${esc(label)}</button>`;
-  var toneTile = (ic, tone = "accent", size = 42) => `<span class="toneTile t-${tone}" style="--ts:${size}px" aria-hidden="true">${icon(ic, Math.round(size * 0.5), "duo")}</span>`;
+  var toneTile = (ic, tone = "accent", size = 40) => `<span class="toneTile t-${tone}" style="--ts:${size}px" aria-hidden="true">${icon(ic, Math.round(size * 0.5), "fill")}</span>`;
+  var dataAttrs = (o = {}) => Object.entries(o).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("");
+  var giant = (label, value, o = {}) => `<div class="giant${o.center ? " center" : ""}">
+  <div class="giantTop"><span class="giantLabel">${esc(label)}</span>${o.side ?? ""}</div>
+  <b class="giantNum num${o.cls ? " " + o.cls : ""}" style="--len:${Math.max(8, [...String(value)].length)}">${esc(value)}</b>
+  ${o.support ? `<div class="giantSup">${o.support}</div>` : ""}</div>`;
+  var stat = (ic, tone, label, value, o = {}) => {
+    const tag = o.act ? "button" : "div";
+    return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ""} class="stat">${`<span class="statIc t-${tone}" aria-hidden="true">${icon(ic, 20)}</span>`}
+    <span class="statTxt"><small>${esc(label)}</small><b class="num${o.cls ? " " + o.cls : ""}">${esc(value)}</b></span></${tag}>`;
+  };
+  var statGrid = (cells, cls = "") => {
+    const c = cells.filter(Boolean);
+    return c.length ? `<div class="statGrid${cls ? " " + cls : ""}">${c.join("")}</div>` : "";
+  };
+  var ring = (pct3, ic, tone, size = 52) => {
+    const p = Math.max(0, Math.min(100, pct3));
+    return `<span class="ring t-${tone}" style="--ts:${size}px" aria-hidden="true"><svg viewBox="0 0 52 52" focusable="false"><circle cx="26" cy="26" r="22.5"/>${p > 0 ? `<circle class="on" cx="26" cy="26" r="22.5" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ""}</svg>${icon(ic, Math.round(size * 0.4), "fill")}</span>`;
+  };
+  var tile = (o) => {
+    const tag = o.act ? "button" : "div", has = o.pct != null;
+    return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ""} class="tile2 w-${o.tone}${o.cls ? " " + o.cls : ""}"${o.aria ? ` aria-label="${attr(o.aria)}"` : ""}>
+    <span class="tileTop">${has ? ring(o.hide ? 0 : o.pct, o.icon, o.tone) : `<span class="tileDot t-${o.tone}" aria-hidden="true">${icon(o.icon, 20, "fill")}</span>`}${has && !o.hide ? `<b class="tilePct num">${Math.round(o.pct)}%</b>` : ""}</span>
+    <span class="tileTxt"><small>${esc(o.label)}</small>${o.value != null ? `<b class="num${o.valueCls ? " " + o.valueCls : ""}">${esc(o.value)}</b>` : ""}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span></${tag}>`;
+  };
+  var tileGrid = (tiles) => `<div class="tileGrid">${tiles.filter(Boolean).join("")}</div>`;
+  var panelRow = (o) => {
+    const tag = o.act ? "button" : "div";
+    return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ""} class="pRow${o.cls ? " " + o.cls : ""}"${o.aria ? ` aria-label="${attr(o.aria)}"` : ""}>${o.icon ? toneTile(o.icon, o.tone || "accent", 40) : ""}
+    <span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span>${o.right ?? ""}${o.chevron ? icon("chevron-right", 18, "chev") : ""}</${tag}>`;
+  };
+  var panel = (rows, o = {}) => `<section class="panel${o.cls ? " " + o.cls : ""}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${o.title ? `<div class="panelHead"><h3>${esc(o.title)}</h3>${o.action ?? ""}</div>` : ""}${Array.isArray(rows) ? rows.filter(Boolean).join("") : rows}</section>`;
+  var screenHead = (id, title, sub = "", pill = "") => `<div class="screenHead"><div><h2 id="${id}" class="screenTitle" tabindex="-1">${esc(title)}</h2>${sub ? `<p class="screenSub">${sub}</p>` : ""}</div>${pill}</div>`;
+  var topPill = (items, id = "") => `<div class="topPill"${id ? ` id="${id}"` : ""}>${items.filter(Boolean).map(([act, ic, label, data, cls]) => `<button type="button" data-act="${act}"${dataAttrs(data)}${cls ? ` class="${cls}"` : ""} aria-label="${attr(label)}">${icon(ic, 22)}</button>`).join("")}</div>`;
   var selectField = (name, label, options, value, o = {}) => {
     const cur = options.find((x) => String(x[0]) === String(value)) ?? options[0];
     return `<div class="field selectField${o.cls ? " " + o.cls : ""}"${o.id ? ` id="${o.id}"` : ""}${o.hidden ? " hidden" : ""}><span id="sf-${attr(name)}">${esc(label)}</span>
@@ -4456,6 +4490,7 @@ Public License instead of this License.  But first, please read
     if (blocked()) return Promise.resolve(null);
     closePicker();
     const d = $("#picker");
+    d.dataset.ground = $("#sheet")?.open ? $("#sheet").dataset.ground : document.body.dataset.ground || "base";
     const withSearch = o.search ?? o.options.length > 7;
     d.innerHTML = `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     <div class="dialogHead"><div><h3 id="pickerTitle">${esc(o.title)}</h3></div><button type="button" class="icon closeX" data-close aria-label="Fechar">${icon("close", 20)}</button></div>
@@ -4590,6 +4625,52 @@ Public License instead of this License.  But first, please read
     return null;
   }
   var catIcon = (cat) => categoryIcon(cat) ?? "more-horiz";
+  var ICON_TONES = {
+    flag: "goal",
+    "credit-card": "card",
+    school: "card",
+    spa: "card",
+    pets: "card",
+    "directions-car": "goal",
+    "local-gas-station": "goal",
+    restaurant: "goal",
+    work: "goal",
+    checkroom: "goal",
+    favorite: "exp",
+    redeem: "exp",
+    "account-balance": "exp",
+    "receipt-long": "exp",
+    "sports-esports": "inc",
+    theaters: "inc",
+    subscriptions: "inc",
+    payments: "inc",
+    "trending-up": "inc",
+    savings: "inc",
+    "fitness-center": "inc",
+    home: "accent",
+    "shopping-cart": "accent",
+    "shopping-bag": "accent",
+    "attach-money": "accent",
+    "more-horiz": "neutral"
+  };
+  var TONES = ["accent", "inc", "goal", "card", "exp"];
+  var hash = (t) => [...t].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) | 0, 0);
+  var catTone = (cat) => {
+    const ic = categoryIcon(cat);
+    return ic ? ICON_TONES[ic] ?? "accent" : TONES[Math.abs(hash(Text.fold(String(cat ?? "")))) % 5];
+  };
+  var BAR_BY_ICON = { home: 0, "shopping-cart": 1, restaurant: 1, school: 2, "sports-esports": 3, theaters: 3, favorite: 4, subscriptions: 5, "directions-car": 6 };
+  function catColors(names) {
+    const used = /* @__PURE__ */ new Set(), out = /* @__PURE__ */ new Map();
+    for (const n3 of [...names].sort()) {
+      const want = BAR_BY_ICON[categoryIcon(n3)] ?? Math.abs(hash(n3)) % 10;
+      let k = want;
+      for (let i = 0; i < 10 && used.has(k); i++) k = (want + i) % 10;
+      used.add(k);
+      out.set(n3, `var(--cat${k})`);
+    }
+    return out;
+  }
 
   // js/simulator.js
   var Simulator = {
@@ -4600,8 +4681,8 @@ Public License instead of this License.  But first, please read
     base(s, today2) {
       const flows = [1, 2, 3].map((i) => Finance.monthFlow(s, ymOf(today2) - i)).filter((f2) => f2.income > 0 || f2.expense > 0);
       if (!flows.length) return mkBase(0, 0, 0);
-      const n = flows.length;
-      return mkBase(Math.round(flows.reduce((a, f2) => a + f2.income, 0) / n), Math.round(flows.reduce((a, f2) => a + f2.expense, 0) / n), n);
+      const n3 = flows.length;
+      return mkBase(Math.round(flows.reduce((a, f2) => a + f2.income, 0) / n3), Math.round(flows.reduce((a, f2) => a + f2.expense, 0) / n3), n3);
     },
     mkBase: (income, expense, months = 0) => mkBase(income, expense, months),
     /** guardar perMonth por months meses */
@@ -4623,7 +4704,7 @@ Public License instead of this License.  But first, please read
       return { newIncome, diff, newLeft: base2.left + diff, yearDiff: diff * 12, goalsMonthly };
     },
     /** soma das contribuições mensais das metas não concluídas */
-    goalsMonthly: (s) => s.goals.filter((g) => g.saved < g.target).reduce((n, g) => n + (g.monthly || 0), 0),
+    goalsMonthly: (s) => s.goals.filter((g) => g.saved < g.target).reduce((n3, g) => n3 + (g.monthly || 0), 0),
     /**
      * Parcelamentos com parcelas a pagar: na conta, as pendentes; no cartão, as com data depois de hoje.
      * Ordenados pelo que falta pagar (maior primeiro).
@@ -4641,7 +4722,7 @@ Public License instead of this License.  But first, please read
         if (!rest.length) continue;
         const first = l.reduce((a, b) => b.parcelN < a.parcelN ? b : a);
         const name = first.desc.replace(/\s*\(?\d+\/\d+\)?\s*$/, "").trim() || first.desc;
-        out.push({ groupId, name, parcel: Math.max(...rest.map((t) => t.value)), remaining: rest.length, total: first.parcelTotal, left: rest.reduce((n, t) => n + t.value, 0), card: isCard(first) });
+        out.push({ groupId, name, parcel: Math.max(...rest.map((t) => t.value)), remaining: rest.length, total: first.parcelTotal, left: rest.reduce((n3, t) => n3 + t.value, 0), card: isCard(first) });
       }
       return out.sort((a, b) => b.left - a.left);
     },
@@ -4714,11 +4795,10 @@ Public License instead of this License.  But first, please read
   // js/report.js
   var TOP = 10;
   var MAX_CHART_MONTHS = 24;
-  var sum2 = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum2 = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   function buildReport(s, from, to, today2, accumulate = false) {
     if (to < from) throw new Error("período inválido");
-    void today2;
     const days = dayNum(to) - dayNum(from) + 1;
     const inRange = (t, a, b) => t.date >= a && t.date <= b;
     const period2 = s.txs.filter((t) => inRange(t, from, to));
@@ -4811,8 +4891,8 @@ Public License instead of this License.  But first, please read
   }
   function niceStep(max, ticks = 4) {
     if (max <= 0) return 1e4;
-    const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
-    const f2 = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), n3 = raw / mag;
+    const f2 = n3 <= 1 ? 1 : n3 <= 2 ? 2 : n3 <= 2.5 ? 2.5 : n3 <= 5 ? 5 : 10;
     return Math.max(Math.round(f2 * mag), 100);
   }
   var reportFileName = (from, to) => `relatorio-finan-plus-${from}-a-${to}.pdf`;
@@ -4839,10 +4919,153 @@ Public License instead of this License.  But first, please read
   // js/words.js
   var Words = {
     /** "1 conta", "0 contas", "3 cartões" */
-    count: (n, one2, many) => `${n} ${n === 1 ? one2 : many}`,
+    count: (n3, one2, many) => `${n3} ${n3 === 1 ? one2 : many}`,
     /** Troca o símbolo de grau usado como ordinal ("13° Salário") pelo indicador ordinal ("13º Salário"). Só para exibir. */
     ordinal: (text) => String(text).replace(/(\d)\s?[°˚ᵒ]/g, "$1º")
   };
+
+  // js/pdf-art.js
+  var n = (v) => String(Math.round(v * 100) / 100);
+  function arcToCurves(x0, y0, rx, ry, rot, large, sweep, x, y) {
+    if (!rx || !ry || x0 === x && y0 === y) return [[x0, y0, x, y, x, y]];
+    const phi = rot * Math.PI / 180, cos = Math.cos(phi), sin = Math.sin(phi);
+    const dx = (x0 - x) / 2, dy = (y0 - y) / 2, xp = cos * dx + sin * dy, yp = -sin * dx + cos * dy;
+    rx = Math.abs(rx);
+    ry = Math.abs(ry);
+    const l = xp * xp / (rx * rx) + yp * yp / (ry * ry);
+    if (l > 1) {
+      rx *= Math.sqrt(l);
+      ry *= Math.sqrt(l);
+    }
+    const den = rx * rx * yp * yp + ry * ry * xp * xp;
+    const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / den));
+    const cxp = k * rx * yp / ry, cyp = -k * ry * xp / rx;
+    const cx = cos * cxp - sin * cyp + (x0 + x) / 2, cy = sin * cxp + cos * cyp + (y0 + y) / 2;
+    const a0 = Math.atan2((yp - cyp) / ry, (xp - cxp) / rx);
+    let da = Math.atan2((-yp - cyp) / ry, (-xp - cxp) / rx) - a0;
+    if (sweep && da < 0) da += 2 * Math.PI;
+    else if (!sweep && da > 0) da -= 2 * Math.PI;
+    const segs = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 2) - 1e-6)), step = da / segs, t = 4 / 3 * Math.tan(step / 4);
+    const at = (u, v) => [cos * rx * u - sin * ry * v + cx, sin * rx * u + cos * ry * v + cy];
+    const out = [];
+    for (let i = 0; i < segs; i++) {
+      const a = a0 + i * step, b = a + step, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+      out.push([...at(ca - t * sa, sa + t * ca), ...at(cb + t * sb, sb - t * cb), ...at(cb, sb)]);
+    }
+    return out;
+  }
+  var ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+  function numbers(s, arc) {
+    const out = [], re = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gy;
+    let i = 0;
+    while (i < s.length) {
+      if (/[\s,]/.test(s[i])) {
+        i++;
+        continue;
+      }
+      if (arc && (out.length % 7 === 3 || out.length % 7 === 4)) {
+        out.push(+s[i++]);
+        continue;
+      }
+      re.lastIndex = i;
+      const m3 = re.exec(s);
+      if (!m3) break;
+      out.push(+m3[0]);
+      i = re.lastIndex;
+    }
+    return out;
+  }
+  var cache = /* @__PURE__ */ new Map();
+  function svgToPdf(svg) {
+    if (cache.has(svg)) return cache.get(svg);
+    const out = [];
+    for (const [, d] of svg.matchAll(/\bd="([^"]+)"/g)) {
+      let x = 0, y = 0, sx = 0, sy = 0, px = 0, py = 0, prev = "";
+      const curve = (c) => {
+        out.push(c.map(n).join(" ") + " c");
+        px = c[2];
+        py = c[3];
+        x = c[4];
+        y = c[5];
+      };
+      for (const [, op, rest] of d.matchAll(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/gi)) {
+        let O = op.toUpperCase();
+        const rel = op !== O, a = numbers(rest, O === "A"), size = ARGS[O];
+        if (O === "Z") {
+          out.push("h");
+          x = sx;
+          y = sy;
+          prev = "Z";
+          continue;
+        }
+        for (let i = 0; i + size <= a.length; i += size) {
+          const v = a.slice(i, i + size), ox = rel ? x : 0, oy = rel ? y : 0;
+          if (O === "H") {
+            x = v[0] + ox;
+            out.push(`${n(x)} ${n(y)} l`);
+          } else if (O === "V") {
+            y = v[0] + oy;
+            out.push(`${n(x)} ${n(y)} l`);
+          } else if (O === "A") {
+            for (const c of arcToCurves(x, y, v[0], v[1], v[2], v[3], v[4], v[5] + ox, v[6] + oy)) curve(c);
+          } else {
+            const p = v.map((q, j) => q + (j % 2 ? oy : ox));
+            if (O === "M") {
+              [x, y] = p;
+              sx = x;
+              sy = y;
+              out.push(`${n(x)} ${n(y)} m`);
+              prev = "M";
+              O = "L";
+              continue;
+            }
+            if (O === "L") {
+              [x, y] = p;
+              out.push(`${n(x)} ${n(y)} l`);
+            } else if (O === "C") curve(p);
+            else if (O === "S") curve([.../[CS]/.test(prev) ? [2 * x - px, 2 * y - py] : [x, y], ...p]);
+            else {
+              const q = O === "Q" ? p.slice(0, 2) : /[QT]/.test(prev) ? [2 * x - px, 2 * y - py] : [x, y], e = p.slice(-2);
+              curve([x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y), e[0] + 2 / 3 * (q[0] - e[0]), e[1] + 2 / 3 * (q[1] - e[1]), ...e]);
+              [px, py] = q;
+            }
+          }
+          prev = O;
+        }
+      }
+    }
+    const s = out.join(" ");
+    cache.set(svg, s);
+    return s;
+  }
+  var hex = (v) => [v >> 16 & 255, v >> 8 & 255, v & 255];
+  var GROUND_PDF = {
+    inicio: { id: "GInicio", a: hex(12176639), b: hex(16762064), m: hex(14471163), h: 540 },
+    verde: { id: "GVerde", a: hex(11855563), b: hex(12901887), m: hex(13692639), h: 480 }
+  };
+  function groundColor(g, x, y, w) {
+    const mix = (c2, d, t) => c2.map((v, i) => v * t + d[i] * (1 - t));
+    let c = mix(g.m, [255, 255, 255], Math.max(0, 1 - y / g.h));
+    c = mix(g.b, c, Math.max(0, 1 - Math.hypot((x - w) / w, y / (g.h * 0.97))));
+    return mix(g.a, c, Math.max(0, 1 - Math.hypot(x / (w * 1.15), y / (g.h * 0.96))));
+  }
+  function groundMesh(g, W4, H2) {
+    const cols3 = 24, rows = 32;
+    let data = "";
+    const u16 = (v) => {
+      const k = Math.max(0, Math.min(65535, Math.round(v * 65535)));
+      return String.fromCharCode(k >> 8, k & 255);
+    };
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols3; i++) {
+      const x = i / cols3, y = g.h * j / rows;
+      data += u16(x) + u16(1 - y / H2) + String.fromCharCode(...groundColor(g, x * W4, y, W4).map(Math.round));
+    }
+    return { dict: `/ShadingType 5 /ColorSpace /DeviceRGB /BitsPerCoordinate 16 /BitsPerComponent 8 /VerticesPerRow ${cols3 + 1} /Decode [0 ${W4} 0 ${H2} 0 1 0 1 0 1]`, data };
+  }
+
+  // js/pdf-logo.js
+  var LOGO_SIZE = 176;
+  var LOGO_JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCACwALADASIAAhEBAxEB/8QAHQAAAQUBAQEBAAAAAAAAAAAAAQACAwQHCAYFCf/EAE0QAAEDAgIFBgcMCAMJAAAAAAEAAgMEEQUxBgcSIUETFFFTYZIiMjNxcnOBFSNCUmSRk6GxwtHiCBdGYnSCpMFF4fAWGCQ0Q0RUlPH/xAAbAQABBQEBAAAAAAAAAAAAAAACAAEDBAUGB//EADYRAAIBAwEEBggGAwEAAAAAAAABAgMEEQUSITFRBhNBcaGxFDIzUmGBwdEVIiM0U/AkQpFD/9oADAMBAAIRAxEAPwDuZJJJzo4IBUVAu0+JH8f/ACV4hHNjLo+ULmsjGb3mw9nSoJK2iju1jJKg9JOy1UKmrmqpduV27g0ZBQXU8aOfWInU5F92JuJ8Gkpm/wAl0PdOXqKb6NUboo+qjyB22XhiUp/6FN9GnDEZeop/o1QCcEzpR5D7TL3ujL1NP9Gj7oSdTT9xUhwRTOnHkLbZd5/J1NP3EefydTB3FTCchdOPIW0y3z6TqYO4nCtkt5KDuKnwThkmdOPILaZb54/qoe4jz1/VQ9xVRkihcI8h9ploVj7eSh7icKq/jQQn+WyqjJOCFwQtplxppZd3hRO7TcJskL4j4Qu05OGRVdTQzujGwRtRnNpQuLXAJSzxGpKaWJoaJYjeM/V2KFJPI45jWveTIbRsG089nR/rtXyqupfVVLpXZZNHQFerJOTwxrQd8zyT6I/19a+VxU9GP+xHN9guCanIEKyiECchZFJiEnhMGaeELCHDJFAIoWIcMk5NGScmY4eCcE3gnDJCxxwRQCKBhDhknDgmjJOCFiHIhBEJh0T08oY4tfvjducEJYzFKWHeMwekKMZKwffKIO+FGbE9ije55DXA+diRJdTt6IWqiQr2I+Xi9U1UiFbpeqiGXEYknEIWUmQQJI2VeqqqeipJaqqmZFDE0vfI82DWjeSU637kNwLATgQshxLXnQQ1ro8MwSergabCaWYRbfaG2JA86pfr6cP2Y/rPyLUWh30lnq/FfcrO8op+sbaCErhYh+v1w/Zf+s/Ih/vAOH7Lf1n5EvwG+/j8V9xem0fe8zcwd6NwsKP6Qbh+yv8AW/kQH6Q5BG1oobdlb+RN+A338fivuP6bR97zN4HBOGS8doTrCwTTejkfh5kgqoQDNRz222A5OBG5ze0e2y9i03Cyq9GdGbp1Fhoswmprai9w4ZIpJKBkg4ZJwQCcELEFEZIJwyTDoIyVin3iVh4sKgGSmpvKP9AqOfAJcShiI9/i9U1U1dxDy8XqmqmrVN/lRFPiNsknWSUgJG7cFnGuGqlh1bzRxvLRLURRvA4tuTb5wFo8nilZdrmNtXxv/wCXF95X9Lw7ul3oguPZS7jA3OUTnJOco3OXppzwnOUbnJOco3OSEJzlG5yTioyU4j2eqqunotb+CmCQtE0roJAPhMc03B+YH2LrinftMBXIeqqjnrdbmDmBhcKeR1RIfisa03J9pA9q65pAeTF1wfSrZ9Jjjjs/Vm1puerfeXEQN6Q3NRC5Zs00hwCIQF0QEOR0h1x0IhNTgEGQkg8VPTeUf6BUACnpvKP9AoJcAkiliHlovVNVOyu1/lo/VNVSyt0/VRBLiNshYp9krIwSF48ErLNdG7V6T8rh+8tVkHglZVrr3auj/GQ/eWhpX7yl3ogufZS7jntzlG5yTnKNzl6cc6eg0PwCHSbShuFVFRLAwwvk24gCbtt0+daK3Uphb/8AGcQ+jj/BeS1RPjGs2MyvaxvNZt7iAMh0ro2CShLf+apvpW/iuP13ULm3udijLCwvqatnQpzp5kt+TIDqPws/41iH0cf4JzdRWEuI2sbxK3ZHH+C2uGGnmaXRPjkaNxLHBw+pTtpGcAsR63er/wBH4fYuqzo+6eQ0N0GwXRKmfFhdO7lJbcrUTHakktkCeA7BuXuoGWaEI6cN4Kw0WCyq1adWTnUeWy1CmoLEVuHIhAWRuFA2SpBRCA7E5C2EkIJwyQCKHIWBXU9MbyP9AqBT03lH+gUEnuHwVa/y0fqmqrYq3XD36P1bVVsrdP1UVZLeNSTt6G/sRgkcnilZRru3auD/ABkP3lrEl9k5LJteG7VsT8th+8tDSv3lLvRXufZS7jnRzlG5yTnKMleonOicQc9/nUTtn4rfmRJUbinEfVwDSPGNGMZixPBKySnnjNy0HwJB8V7cnNK7N0axqLH9F8OxqFhjZWU7Jww79naG8ew3C4aLrFdkasWSQ6qNHY5WlrhQR3Bz3i/2ELj+llGCpwq4/NnHywa2lye1KPYe3FgLlAv/APijdJZtybLnbWVraqcXmqsL0fxGWgwKF5hnr6c2mrnjOOE/BZ0u4+awPKWGn1b2psU/m+X97EatevGhHaka/pDrO0I0YqXUuK49TiqbnS04M8o87WXt7bLzg196FbdnUmkLY+tOGu2ftuuXHY1PCDHhcTKCI9Vvkd2ued5PzKPnuNNhbWGqxEROdsiYvfsE9AdkT2LsaXRO3Uf1G2+/Hhj6sx5atUb/ACpHaOjesjQzSqUQYLj1NNUn/tZLxTdx1ifZdera8FcEMxqWZzW4pE2ta03bIfAmYelsg33891u2rDW1U09ZR4DpNiLq7DqpwhocWm3SRScIZ+3gHfaMsfVOjE7eLqW7yl2dvye7PdhfDJdtNUjUezUWDoUdiKijeCO3oUl+xcibOAqal8o/0CofYpqXyj/QKFvcJohrReWP1bVVsrdaPfY/VtVZW4eqinLiNslZOSRgkMg8ErJNee7VmT8th+8tek8UrIde27Vkf42H7y0dJ/eUu9EF17KXcc2Fyjc5JzlGXL1M5s+5oro5NpXpG3CIKqOme6J8vKSMLh4Nt1h517waiMVdlpFR/wDrv/FfI1KN5TWxE35HP9jV1DT0ILQSFx2u6vdWlz1dGWFhPgvia1laU6tPaku0w7R/UJTw4rHUY9i4radjg7m1PEYxJ2OcSTbsGfSt5o4BDC1rWhrWgAACwAGQCljow3gpyzYYuTvdRr3klKtLOP72GtRt4UliCM21y6RVOE6BtwvD5TFXYxMKCN4NixhF5Hd3d/MuVMUqmVFaIqYbNJTjkYGDg0cfOTvPnW869Z5P9qtHowTsx0dbM30w0BZFq0wLCtJta2B4FjcxioKqfYls7ZMlmlwZfhtEBvTv3LuOj0adtYde12OT+WV5LzMTUXKpX6tfBeX3PO0EDKnF6SmlBMcs8cbgN25zwD9RX6EYno5glXoNUaNy4bT+5ZpnQClDAGNaG2GyOBGYPAi6+VT6rdXFNyXI6FYE10RBY40jC4EbwbkXv2r1zmtc0tcAQRYg8VyWu69HUJU3STjs5+nLuNOxsXbqSm08n5rAGwzK+jhE7OdOoKl3/C1dopP3T8F47Qbey67mqNU+rOppZIH6EYGGvbskxUrWOHmc2xB7QuJNMsJo9H9YWN4LhlSailoaySGGUm5LWncCeJGRPSF3Gla5R1Vypwi01v3mLc2U7XEpPOTq/VHpPU6RauKZ2ISF+I0L3UFU45ufHuDj52lp891oTXXCwvUTM8YhpXDfwOd08tv3nRHa+wLcoyNkLznWKMaN5UhHhnP/AFJ/U6iym6lGMn/cbiS5U9KffH+gVBu6FNS25V/oFZjZaa3DKwe+x+raq1irVWPfWeraq9lahwRQlxGoJ9uxL2IxiF+RWQ6+d2rA/wAbB95bC8eCdyyXXpRz1OqmpfBGXinqIZ5LcGAkE+zaC0NJaV5Sz7y8yC59lLuOXiVGSk4qMlerHNmlajDfXBCPkU/2NXWVM0cmFyjqEppp9bDqhjCYqehlMjuDdota35z9i6wpwdhec9Kn/m7vdX1Og0xfpfMnDVHKLtU9tyY8XC5jJqpGIa88OIw3B9IdgmKgqjDUkcIZm7JPsIHzrmyqp5sOxKSnLi2SB9g5psd28OB+YgruHSHCKTGMGqsMr4RLTVMZilYeLT/fiO1coaYaH12B4wMFxJwE7Bs0Fc/wY62IZMccmyNy3/gV3vRbUYOn6NN71w7uPg85+D+DMHVrZqXWrg/MOE61dZHutQUztN8ZdCaiJha+YOu3bAIJIudy7qqHFlFK8OsQxxB6Ny/N6eCelqHQVET4ZW5seNkhaZUa/tYtVoMdGZa2ks6LkH4gITzl7LWILr2vbdtWv7d6n17o/K9lSlaqMcZz2ccb93Egsb9UVJVW3yPPza1tZNRTPgm04xp0b27LgJ9m4PaACPYvNYdSmuxaGBxs1ztqRx+C0b3E+y6hpqWerqG09JC+WQ5NYL2H9gveaE6E1GkmKOwiieTT3AxTEY97I2XvyEZ4uPE/2G/frSt7KnKaSiu3CS8vDnwKVONSvJR3s2fUdh8keh9ZjksZY7F619TGD1TfAZ9hK2GPxQvjYPQQUNBBSUsLYYIWNjjjbk1oFgB7F9tm4LyC+ufSa863DL8OzwO2tqPVU4w5Drqel8q/0CoLqeltyr/VlU2SyW4NWPfGegFXsrNSLiJ+YLAq6tw4GdLiCyVkUkQIxzbhfJxKijqqaSCaJssUjSx7Hi7XNIsQRxC+zwUb4w7MJ08bxYOeMb1A4bPiT5sIxieghcb83kh5YM7GuuDbz3XzY/0enOkHKaUu2eOzR7/reuj5KRrj4qYKJoOS149IL+MdlVPBfYr+g0W87PmeQ0F0FwfQzCXUWFRPLpCHT1EpvJM4ZXIyA4AbgvdQss1NjgDeCnDbblj1q0603Oo8tl6nBQWIrcI3SsijkoGydIqzwh7TuXl9IdGsMx7C5MOxahiq6Z+8skGR6Qcwe0L2BF1DJAHDJKFSUGpReGh3BSWGc7YzqYr4rswPGIKmlHiUeMQ8qGDobI3eB7F50aoNK+Vt7h6OD981cpHdXT8lEHHJRe57b5LcpdJb2nHZyn3r7Y8SjLSqEnnGDC8G1L1MoazSHGGClzdQYTFyDH9jnnwitfwLAKDB8OioMNo4qWliFmRRNsB+J7TvX2o6JreCtMiDeCzb3U7i79tLK5cF/wAXnxLtvZ06PqIUMQY3JToAWRWcXEhKxSeVf6BVdWKUb5ndEZSBmsIkA5WiLfhRm48xVdSxSGKUPG8ZEdITpogxwczfG7e0q0tzwZjINyVgnJIsgjbBKyclxSbEhhaEtkWTkiELZIhoACSKRQMkQLJdKKHBCyRASOaIzQQskQ0gFAtF04IJiRAsEUkDkhDSEShvKICRPQhJEhWKtRjYw9zjnK6w8wUMETp5gxvtPQFPM9r5AGeI0bLUdOOWVrmeysEamhla1pilF4z9XaoUlaayZ5LLCYxtNO0w5OCiUkUz4j4Ju05tORUhNNJv3xH5wmy1xFjkV0lNzcHxZoz7UubO+PH3knJCSZCgclPzZ/x4+8gaZ1vKRd5C5INIg4pKfmzusi7yXNX9ZF3kLaJEQIHIKxzV/WRd5Dmr7eUi7yFtBpkAyKHBWOav6yLvIc1f1kXeQthpor8CgrHNH9ZF3kuaP6yLvJmyRSRXQKsc0f1kXeS5pc+FUQt/mQsNTjzK/BPhgknfssHnJyCsCOkYLue6U9AFgk+Zz27DQGM+K1FGm5ATuYx4Bc5kURggNwfHf8b/ACUSSSsxiorCKE5uTyz/2Q==";
 
   // js/pdf-metrics.js
   var HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 761, 556, 0, 222, 556, 333, 1e3, 556, 556, 333, 1e3, 667, 333, 1e3, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1e3, 333, 1e3, 500, 333, 944, 0, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1e3, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500];
@@ -4853,21 +5076,25 @@ Public License instead of this License.  But first, please read
   var H = 842;
   var M = 36;
   var CW = W2 - 2 * M;
-  var FOOTER = 28;
-  var hex = (n) => [n >> 16 & 255, n >> 8 & 255, n & 255];
-  var INK = hex(1581624);
-  var MUTED = hex(5989753);
-  var ACCENT = hex(3825608);
-  var GREEN = hex(1798993);
-  var RED = hex(11549263);
-  var CARD = hex(15988477);
-  var LINE = hex(14541806);
-  var TRACK = hex(15133685);
-  var WHITE = hex(16777215);
-  var ZEBRA = hex(16317182);
-  var SERIES = [3825608, 14711343, 1810039, 11549263, 8085961, 2792885, 12884506, 9080729].map(hex);
-  var PDF_SERIES = [3825608, 14711343, 1810039, 11549263, 8085961, 2792885, 12884506, 9080729].map((n) => "#" + n.toString(16).toUpperCase().padStart(6, "0"));
-  var over = (a, fg, bg) => fg.map((c, i) => Math.round(c * a + bg[i] * (1 - a)));
+  var BOTTOM = H - 48;
+  var IN = 15;
+  var hex2 = (n3) => [n3 >> 16 & 255, n3 >> 8 & 255, n3 & 255];
+  var INK = hex2(1581624);
+  var MUTED = hex2(5660794);
+  var SOFT = hex2(4410470);
+  var ACCENT = hex2(3825608);
+  var GREEN = hex2(1202750);
+  var RED = hex2(9839674);
+  var PANEL = hex2(16054012);
+  var LINE = hex2(14475755);
+  var TRACK = hex2(14673393);
+  var WHITE = hex2(16777215);
+  var BAR_GREEN = hex2(1798993);
+  var BAR_RED = hex2(11351884);
+  var AMBER = hex2(10768136);
+  var WASH = { accent: hex2(14411262), inc: hex2(14086114), exp: hex2(16507365), card: hex2(15129851), goal: hex2(16377802), neutral: hex2(15002099) };
+  var TONE = { accent: ACCENT, inc: BAR_GREEN, exp: BAR_RED, card: hex2(7620304), goal: AMBER, neutral: MUTED };
+  var BARS = [5995488, 4103796, 9134808, 13928763, 13656698, 4035752, 12092696, 11558840, 7313980, 12871743].map(hex2);
   var CP1252 = {
     8364: 128,
     8218: 130,
@@ -4922,6 +5149,7 @@ Public License instead of this License.  But first, please read
     const r = Math.round(v * 100) / 100;
     return Object.is(r, -0) ? "0" : String(r);
   };
+  var n4 = (v) => String(Math.round(v * 1e5) / 1e5);
   var rgb = (c, op) => `${n2(c[0] / 255)} ${n2(c[1] / 255)} ${n2(c[2] / 255)} ${op}`;
   var Pen = class {
     constructor(total, r, draw) {
@@ -4939,17 +5167,20 @@ Public License instead of this License.  But first, please read
       this.finishPage();
       this.pages++;
       this.ops = [];
-      if (this.pages === 1) this.y = 0;
-      else {
-        this.text(`Finan+ · Relatório financeiro · ${brDate(this.r.from)} a ${brDate(this.r.to)}`, M, M + 4, 8, MUTED);
-        this.line(M, M + 12, W2 - M, M + 12);
-        this.y = M + 26;
+      if (this.pages === 1) {
+        this.y = 30;
+        return;
       }
+      this.logo(M, 30, 18);
+      this.text("Finan+", M + 24, 43, 10.5, INK, { bold: true });
+      this.text("Relatório financeiro", M + 63, 43, 10.5, MUTED);
+      this.text(`${brDate(this.r.from)} a ${brDate(this.r.to)}`, W2 - M, 43, 10.5, MUTED, { align: "right" });
+      this.y = 62;
     }
     finishPage() {
       if (this.pages === 0 || !this.ops) return;
-      this.text("Gerado no navegador pelo Finan+ · os dados não saem do aparelho", M, H - 18, 7.5, MUTED);
-      this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W2 - M, H - 18, 7.5, MUTED, { align: "right" });
+      this.text("Gerado no navegador pelo Finan+ · os dados não saem do aparelho", M, H - 24, 8.5, MUTED);
+      this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W2 - M, H - 24, 8.5, MUTED, { align: "right" });
       this.out.push(this.ops.join("\n"));
       this.ops = null;
     }
@@ -4958,7 +5189,7 @@ Public License instead of this License.  But first, please read
     }
     /** garante espaço vertical h; senão, nova página */
     need(h) {
-      if (this.pages === 0 || this.y + h > H - M - FOOTER) this.newPage();
+      if (this.pages === 0 || this.y + h > BOTTOM) this.newPage();
     }
     font(size, bold) {
       this.size = size;
@@ -4978,24 +5209,66 @@ Public License instead of this License.  But first, please read
       const s = o.maxW > 0 ? this.fit(t, o.maxW) : t;
       if (!this.draw) return;
       const w = this.measure(s), xx = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
-      this.ops.push(`BT ${rgb(color, "rg")} /${o.bold ? "F2" : "F1"} ${n2(size)} Tf ${n2(xx)} ${n2(H - base2)} Td ${pdfStr(winAnsi(s))} Tj ET`);
+      this.ops.push(`BT ${rgb(color, "rg")} /${o.bold ? "F2" : "F1"} ${n2(size)} Tf ${o.track ? n2(o.track) + " Tc " : ""}${n2(xx)} ${n2(H - base2)} Td ${pdfStr(winAnsi(s))} Tj ${o.track ? "0 Tc " : ""}ET`);
+    }
+    /** número gigante: a letra diminui quando o valor é longo. Devolve o tamanho usado. */
+    giant(t, x, base2, max, color, size = 57) {
+      this.font(size, true);
+      const w = this.measure(t) - 0.03 * size * [...t].length, z = w > max ? size * max / w : size;
+      this.text(t, x, base2, z, color, { bold: true, track: -0.03 * z });
+      return z;
+    }
+    /** retângulo branco (ou escuro, no trilho) translúcido sobre o fundo colorido */
+    veil(x, y0, w, h, radius, dark = false) {
+      if (!this.draw) return;
+      this.ops.push(`q /${dark ? "A12" : "A66"} gs`);
+      this.rect(x, y0, w, h, dark ? INK : WHITE, radius);
+      this.ops.push("Q");
+    }
+    /** fundo na cor do assunto, no topo da página: 'inicio' ou 'verde' */
+    ground(name) {
+      if (this.draw) this.ops.push(`/${GROUND_PDF[name].id} sh`);
+    }
+    logo(x, y0, size) {
+      if (!this.draw) return;
+      this.ops.push(`q ${this.path(x, y0, size, size, size * 0.24)} W n ${n2(size)} 0 0 ${n2(size)} ${n2(x)} ${n2(H - y0 - size)} cm /Logo Do Q`);
+    }
+    icon(name, x, y0, size, color, fill = true) {
+      if (!this.draw) return;
+      const svg = (fill ? FILL[name] : null) ?? ICONS[name] ?? ICONS["more-horiz"];
+      this.ops.push(`q ${rgb(color, "rg")} ${n4(size / 256)} 0 0 ${n4(-size / 256)} ${n2(x)} ${n2(H - y0)} cm ${svgToPdf(svg)} f Q`);
+    }
+    /** bolinha com o ícone cheio no meio */
+    dot(name, x, y0, d, color, wash) {
+      this.rect(x, y0, d, d, wash, d / 2);
+      this.icon(name, x + d * 0.24, y0 + d * 0.24, d * 0.52, color);
+    }
+    bar(x, y0, w, h, pct3, color, track = TRACK) {
+      if (track) this.rect(x, y0, w, h, track, h / 2);
+      else this.veil(x, y0, w, h, h / 2, true);
+      if (pct3 > 0) this.rect(x, y0, Math.max(h, w * Math.min(100, pct3) / 100), h, color, h / 2);
+    }
+    chip(t, right, base2, size, color, wash) {
+      this.font(size, true);
+      const w = this.measure(t) + size * 1.6;
+      this.rect(right - w, base2 - size * 1.12, w, size * 1.6, wash, size * 0.8);
+      this.text(t, right - w / 2, base2, size, color, { bold: true, align: "center" });
     }
     rect(x, y0, w, h, color, radius = 0) {
       if (!this.draw || w <= 0 || h <= 0) return;
-      const r = Math.min(radius, w / 2, h / 2);
-      const X = x, Y = H - y0 - h;
-      if (r <= 0) {
-        this.ops.push(`${rgb(color, "rg")} ${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re f`);
-        return;
-      }
+      this.ops.push(`${rgb(color, "rg")} ${this.path(x, y0, w, h, radius)} f`);
+    }
+    path(x, y0, w, h, radius = 0) {
+      const r = Math.min(radius, w / 2, h / 2), X = x, Y = H - y0 - h;
+      if (r <= 0) return `${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re`;
       const k = r * 0.5523;
-      this.ops.push(`${rgb(color, "rg")} ${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l ${n2(X + w - r + k)} ${n2(Y)} ${n2(X + w)} ${n2(Y + r - k)} ${n2(X + w)} ${n2(Y + r)} c ${n2(X + w)} ${n2(Y + h - r)} l ${n2(X + w)} ${n2(Y + h - r + k)} ${n2(X + w - r + k)} ${n2(Y + h)} ${n2(X + w - r)} ${n2(Y + h)} c ${n2(X + r)} ${n2(Y + h)} l ${n2(X + r - k)} ${n2(Y + h)} ${n2(X)} ${n2(Y + h - r + k)} ${n2(X)} ${n2(Y + h - r)} c ${n2(X)} ${n2(Y + r)} l ${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c f`);
+      return `${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l ${n2(X + w - r + k)} ${n2(Y)} ${n2(X + w)} ${n2(Y + r - k)} ${n2(X + w)} ${n2(Y + r)} c ${n2(X + w)} ${n2(Y + h - r)} l ${n2(X + w)} ${n2(Y + h - r + k)} ${n2(X + w - r + k)} ${n2(Y + h)} ${n2(X + w - r)} ${n2(Y + h)} c ${n2(X + r)} ${n2(Y + h)} l ${n2(X + r - k)} ${n2(Y + h)} ${n2(X)} ${n2(Y + h - r + k)} ${n2(X)} ${n2(Y + h - r)} c ${n2(X)} ${n2(Y + r)} l ${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c h`;
     }
     line(x0, y0, x1, y1, color = LINE, w = 0.7) {
       if (!this.draw) return;
       this.ops.push(`${rgb(color, "RG")} ${n2(w)} w ${n2(x0)} ${n2(H - y0)} m ${n2(x1)} ${n2(H - y1)} l S`);
     }
-    /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso */
+    /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso e pontas redondas */
     arc(cx, cy, rad, start, sweep, color, width) {
       if (!this.draw || sweep <= 0) return;
       const segs = Math.ceil(sweep / 90), step = sweep / segs, P = (deg) => {
@@ -5013,332 +5286,304 @@ Public License instead of this License.  But first, please read
         const c2 = [e[0] + k * Math.sin(a1), e[1] - k * Math.cos(a1)];
         parts.push(`${n2(c1[0])} ${n2(H - c1[1])} ${n2(c2[0])} ${n2(H - c2[1])} ${n2(e[0])} ${n2(H - e[1])} c`);
       }
-      this.ops.push(`${rgb(color, "RG")} ${n2(width)} w 0 J ${parts.join(" ")} S`);
+      this.ops.push(`${rgb(color, "RG")} ${n2(width)} w 1 J ${parts.join(" ")} S 0 J`);
+    }
+    ring(x, y0, d, width, pct3, color, track) {
+      const r = (d - width) / 2, c = d / 2;
+      this.arc(x + c, y0 + c, r, 0, 360, track, width);
+      if (pct3 > 0) this.arc(x + c, y0 + c, r, -90, 360 * Math.min(100, pct3) / 100, color, width);
     }
   };
   var money2 = (c) => Money.format(c);
   var pct2 = (v) => String(Math.round(v * 10) / 10).replace(".", ",") + "%";
-  var changeText = (v, label) => v == null ? "sem base no período anterior" : (v >= 0 ? "+" : "−") + pct2(Math.abs(v)) + ` vs. ${label}`;
-  var chg = (cur, prev) => prev > 0 ? (cur - prev) * 100 / prev : null;
+  var changeText = (cur, prev) => {
+    if (!(prev > 0)) return "Sem base no período anterior";
+    const v = (cur - prev) * 100 / prev;
+    return Math.round(Math.abs(v) * 10) === 0 ? "Igual ao período anterior" : `${pct2(Math.abs(v))} a ${v > 0 ? "mais" : "menos"} que no período anterior`;
+  };
   var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  var count = (n3) => Words.count(n3, "lançamento", "lançamentos");
   function layout(pen, r, s, opt) {
     pen.newPage();
-    header(pen, r, opt.now);
-    kpis(pen, r);
-    section(pen, "Despesas por categoria", "Valores realizados. Média mensal comparada com o limite mensal definido em Meu dinheiro.", 160);
+    cover(pen, r, opt.now);
+    section(pen, "Para onde foi", "Despesas pagas no período, por categoria.");
     if (!r.expenseByCategory.length) note(pen, "Sem despesas realizadas no período.");
-    else {
-      donut(pen, r.expenseByCategory, r.expense);
-      categoryTable(pen, r.expenseByCategory, true);
-    }
-    section(pen, "Evolução mensal", r.months.length > 1 ? "Receitas e despesas realizadas por mês." : "Receitas e despesas realizadas no mês.", r.months.length > 1 ? 200 : 60);
+    else categories(pen, r.expenseByCategory, false);
+    section(pen, "Mês a mês", r.months.length > 1 ? "Receitas recebidas e despesas pagas em cada mês." : "Receitas recebidas e despesas pagas no mês.", r.months.length > 1 ? 240 : 60);
     if (r.months.length > 1) monthChart(pen, r);
     monthTable(pen, r);
-    section(pen, "Receitas por categoria", "Valores recebidos no período.");
+    section(pen, "De onde veio", "Receitas recebidas no período, por categoria.");
     if (!r.incomeByCategory.length) note(pen, "Sem receitas recebidas no período.");
-    else categoryTable(pen, r.incomeByCategory, false);
-    section(pen, "Maiores despesas", `As ${TOP} maiores despesas realizadas do período.`);
+    else categories(pen, r.incomeByCategory, true);
+    section(pen, "Maiores despesas", `As ${TOP} maiores despesas pagas do período.`, 100);
     if (!r.topExpenses.length) note(pen, "Sem despesas realizadas no período.");
     else topTable(pen, r.topExpenses);
-    section(pen, "Contas e metas", "Saldos e metas na data de hoje (não dependem do período).");
+    section(pen, "Contas e metas", "Saldos de hoje. Não dependem do período.");
     accountsAndGoals(pen, r);
     if (opt.includeTransactions) {
-      section(pen, "Lançamentos do período", `${Words.count(r.txs.length, "lançamento", "lançamentos")}, incluindo pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`);
+      section(pen, "Lançamentos", `${count(r.txs.length)}, incluindo os pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`, 90);
       if (!r.txs.length) note(pen, "Nenhum lançamento no período.");
-      else txTable(pen, r, s);
+      else txTables(pen, r, s);
     }
-    section(pen, "Como ler este relatório", "", 40);
-    for (const l of [
+    howTo(pen, [
       "Receitas e despesas consideram só o que foi pago ou recebido. O que está pendente aparece em “A receber” e “A pagar”.",
       "Compras no cartão contam na data da compra; o pagamento da fatura não é uma despesa nova.",
       `A comparação usa o período anterior com o mesmo número de dias (${brDate(r.prevFrom)} a ${brDate(r.prevTo)}).`,
-      "Média mensal = valor da categoria ÷ meses do período (meses incompletos contam pela fração de dias)."
-    ]) para(pen, `• ${l}`);
+      "Média por mês é o valor da categoria dividido pelos meses do período. Meses incompletos contam pela fração de dias."
+    ]);
   }
-  function header(pen, r, now) {
-    pen.rect(0, 0, W2, 112, ACCENT);
-    pen.text("FINAN+", M, 40, 10, over(0.8, WHITE, ACCENT), { bold: true });
-    pen.text("Relatório financeiro", M, 68, 24, WHITE, { bold: true });
-    pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, "dia", "dias")}`, M, 92, 12, WHITE);
+  function cover(pen, r, now) {
+    pen.ground("inicio");
     const d = now || /* @__PURE__ */ new Date();
     const ds = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-    pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W2 - M, 40, 9, over(0.87, WHITE, ACCENT), { align: "right" });
-    pen.y = 132;
-  }
-  function kpis(pen, r) {
-    pen.need(150);
-    const gap = 10, w3 = (CW - 2 * gap) / 3;
-    const big = [
-      ["Receitas", r.income, GREEN, changeText(chg(r.income, r.prevIncome), "período anterior")],
-      ["Despesas", r.expense, RED, changeText(chg(r.expense, r.prevExpense), "período anterior")],
-      ["Saldo do período", r.balance, r.balance < 0 ? RED : ACCENT, r.savingsRate != null ? `${pct2(r.savingsRate)} das receitas` : "sem receitas no período"]
-    ];
-    big.forEach(([t, v, c, sub], i) => {
-      const x = M + i * (w3 + gap);
-      pen.rect(x, pen.y, w3, 72, CARD, 12);
-      pen.text(t, x + 12, pen.y + 20, 9, MUTED);
-      pen.text(money2(v), x + 12, pen.y + 44, 16, c, { bold: true, maxW: w3 - 24 });
-      pen.text(sub, x + 12, pen.y + 61, 7.5, MUTED, { maxW: w3 - 24 });
+    pen.logo(M, 30, 33);
+    pen.text("Finan+", M + 42, 52, 15, INK, { bold: true });
+    pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W2 - M, 50, 9.5, SOFT, { align: "right" });
+    pen.text("Relatório financeiro", M + 3, 101, 23, INK, { bold: true });
+    pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, "dia", "dias")}`, M + 3, 120, 11, SOFT);
+    pen.text("Saldo do período", M + 3, 152, 12, INK, { bold: true });
+    pen.giant(money2(r.balance), M + 2, 209, CW - 6, r.balance < 0 ? RED : INK);
+    const rate = r.savingsRate;
+    pen.text(rate == null ? "Sem receitas no período." : r.balance < 0 ? "As despesas passaram das receitas." : `Sobraram ${pct2(rate)} do que entrou.`, M + 3, 233, 12, SOFT);
+    pen.y = 251;
+    const gap = 8, w2 = (CW - gap) / 2, w4 = (CW - 3 * gap) / 4;
+    [["Receitas", r.income, changeText(r.income, r.prevIncome), "arrow-upward", GREEN], ["Despesas", r.expense, changeText(r.expense, r.prevExpense), "arrow-downward", RED]].forEach(([l, v, sub, ic, c], i) => {
+      const x = M + i * (w2 + gap);
+      pen.veil(x, pen.y, w2, 72, 17);
+      pen.icon(ic, x + 12, pen.y + 10, 14, c, false);
+      pen.text(l, x + 31, pen.y + 21, 10.5, SOFT);
+      pen.text(money2(v), x + 12, pen.y + 43, 18, INK, { bold: true, maxW: w2 - 24 });
+      pen.text(sub, x + 12, pen.y + 60, 9.5, SOFT, { maxW: w2 - 24 });
     });
-    pen.y += 82;
+    pen.y += 72 + gap;
     if (r.carried != null && r.accumulated != null) {
-      pen.need(70);
-      const w2 = (CW - gap) / 2;
       [
-        ["Saldo anterior (meses anteriores)", r.carried, `Saldo das contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
-        ["Saldo acumulado", r.accumulated, `Saldo das contas em ${brDate(r.to)}, somando os meses anteriores`]
+        ["Saldo anterior", r.carried, `Contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
+        ["Saldo acumulado", r.accumulated, `Contas em ${brDate(r.to)}, somando os meses anteriores`]
       ].forEach(([l, v, sub], i) => {
         const x = M + i * (w2 + gap);
-        pen.rect(x, pen.y, w2, 58, CARD, 12);
-        pen.text(l, x + 12, pen.y + 18, 9, MUTED, { maxW: w2 - 24 });
-        pen.text(money2(v), x + 12, pen.y + 38, 14, v < 0 ? RED : ACCENT, { bold: true, maxW: w2 - 24 });
-        pen.text(sub, x + 12, pen.y + 51, 7.5, MUTED, { maxW: w2 - 24 });
+        pen.veil(x, pen.y, w2, 64, 17);
+        pen.text(l, x + 12, pen.y + 18, 9.5, SOFT);
+        pen.text(money2(v), x + 12, pen.y + 37, 15, v < 0 ? RED : INK, { bold: true, maxW: w2 - 24 });
+        pen.text(sub, x + 12, pen.y + 53, 9, SOFT, { maxW: w2 - 24 });
       });
-      pen.y += 68;
+      pen.y += 64 + gap;
     }
-    const w4 = (CW - 3 * gap) / 4;
-    [
-      ["A receber (pendente)", money2(r.pendingIncome)],
-      ["A pagar (pendente)", money2(r.pendingExpense)],
-      ["Média diária de gastos", money2(r.dailyAverage)],
-      ["Lançamentos", String(r.txs.length)]
-    ].forEach(([l, v], i) => {
+    [["A receber", money2(r.pendingIncome)], ["A pagar", money2(r.pendingExpense)], ["Média por dia", money2(r.dailyAverage)], ["Lançamentos", String(r.txs.length)]].forEach(([l, v], i) => {
       const x = M + i * (w4 + gap);
-      pen.rect(x, pen.y, w4, 48, CARD, 10);
-      pen.text(l, x + 10, pen.y + 17, 8, MUTED, { maxW: w4 - 20 });
-      pen.text(v, x + 10, pen.y + 36, 12, INK, { bold: true, maxW: w4 - 20 });
+      pen.veil(x, pen.y, w4, 50, 17);
+      pen.text(l, x + 12, pen.y + 19, 9.5, SOFT);
+      pen.text(v, x + 12, pen.y + 37, 13, INK, { bold: true, maxW: w4 - 20 });
     });
-    pen.y += 60;
+    pen.y += 54;
   }
   function section(pen, title, sub, keep = 60) {
-    pen.need(56 + keep);
-    pen.y += 12;
-    pen.text(title, M, pen.y + 14, 14, INK, { bold: true });
+    pen.need(52 + keep);
+    pen.y += 14;
+    pen.text(title, M + 3, pen.y + 16, 15.5, INK, { bold: true });
     pen.y += 22;
-    if (sub) para(pen, sub);
-    pen.y += 2;
+    if (sub) {
+      pen.text(sub, M + 3, pen.y + 10, 9.5, MUTED, { maxW: CW - 6 });
+      pen.y += 15;
+    }
+    pen.y += 7;
   }
   function note(pen, t) {
-    pen.need(20);
-    pen.text(t, M, pen.y + 12, 9.5, MUTED);
-    pen.y += 22;
+    pen.need(44);
+    pen.rect(M, pen.y, CW, 40, PANEL, 20);
+    pen.text(t, M + IN, pen.y + 24, 10.5, MUTED);
+    pen.y += 48;
   }
-  function para(pen, t) {
-    pen.font(8.5, false);
-    let line2 = "";
-    const flush = () => {
-      pen.need(13);
-      pen.text(line2, M, pen.y + 10, 8.5, MUTED);
-      pen.y += 13;
-    };
-    for (const w of t.split(" ")) {
-      const cand = line2 ? `${line2} ${w}` : w;
-      pen.font(8.5, false);
-      if (pen.measure(cand) > CW) {
-        flush();
-        line2 = w;
-      } else line2 = cand;
-    }
-    if (line2) flush();
-    pen.y += 3;
-  }
-  function donut(pen, rows, total) {
-    pen.need(160);
-    const rest = rows.slice(7);
-    const slices = rows.slice(0, 7).map((x) => [x.name, x.value]);
-    if (rest.length) slices.push([`Outras (${rest.length})`, rest.reduce((n, x) => n + x.value, 0)]);
-    const d = 130, cx = M + d / 2 + 6, cy = pen.y + d / 2 + 6, rad = d / 2 - 11;
-    let start = -90;
-    slices.forEach(([, v], i) => {
-      const sweep = total > 0 ? 360 * v / total : 0;
-      if (sweep > 0) pen.arc(cx, cy, rad, start, Math.max(sweep - 0.8, 0.5), SERIES[i % SERIES.length], 22);
-      start += sweep;
-    });
-    pen.text("Total", cx, cy - 4, 8, MUTED, { align: "center" });
-    pen.text(compact(total), cx, cy + 11, 11, INK, { bold: true, align: "center" });
-    const lx = M + d + 30;
-    let ly = pen.y + 14;
-    slices.forEach(([name, v], i) => {
-      pen.rect(lx, ly - 8, 9, 9, SERIES[i % SERIES.length], 2);
-      pen.text(name, lx + 16, ly, 9.5, INK, { maxW: 200 });
-      pen.text(money2(v), W2 - M - 52, ly, 9.5, INK, { bold: true, align: "right" });
-      pen.text(pct2(total > 0 ? v * 100 / total : 0), W2 - M, ly, 9, MUTED, { align: "right" });
-      ly += 16;
-    });
-    pen.y += Math.max(d + 16, ly - pen.y + 4);
-  }
-  function tableHeader(pen, cols3, rightFrom) {
-    pen.need(40);
-    pen.rect(M, pen.y, CW, 18, CARD, 4);
-    let x = M + 6;
-    cols3.forEach(([t, w], i) => {
-      if (i >= rightFrom) pen.text(t, x + w - 8, pen.y + 12.5, 8, MUTED, { bold: true, align: "right" });
-      else pen.text(t, x, pen.y + 12.5, 8, MUTED, { bold: true });
-      x += w;
-    });
-    pen.y += 22;
-  }
-  var rowBreak = (pen, h, cols3, right) => {
-    if (pen.y + h > H - M - FOOTER) {
-      pen.newPage();
-      tableHeader(pen, cols3, right);
-    }
-  };
-  function categoryTable(pen, rows, withLimit) {
-    const cols3 = withLimit ? [["Categoria", 128], ["", 92], ["%", 46], ["Lanç.", 38], ["Média/mês", 74], ["Limite/mês", 70], ["Valor", CW - 448]] : [["Categoria", 150], ["", 150], ["%", 50], ["Lanç.", 50], ["Valor", CW - 400]];
-    tableHeader(pen, cols3, 2);
-    rows.forEach((row2, i) => {
-      rowBreak(pen, 18, cols3, 2);
-      const base2 = pen.y + 11, color = SERIES[Math.min(i, 7) % SERIES.length];
-      let x = M + 6;
-      pen.text(row2.name, x, base2, 9, INK, { maxW: cols3[0][1] - 8 });
-      x += cols3[0][1];
-      pen.rect(x, pen.y + 5, cols3[1][1] - 10, 6, TRACK, 3);
-      pen.rect(x, pen.y + 5, Math.max(2, (cols3[1][1] - 10) * row2.percent / 100), 6, color, 3);
-      x += cols3[1][1];
-      pen.text(pct2(row2.percent), x + cols3[2][1] - 8, base2, 8.5, MUTED, { align: "right" });
-      x += cols3[2][1];
-      pen.text(String(row2.count), x + cols3[3][1] - 8, base2, 8.5, MUTED, { align: "right" });
-      x += cols3[3][1];
-      if (withLimit) {
-        pen.text(money2(row2.monthlyAverage), x + cols3[4][1] - 8, base2, 8.5, row2.overLimit ? RED : INK, { align: "right" });
-        x += cols3[4][1];
-        pen.text(
-          row2.monthlyLimit != null ? money2(row2.monthlyLimit) + (row2.overLimit ? " · acima" : "") : "—",
-          x + cols3[5][1] - 8,
-          base2,
-          8,
-          row2.overLimit ? RED : MUTED,
-          { align: "right", maxW: cols3[5][1] - 6 }
-        );
-        x += cols3[5][1];
+  function rowsPanel(pen, n3, rowH, row2, o = {}) {
+    const pad = o.pad ?? 6, headH = o.head?.h ?? 0;
+    for (let i = 0; i < n3; ) {
+      pen.need(2 * pad + headH + rowH * Math.min(2, n3 - i));
+      const bottom = o.bottom ?? BOTTOM, k = Math.max(1, Math.min(n3 - i, Math.floor((bottom - pen.y - 2 * pad - headH) / rowH)));
+      const y = pen.y;
+      pen.rect(M, y, CW, 2 * pad + headH + k * rowH, PANEL, Math.min(20, (2 * pad + headH + k * rowH) / 2));
+      if (headH) o.head.draw(y + pad, i > 0);
+      for (let j = 0; j < k; j++) {
+        const ry = y + pad + headH + j * rowH;
+        if (j || headH) pen.line(M + IN, ry, W2 - M - IN, ry);
+        row2(i + j, ry);
       }
-      pen.text(money2(row2.value), x + cols3.at(-1)[1] - 8, base2, 9, INK, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    });
-    pen.y += 6;
+      i += k;
+      pen.y = y + 2 * pad + headH + k * rowH + 9;
+      if (i < n3) pen.newPage();
+    }
   }
-  var monthLabel = (ym) => MONTHS[ymMonth(ym) - 1].slice(0, 3) + "/" + pad2(ymYear(ym) % 100);
+  var tableHead = (pen, cols3) => ({ h: 19, draw: (y) => cols3.forEach(([t, x, right]) => pen.text(t, x, y + 13, 8.8, MUTED, { bold: true, align: right ? "right" : "left" })) });
+  function categories(pen, rows, income) {
+    const colors = catColors(rows.map((x2) => x2.name)), max = rows[0].value;
+    const right = W2 - M - IN, x = M + IN + 41;
+    rowsPanel(pen, rows.length, 52, (i, y) => {
+      const c = rows[i], tone = income ? "inc" : catTone(c.name);
+      pen.dot(catIcon(c.name), M + IN, y + 11, 30, TONE[tone], WASH[tone]);
+      pen.text(c.name, x, y + 18, 11, INK, { bold: true, maxW: 220 });
+      pen.text(money2(c.value), right, y + 18, 11, INK, { bold: true, align: "right" });
+      pen.text(pct2(c.percent), right - 88, y + 18, 9.5, MUTED, { align: "right" });
+      pen.bar(x, y + 25, right - x, 6, c.value * 100 / max, income ? BAR_GREEN : BARS[+/\d+/.exec(colors.get(c.name))[0]]);
+      const sub = `${count(c.count)} · média de ${money2(c.monthlyAverage)} por mês`;
+      pen.text(sub, x, y + 43, 9, MUTED);
+      if (c.monthlyLimit != null) {
+        pen.font(9, false);
+        pen.text(` · limite de ${money2(c.monthlyLimit)}${c.overLimit ? ", acima" : ""}`, x + pen.measure(sub), y + 43, 9, c.overLimit ? RED : MUTED, { bold: true });
+      }
+    });
+  }
+  var shortMonth = (ym) => MONTHS[ymMonth(ym) - 1].slice(0, 3) + "/" + pad2(ymYear(ym) % 100);
   function monthChart(pen, r) {
-    const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150;
-    pen.need(ch + 40);
+    const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150, few = months.length <= 3, cut = r.months.length > months.length;
+    const h = ch + (cut ? 84 : 72);
+    pen.need(h);
     const max = Math.max(...months.map((m3) => Math.max(m3.income, m3.expense)));
     const step = niceStep(max), top = Math.max(step, Math.ceil(max / step) * step);
-    const left = M + 52, right = W2 - M, y0 = pen.y + 6, y1 = y0 + ch;
+    pen.rect(M, pen.y, CW, h, PANEL, 20);
+    const left = M + IN, right = W2 - M - IN, y0 = pen.y + 24, y1 = y0 + ch;
     for (let v = 0; v <= top; v += step) {
       const yy = y1 - ch * v / top;
       pen.line(left, yy, right, yy);
-      pen.text(compact(v), left - 6, yy + 3, 7.5, MUTED, { align: "right" });
+      pen.text(compact(v), left, yy - 4, 8.5, MUTED);
     }
-    const slot = (right - left) / months.length, bw = Math.min(14, slot * 0.32);
+    const x0 = left + 56, slot = (right - x0) / months.length, bw = Math.min(33, slot * 0.34), gap = few ? 22 : Math.min(4, slot * 0.08);
+    const column = (x, v, color, text) => {
+      const bh = ch * v / top;
+      if (bh <= 0) return;
+      pen.rect(x, y1 - bh, bw, bh, color, Math.min(10, bw * 0.3));
+      const foot = Math.min(10, bw * 0.3, bh / 2);
+      pen.rect(x, y1 - foot, bw, foot, color);
+      if (few) pen.text(money2(v), x + bw / 2, y1 - bh - 5, 8.5, text, { bold: true, align: "center" });
+    };
     months.forEach((m3, i) => {
-      const x = left + i * slot + slot / 2, hi = ch * m3.income / top, he = ch * m3.expense / top;
-      if (hi > 0) pen.rect(x - bw - 1, y1 - hi, bw, hi, GREEN, 2);
-      if (he > 0) pen.rect(x + 1, y1 - he, bw, he, RED, 2);
-      if (months.length <= 12 || i % 2 === 0) pen.text(monthLabel(m3.ym), x, y1 + 12, 7.5, MUTED, { align: "center" });
+      const x = x0 + i * slot + slot / 2;
+      column(x - bw - gap / 2, m3.income, BAR_GREEN, GREEN);
+      column(x + gap / 2, m3.expense, BAR_RED, RED);
+      if (months.length <= 12 || i % 2 === 0) pen.text(months.length <= 6 ? cap(MONTHS[ymMonth(m3.ym) - 1]) : shortMonth(m3.ym), x, y1 + 16, months.length <= 6 ? 10 : 7.5, INK, { align: "center" });
     });
-    pen.y = y1 + 22;
-    pen.rect(left, pen.y - 7, 8, 8, GREEN, 2);
-    pen.text("Receitas", left + 12, pen.y, 8, MUTED);
-    pen.rect(left + 70, pen.y - 7, 8, 8, RED, 2);
-    pen.text("Despesas", left + 82, pen.y, 8, MUTED);
-    if (r.months.length > months.length) pen.text(`Gráfico com os últimos ${months.length} meses do período; a tabela abaixo traz todos.`, right, pen.y, 7.5, MUTED, { align: "right" });
-    pen.y += 14;
+    const ly = y1 + 36;
+    pen.rect(left, ly - 7, 8, 8, BAR_GREEN, 4);
+    pen.text("Receitas", left + 12, ly, 9.5, MUTED);
+    pen.rect(left + 70, ly - 7, 8, 8, BAR_RED, 4);
+    pen.text("Despesas", left + 82, ly, 9.5, MUTED);
+    if (cut) pen.text(`O gráfico mostra os últimos ${months.length} meses. A tabela traz todos.`, left, ly + 13, 8.5, MUTED);
+    pen.y += h + 9;
   }
   function monthTable(pen, r) {
-    const acc = r.months.some((m3) => m3.accumulated != null);
-    const cols3 = acc ? [["Mês", 130], ["Receitas", 100], ["Despesas", 100], ["Saldo", 95], ["Acumulado", CW - 425]] : [["Mês", 160], ["Receitas", 120], ["Despesas", 120], ["Saldo", CW - 400]];
-    tableHeader(pen, cols3, 1);
-    for (const m3 of r.months) {
-      rowBreak(pen, 18, cols3, 1);
-      const base2 = pen.y + 11;
-      let x = M + 6;
-      pen.text(cap(brMonthYear(m3.ym)), x, base2, 9, INK);
-      x += cols3[0][1];
-      pen.text(money2(m3.income), x + cols3[1][1] - 8, base2, 9, GREEN, { align: "right" });
-      x += cols3[1][1];
-      pen.text(money2(m3.expense), x + cols3[2][1] - 8, base2, 9, RED, { align: "right" });
-      x += cols3[2][1];
-      pen.text(money2(m3.balance), x + cols3[3][1] - 8, base2, 9, m3.balance < 0 ? RED : INK, { bold: true, align: "right" });
-      if (acc && m3.accumulated != null) {
-        x += cols3[3][1];
-        pen.text(money2(m3.accumulated), x + cols3[4][1] - 8, base2, 9, m3.accumulated < 0 ? RED : ACCENT, { bold: true, align: "right" });
-      }
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    }
-    pen.y += 6;
+    const acc = r.months.some((m3) => m3.accumulated != null), R2 = W2 - M - IN, many = r.months.length > 1;
+    const xs = acc ? [R2 - 294, R2 - 196, R2 - 98, R2] : [R2 - 220, R2 - 110, R2];
+    const cols3 = [["Mês", M + IN], ["Receitas", xs[0], true], ["Despesas", xs[1], true], ["Saldo", xs[2], true], ...acc ? [["Acumulado", xs[3], true]] : []];
+    const rows = r.months.map((m3) => ({ name: cap(brMonthYear(m3.ym)), ...m3 }));
+    if (many) rows.push({ name: "Total", income: r.income, expense: r.expense, balance: r.balance, accumulated: null, total: true });
+    rowsPanel(pen, rows.length, 27, (i, y) => {
+      const m3 = rows[i], b = y + 17.5, bold = !!m3.total;
+      pen.text(m3.name, M + IN, b, 10.5, INK, { bold: true });
+      pen.text(money2(m3.income), xs[0], b, 10.5, GREEN, { bold, align: "right" });
+      pen.text(money2(m3.expense), xs[1], b, 10.5, RED, { bold, align: "right" });
+      pen.text(money2(m3.balance), xs[2], b, 10.5, m3.balance < 0 ? RED : INK, { bold: true, align: "right" });
+      if (acc && m3.accumulated != null) pen.text(money2(m3.accumulated), xs[3], b, 10.5, m3.accumulated < 0 ? RED : INK, { bold: true, align: "right" });
+    }, { head: tableHead(pen, cols3) });
   }
   function topTable(pen, list2) {
-    const cols3 = [["Data", 70], ["Descrição", 230], ["Categoria", 120], ["Valor", CW - 420]];
-    tableHeader(pen, cols3, 3);
-    for (const t of list2) {
-      rowBreak(pen, 18, cols3, 3);
-      const base2 = pen.y + 11;
-      let x = M + 6;
-      pen.text(brDate(t.date), x, base2, 8.5, MUTED);
-      x += cols3[0][1];
-      pen.text(t.desc, x, base2, 9, INK, { maxW: cols3[1][1] - 8 });
-      x += cols3[1][1];
-      pen.text(t.category, x, base2, 8.5, MUTED, { maxW: cols3[2][1] - 8 });
-      x += cols3[2][1];
-      pen.text(money2(t.value), x + cols3[3][1] - 8, base2, 9, RED, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
+    const x = [M + IN, M + 222, M + 325, W2 - M - IN];
+    rowsPanel(pen, list2.length, 29, (i, y) => {
+      const t = list2[i], b = y + 18.5;
+      pen.text(t.desc, x[0], b, 10.5, INK, { bold: true, maxW: 200 });
+      pen.text(t.category, x[1], b, 10.5, MUTED, { maxW: 97 });
+      pen.text(brDate(t.date), x[2], b, 10.5, MUTED);
+      pen.text(money2(t.value), x[3], b, 10.5, INK, { bold: true, align: "right" });
+    }, { head: tableHead(pen, [["Descrição", x[0]], ["Categoria", x[1]], ["Data", x[2]], ["Valor", x[3], true]]) });
+  }
+  function pairs(pen, items, h, draw) {
+    const gap = 8, w = (CW - gap) / 2;
+    for (let i = 0; i < items.length; i += 2) {
+      pen.need(h);
+      items.slice(i, i + 2).forEach((it, j) => draw(it, M + j * (w + gap), pen.y, w));
+      pen.y += h + gap;
     }
-    pen.y += 6;
   }
   function accountsAndGoals(pen, r) {
-    const cols3 = [["Conta", 300], ["Saldo atual", CW - 300]];
-    tableHeader(pen, cols3, 1);
-    for (const [name, bal] of r.accounts) {
-      rowBreak(pen, 18, cols3, 1);
-      pen.text(name, M + 6, pen.y + 11, 9, INK, { maxW: 290 });
-      pen.text(money2(bal), W2 - M - 8, pen.y + 11, 9, bal < 0 ? RED : INK, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    }
-    pen.y += 8;
+    pairs(pen, r.accounts, 58, ([name, bal], x, y, w) => {
+      pen.rect(x, y, w, 58, WASH.accent, 20);
+      pen.dot("account-balance", x + 13, y + 13, 32, ACCENT, WHITE);
+      pen.text(name, x + 56, y + 23, 10.5, SOFT, { maxW: w - 68 });
+      pen.text(money2(bal), x + 56, y + 42, 15, bal < 0 ? RED : INK, { bold: true, maxW: w - 68 });
+    });
     if (!r.goals.length) {
       note(pen, "Nenhuma meta cadastrada.");
       return;
     }
-    for (const g of r.goals) {
-      pen.need(34);
-      pen.text(g.name, M, pen.y + 11, 9.5, INK, { bold: true, maxW: 260 });
-      pen.text(`${money2(g.saved)} de ${money2(g.target)} · ${pct2(g.percent)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ""), W2 - M, pen.y + 11, 8.5, MUTED, { align: "right", maxW: 260 });
-      pen.rect(M, pen.y + 17, CW, 7, TRACK, 3.5);
-      pen.rect(M, pen.y + 17, Math.max(3, CW * g.percent / 100), 7, ACCENT, 3.5);
-      pen.y += 32;
+    pairs(pen, r.goals, 71, (g, x, y, w) => {
+      pen.rect(x, y, w, 71, WASH.goal, 20);
+      pen.ring(x + 13, y + 13, 45, 5, g.percent, AMBER, hex2(14667704));
+      pen.text(`${g.percent < 100 ? Math.min(99, Math.round(g.percent)) : 100}%`, x + 35.5, y + 39, 9.5, INK, { bold: true, align: "center" });
+      pen.text(g.name, x + 69, y + 22, 10.5, SOFT, { maxW: w - 81 });
+      pen.text(money2(g.saved), x + 69, y + 41, 15, INK, { bold: true, maxW: w - 81 });
+      pen.text(`de ${money2(g.target)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ""), x + 69, y + 57, 9.5, SOFT, { maxW: w - 81 });
+    });
+  }
+  function txTables(pen, r, s) {
+    const byMonth = /* @__PURE__ */ new Map();
+    for (const t of r.txs) {
+      const k = ymOf(t.date);
+      if (byMonth.has(k)) byMonth.get(k).push(t);
+      else byMonth.set(k, [t]);
+    }
+    const x = [M + 14, M + 53, M + 196, M + 291, M + 371, W2 - M - 14];
+    for (const [ym, list2] of byMonth) {
+      const balance = r.months.find((m3) => m3.ym === ym)?.balance ?? 0, cols3 = tableHead(pen, [["Data", x[0]], ["Descrição", x[1]], ["Categoria", x[2]], ["Conta ou cartão", x[3]], ["Situação", x[4]], ["Valor", x[5], true]]);
+      const head = { h: 36, draw: (y, more) => {
+        pen.text(cap(brMonthYear(ym)) + (more ? ", continuação" : ""), x[0], y + 13, 11, INK, { bold: true });
+        pen.text(`${count(list2.length)} · saldo de ${money2(balance)}`, x[5], y + 13, 9, MUTED, { align: "right" });
+        cols3.draw(y + 18);
+      } };
+      rowsPanel(pen, list2.length, 16.5, (i, y) => {
+        const t = list2[i], b = y + 11.5, payment = !isFlow(t);
+        const where = isCard(t) ? card(s, t.cardId)?.name ?? "" : account(s, t.accountId)?.name ?? "";
+        const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : isRefund(t) ? "Estorno" : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
+        pen.text(brDate(t.date).slice(0, 5), x[0], b, 9, MUTED);
+        pen.text(t.desc, x[1], b, 9, payment ? MUTED : INK, { bold: !payment, maxW: 138 });
+        pen.text(t.category, x[2], b, 9, MUTED, { maxW: 90 });
+        pen.text(where, x[3], b, 9, MUTED, { maxW: 75 });
+        if (!t.paid && !payment) {
+          pen.font(8.2, true);
+          pen.chip(status, x[4] + pen.measure(status) + 8.2 * 1.6 - 5, b, 8.2, ACCENT, WASH.accent);
+        } else pen.text(status, x[4], b, 9, MUTED, { maxW: 58 });
+        const plus = t.kind === "income" || isRefund(t);
+        pen.text((plus ? "+ " : "− ") + money2(Math.abs(t.value)), x[5], b, 9, payment ? MUTED : plus ? GREEN : INK, { bold: !payment, align: "right" });
+      }, { head });
     }
   }
-  function txTable(pen, r, s) {
-    const cols3 = [["Data", 58], ["Descrição", 150], ["Categoria", 90], ["Conta / cartão", 86], ["Situação", 62], ["Valor", CW - 446]];
-    tableHeader(pen, cols3, 5);
-    r.txs.forEach((t, i) => {
-      rowBreak(pen, 17, cols3, 5);
-      if (i % 2 === 1) pen.rect(M, pen.y, CW, 17, ZEBRA);
-      const base2 = pen.y + 11.5, payment = !isFlow(t);
-      let x = M + 6;
-      const where = isCard(t) ? "Cartão " + (card(s, t.cardId)?.name ?? "") : account(s, t.accountId)?.name ?? "";
-      const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : isRefund(t) ? "Estorno" : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
-      pen.text(brDate(t.date), x, base2, 8, MUTED);
-      x += cols3[0][1];
-      pen.text(t.desc, x, base2, 8.5, payment ? MUTED : INK, { maxW: cols3[1][1] - 8 });
-      x += cols3[1][1];
-      pen.text(t.category, x, base2, 8, MUTED, { maxW: cols3[2][1] - 8 });
-      x += cols3[2][1];
-      pen.text(where, x, base2, 8, MUTED, { maxW: cols3[3][1] - 8 });
-      x += cols3[3][1];
-      pen.text(status, x, base2, 8, !t.paid && !payment ? ACCENT : MUTED, { maxW: cols3[4][1] - 6 });
-      x += cols3[4][1];
-      const color = payment ? MUTED : t.kind === "income" || isRefund(t) ? GREEN : RED;
-      pen.text((t.kind === "income" || isRefund(t) ? "+ " : "− ") + money2(Math.abs(t.value)), x + cols3[5][1] - 8, base2, 8.5, color, { bold: !payment, align: "right" });
-      pen.y += 17;
-    });
-    pen.line(M, pen.y, W2 - M, pen.y);
+  function wrapText(s, max, size, bold = false) {
+    const lines = [];
+    for (const para of String(s).split("\n")) {
+      let cur = "";
+      for (const word of para.split(" ")) {
+        const next = cur ? `${cur} ${word}` : word;
+        if (textWidth(next, size, bold) <= max || !cur) cur = next;
+        else {
+          lines.push(cur);
+          cur = word;
+        }
+      }
+      lines.push(cur);
+    }
+    return lines;
+  }
+  function howTo(pen, items) {
+    const all = items.map((t) => wrapText(t, CW - 2 * IN - 12, 9.5)), h = 40 + all.reduce((n3, l) => n3 + l.length * 14, 0);
+    pen.need(h + 8);
     pen.y += 8;
+    pen.rect(M, pen.y, CW, h, WASH.accent, 20);
+    pen.text("Como ler este relatório", M + IN, pen.y + 22, 12, INK, { bold: true });
+    let y = pen.y + 40;
+    for (const lines of all) {
+      pen.text("•", M + IN, y, 9.5, SOFT);
+      for (const l of lines) {
+        pen.text(l, M + IN + 12, y, 9.5, SOFT);
+        y += 14;
+      }
+    }
+    pen.y += h;
   }
   var pdfDate = (d) => `D:${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
   function assemble(pages, info) {
@@ -5350,6 +5595,21 @@ Public License instead of this License.  But first, please read
     const catalog = add(null), pagesId = add(null);
     const f1 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const f2 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const uses = (k) => pages.some((p) => p.includes(k));
+    const a66 = add("<< /Type /ExtGState /ca 0.66 >>"), a12 = add("<< /Type /ExtGState /ca 0.12 >>");
+    const shades = Object.values(GROUND_PDF).filter((g) => uses(`/${g.id} sh`)).map((g) => {
+      const m3 = groundMesh(g, W2, H);
+      return `/${g.id} ${add(`<< ${m3.dict} /Length ${m3.data.length} >>
+stream
+${m3.data}
+endstream`)} 0 R`;
+    });
+    const jpeg = atob(LOGO_JPEG);
+    const logo = add(`<< /Type /XObject /Subtype /Image /Width ${LOGO_SIZE} /Height ${LOGO_SIZE} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>
+stream
+${jpeg}
+endstream`);
+    const res = `<< /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> /ExtGState << /A66 ${a66} 0 R /A12 ${a12} 0 R >> /XObject << /Logo ${logo} 0 R >>${shades.length ? ` /Shading << ${shades.join(" ")} >>` : ""} >>`;
     const kids = [];
     for (const content of pages) {
       const bytes2 = content.length;
@@ -5357,7 +5617,7 @@ Public License instead of this License.  But first, please read
 stream
 ${content}
 endstream`);
-      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W2} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`));
+      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W2} ${H}] /Resources ${res} /Contents ${c} 0 R >>`));
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
@@ -5388,10 +5648,10 @@ ${xref}
   }
   function renderPdf(r, s, opt = {}) {
     const o = { includeTransactions: opt.includeTransactions !== false, now: opt.now || /* @__PURE__ */ new Date() };
-    const count = new Pen(0, r, false);
-    layout(count, r, s, o);
-    count.finish();
-    const pen = new Pen(count.pages, r, true);
+    const count2 = new Pen(0, r, false);
+    layout(count2, r, s, o);
+    count2.finish();
+    const pen = new Pen(count2.pages, r, true);
     layout(pen, r, s, o);
     pen.finish();
     const bytes = assemble(pen.out, { title: `Relatório financeiro ${brDate(r.from)} a ${brDate(r.to)}`, producer: `Finan+ web ${opt.appVersion || ""}`.trim(), now: o.now });
@@ -5480,7 +5740,7 @@ ${xref}
     ${field("Ou cole o código do boleto ou o Pix copia e cola", `<textarea name="code" rows="2" maxlength="600" autocomplete="off" spellcheck="false"></textarea>`)}
     <div class="sheetActions single">${btn("Ler código", { submit: true })}</div>
     ${privacy()}</form>`;
-    const d = openSheet({ title: "Ler fatura ou boleto", subtitle: "O valor e o vencimento saem do PDF ou do código. Você confere antes de salvar.", body });
+    const d = openSheet({ ground: "gray", title: "Ler fatura ou boleto", subtitle: "O valor e o vencimento saem do PDF ou do código. Você confere antes de salvar.", body });
     const f2 = d.querySelector("#billForm");
     if (f2.cardId) f2.cardId.onchange = () => {
       st2.cardId = f2.cardId.value;
@@ -5502,7 +5762,7 @@ ${xref}
     };
   }
   function busySheet() {
-    openSheet({ title: "Ler fatura ou boleto", body: `<p class="billBusy" role="status"><span class="spinner" aria-hidden="true"></span>Lendo a fatura…</p>` });
+    openSheet({ ground: "gray", title: "Ler fatura ou boleto", body: `<p class="billBusy" role="status"><span class="spinner" aria-hidden="true"></span>Lendo a fatura…</p>` });
   }
   async function openPdf(st2, password, fromVault) {
     busySheet();
@@ -5550,7 +5810,7 @@ ${xref}
     <p class="formError" role="alert"${error ? "" : " hidden"}>${esc(error || "")}</p>
     ${remember ? check("remember", `Lembrar a senha para ${c.name}`, !!st2.remember, { sub: "Fica cifrada só neste aparelho e não vai para o backup. Para esquecer, desmarque aqui ou use “Esquecer senha” no cartão." }) : ""}
     <div class="sheetActions">${btn("Voltar", { act: "back" })}${btn("Abrir", { submit: true, cls: "primary" })}</div></form>`;
-    const d = openSheet({ title: "Ler fatura ou boleto", body });
+    const d = openSheet({ ground: "gray", title: "Ler fatura ou boleto", body });
     const f2 = d.querySelector("#pwForm");
     setTimeout(() => f2.pw.focus(), 0);
     d.querySelector('[data-act="back"]').onclick = () => {
@@ -5590,7 +5850,7 @@ ${xref}
       <p class="billFrom" id="pendHint"></p>
       <div class="sheetActions">${btn("Ler outra", { act: "again" })}${btn("Salvar como conta a pagar", { submit: true, cls: "primary", id: "saveBill" })}</div>`}
     </form>`;
-    const d = openSheet({ title: "Ler fatura ou boleto", subtitle: "Confira e ajuste antes de salvar.", body });
+    const d = openSheet({ ground: "gray", title: "Ler fatura ou boleto", subtitle: "Confira e ajuste antes de salvar.", body });
     const f2 = d.querySelector("#billRes");
     if (c) {
       const cmp8 = d.querySelector("#cmp"), acts = d.querySelector("#cardActs");
@@ -5695,7 +5955,7 @@ ${xref}
     person: (e, id) => e.people.find((p) => p.id === id) ?? null,
     payer: (e) => Shared.person(e, e.payerId),
     /** partes iguais: reaproveita a divisão das parcelas (o resto dos centavos fica com o primeiro) */
-    equalShares: (total, n) => n <= 0 ? [] : Finance.splitInstallments(total, n),
+    equalShares: (total, n3) => n3 <= 0 ? [] : Finance.splitInstallments(total, n3),
     /**
      * Resumo: { people: [{ person, isPayer, owed, paid, remaining, state }], toReceive (o que os outros devem a quem
      * pagou), received, pending, state } — state do participante: NONE | PAID | PARTIAL | PENDING; da despesa:
@@ -5710,8 +5970,8 @@ ${xref}
         const state2 = isPayer || owed === 0 ? "NONE" : remaining === 0 ? "PAID" : paid > 0 ? "PARTIAL" : "PENDING";
         return { person: p, isPayer, owed, paid, remaining, state: state2 };
       });
-      const toReceive = people.reduce((n, x) => n + x.owed, 0);
-      const received = people.reduce((n, x) => n + Math.min(x.paid, x.owed), 0);
+      const toReceive = people.reduce((n3, x) => n3 + x.owed, 0);
+      const received = people.reduce((n3, x) => n3 + Math.min(x.paid, x.owed), 0);
       const pending2 = Math.max(0, toReceive - received);
       const state = toReceive === 0 || pending2 === 0 ? "SETTLED" : received > 0 ? "PARTIAL" : "OPEN";
       return { people, toReceive, received, pending: pending2, state };
@@ -5859,187 +6119,156 @@ ${xref}
   };
 
   // js/sharedpdf.js
-  var W3 = 595;
-  var H2 = 842;
-  var M2 = 40;
-  var CW2 = W3 - 2 * M2;
-  var BOTTOM = H2 - 48;
   var m = (c) => Money.format(c);
+  var R = W2 - M - 15;
+  var L = M + 15;
   var stamp = (d) => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  var TONES2 = ["accent", "card", "inc", "goal"];
   var SharedPen = class extends Pen {
-    constructor(o) {
-      super(0, null, true);
+    constructor(o, total, draw) {
+      super(total, null, draw);
       this.o = o;
     }
     newPage() {
       this.finishPage();
       this.pages++;
       this.ops = [];
-      this.y = M2;
+      const first = this.pages === 1, size = first ? 33 : 18;
+      if (first) this.ground("verde");
+      this.logo(M, 30, size);
+      this.text("Finan+", M + size * 1.28, first ? 52 : 43, first ? 15 : 10.5, INK, { bold: true });
+      this.text("Comprovante de despesa compartilhada", W2 - M, first ? 50 : 43, 10.5, SOFT, { align: "right" });
+      this.y = first ? 78 : 62;
     }
     finishPage() {
       if (this.pages === 0 || !this.ops) return;
-      this.text(`Gerado pelo Finan+${this.o.appVersion ? " web " + this.o.appVersion : ""} em ${stamp(this.o.now)} · página ${this.pages}`, M2, H2 - 24, 8, MUTED);
+      this.text(`Gerado pelo Finan+${this.o.appVersion ? " web " + this.o.appVersion : ""} em ${stamp(this.o.now)}`, M, H - 24, 8.5, MUTED);
+      this.text(`Página ${this.pages} de ${this.total || this.pages}`, W2 - M, H - 24, 8.5, MUTED, { align: "right" });
       this.out.push(this.ops.join("\n"));
       this.ops = null;
     }
-    /** garante [h] pontos livres na página (senão começa outra) */
-    need(h) {
-      if (!this.ops || this.y + h > BOTTOM) this.newPage();
-    }
-    box(top, h, color) {
-      this.rect(M2, top, CW2, h, color, 10);
-    }
-    rule(at) {
-      this.line(M2, at, W3 - M2, at, LINE, 0.8);
-    }
   };
-  function wrapText(s, max, size, bold = false) {
-    const lines = [];
-    for (const para2 of String(s).split("\n")) {
-      let cur = "";
-      for (const word of para2.split(" ")) {
-        const next = cur ? `${cur} ${word}` : word;
-        if (textWidth(next, size, bold) <= max || !cur) cur = next;
-        else {
-          lines.push(cur);
-          cur = word;
-        }
-      }
-      lines.push(cur);
-    }
-    return lines;
+  function heading(p, t, keep) {
+    p.need(34 + keep);
+    p.y += 10;
+    p.text(t, M + 3, p.y + 14, 15.5, INK, { bold: true });
+    p.y += 24;
   }
   function layout2(p, e) {
-    const st2 = Shared.summary(e), payer = Shared.payer(e);
+    const st2 = Shared.summary(e), payer = Shared.payer(e), open = st2.pending > 0;
     p.newPage();
-    p.text("COMPROVANTE DE DESPESA COMPARTILHADA", M2, p.y + 10, 9, ACCENT, { bold: true });
-    p.y += 34;
-    for (const line2 of wrapText(e.name, CW2, 22, true)) {
-      p.text(line2, M2, p.y, 22, INK, { bold: true });
+    p.y += 22;
+    for (const line2 of wrapText(e.name, CW - 6, 23, true)) {
+      p.text(line2, M + 3, p.y, 23, INK, { bold: true, maxW: CW - 6 });
       p.y += 26;
     }
-    p.text(`Data da despesa: ${brDate(e.date)}`, M2, p.y, 11, MUTED);
-    p.y += 22;
-    const top = p.y, col = CW2 / 3;
-    p.box(top, 92, CARD);
-    const stat = (i, label, value) => {
-      const x = M2 + 14 + i * col;
-      p.text(label, x, top + 24, 9, MUTED);
-      p.text(value, x, top + 44, 15, INK, { bold: true, maxW: col - 20 });
-    };
-    stat(0, "Valor total", m(e.total));
-    stat(1, "Pago por", payer?.name ?? "—");
-    stat(2, "Divisão", e.split === SPLIT.EQUAL ? `Igual (${e.people.length})` : "Personalizada");
-    p.text(`Recebido: ${m(st2.received)}`, M2 + 14, top + 72, 11, GREEN, { bold: true, maxW: col - 20 });
-    p.text(`Pendente: ${m(st2.pending)}`, M2 + 14 + col, top + 72, 11, st2.pending > 0 ? RED : GREEN, { bold: true, maxW: col - 20 });
-    p.text(`Situação: ${SHARED_STATE[st2.state]}`, M2 + 14 + 2 * col, top + 72, 11, INK, { bold: true, maxW: col - 20 });
-    p.y = top + 92 + 24;
-    p.text("Participantes", M2, p.y, 13, INK, { bold: true });
-    p.y += 16;
-    const cols3 = [M2, M2 + 200, M2 + 290, M2 + 380, W3 - M2];
-    const header2 = () => {
-      p.text("Nome", cols3[0], p.y, 9, MUTED, { bold: true });
-      p.text("Parte", cols3[2] - 8, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Devolveu", cols3[3] - 8, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Falta", cols3[4] - 92, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Situação", cols3[4], p.y, 9, MUTED, { bold: true, align: "right" });
-      p.y += 6;
-      p.rule(p.y);
-      p.y += 14;
-    };
-    header2();
-    for (const ps of st2.people) {
-      if (p.y + 20 > BOTTOM) {
-        p.newPage();
-        header2();
-      }
-      p.text(ps.person.name + (ps.isPayer ? " (pagou)" : ""), cols3[0], p.y, 10.5, INK, { bold: ps.isPayer, maxW: cols3[1] - cols3[0] - 8 });
-      p.text(m(ps.person.share), cols3[2] - 8, p.y, 10.5, INK, { align: "right" });
-      p.text(ps.isPayer ? "—" : m(ps.paid), cols3[3] - 8, p.y, 10.5, GREEN, { align: "right" });
-      p.text(ps.isPayer ? "—" : m(ps.remaining), cols3[4] - 92, p.y, 10.5, ps.remaining > 0 ? RED : INK, { align: "right" });
-      const c = ps.state === "PAID" ? GREEN : ps.state === "PENDING" ? RED : MUTED;
-      p.text(PERSON_STATE[ps.state], cols3[4], p.y, 9.5, c, { bold: true, align: "right" });
-      p.y += 6;
-      p.rule(p.y);
-      p.y += 14;
-    }
-    p.y += 8;
-    const to = payer?.name ?? "quem pagou";
-    const debtors = st2.people.filter((x) => x.remaining > 0);
-    p.need(30 + 16 * Math.max(1, debtors.length));
-    p.text("Quem deve e quanto", M2, p.y, 13, INK, { bold: true });
+    p.y -= 8;
+    p.text(`Data da despesa: ${brDate(e.date)}`, M + 3, p.y, 11, SOFT);
+    p.y += 31;
+    p.text(open ? "Falta receber" : "Total da despesa", M + 3, p.y, 12, INK, { bold: true });
+    p.y += 56;
+    p.giant(m(open ? st2.pending : e.total), M + 2, p.y, CW - 6, INK);
     p.y += 18;
+    p.bar(M + 3, p.y, CW - 6, 7.5, st2.toReceive > 0 ? st2.received * 100 / st2.toReceive : 100, BAR_GREEN, null);
+    p.y += 24;
+    p.text(open ? `Já voltaram ${m(st2.received)} de ${m(st2.toReceive)} · ${SHARED_STATE[st2.state]}` : "Quitada: todo mundo já devolveu a sua parte.", M + 3, p.y, 11, SOFT, { maxW: CW - 6 });
+    p.y += 13;
+    const w = (CW - 16) / 3;
+    [["Valor total", m(e.total)], ["Pago por", payer?.name ?? "—"], ["Divisão", e.split === SPLIT.EQUAL ? `Igual, ${e.people.length} pessoas` : "Personalizada"]].forEach(([l, v], i) => {
+      const x = M + i * (w + 8);
+      p.veil(x, p.y, w, 50, 17);
+      p.text(l, x + 12, p.y + 19, 9.5, SOFT);
+      p.text(v, x + 12, p.y + 37, 13, INK, { bold: true, maxW: w - 24 });
+    });
+    p.y += 54;
+    heading(p, "Participantes", 80);
+    const xs = [L, M + 230, M + 314, M + 398, R];
+    rowsPanel(p, st2.people.length, 27, (i, y) => {
+      const ps = st2.people[i], b = y + 17.5;
+      p.text(ps.person.name, xs[0], b, 10.5, INK, { bold: true, maxW: 140 });
+      p.text(m(ps.person.share), xs[1], b, 10.5, INK, { align: "right" });
+      p.text(ps.isPayer ? "—" : m(ps.paid), xs[2], b, 10.5, ps.paid > 0 && !ps.isPayer ? GREEN : INK, { align: "right" });
+      p.text(ps.isPayer ? "—" : m(ps.remaining), xs[3], b, 10.5, ps.remaining > 0 ? RED : INK, { bold: ps.remaining > 0, align: "right" });
+      const [c, wash] = ps.state === "PAID" ? [GREEN, WASH.inc] : ps.state === "PENDING" ? [RED, WASH.exp] : [ACCENT, WASH.accent];
+      p.chip(PERSON_STATE[ps.state], xs[4], b, 9, c, wash);
+    }, { head: tableHead(p, [["Nome", xs[0]], ["Parte", xs[1], true], ["Devolveu", xs[2], true], ["Falta", xs[3], true], ["Situação", xs[4], true]]) });
+    const to = payer?.name ?? "quem pagou";
+    const debtors = st2.people.map((x, i) => [x, i]).filter(([x]) => x.remaining > 0);
+    heading(p, "Quem deve e quanto", 55);
     if (!debtors.length) {
-      p.text("Ninguém deve nada: a despesa está quitada.", M2, p.y, 10.5, GREEN);
-      p.y += 16;
+      p.rect(M, p.y, CW, 40, WASH.inc, 20);
+      p.text("Ninguém deve nada: a despesa está quitada.", L, p.y + 24, 10.5, GREEN, { bold: true });
+      p.y += 48;
     }
-    for (const d of debtors) {
-      p.need(16);
-      p.text(`${d.person.name} deve ${m(d.remaining)} a ${to}`, M2, p.y, 10.5, INK, { maxW: CW2 });
-      p.y += 16;
-    }
-    p.y += 6;
-    p.need(20);
-    p.text(`Total a receber: ${m(st2.toReceive)}   ·   Recebido: ${m(st2.received)}   ·   Pendente: ${m(st2.pending)}`, M2, p.y, 10.5, INK, { bold: true, maxW: CW2 });
-    p.y += 26;
+    pairs(p, debtors, 55, ([d, i], x, y, bw) => {
+      p.rect(x, y, bw, 55, WASH.exp, 20);
+      p.rect(x + 13, y + 14, 27, 27, WHITE, 13.5);
+      p.text([...d.person.name.trim()][0]?.toUpperCase() || "?", x + 26.5, y + 32, 12, TONE[TONES2[i % TONES2.length]], { bold: true, align: "center" });
+      p.text(`${d.person.name} deve a ${to}`, x + 50, y + 22, 10.5, SOFT, { maxW: bw - 62 });
+      p.text(m(d.remaining), x + 50, y + 41, 15, INK, { bold: true, maxW: bw - 62 });
+    });
     if (e.payments.length) {
-      p.need(40);
-      p.text("Pagamentos registrados", M2, p.y, 13, INK, { bold: true });
-      p.y += 18;
+      heading(p, "Pagamentos registrados", 70);
       const list2 = [...e.payments].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      for (const pay of list2) {
-        p.need(16);
-        p.text(`${brDate(pay.date)}  ·  ${Shared.person(e, pay.personId)?.name ?? "Participante"}`, M2, p.y, 10.5, INK, { maxW: CW2 - 110 });
-        p.text(m(pay.value), W3 - M2, p.y, 10.5, GREEN, { bold: true, align: "right" });
-        p.y += 16;
-      }
-      p.y += 10;
+      rowsPanel(p, list2.length, 25.5, (i, y) => {
+        const pay = list2[i], b = y + 16.5;
+        p.text(Shared.person(e, pay.personId)?.name ?? "Participante", L, b, 10.5, INK, { bold: true, maxW: 185 });
+        p.text(brDate(pay.date), M + 212, b, 10.5, MUTED);
+        p.text(m(pay.value), R, b, 10.5, GREEN, { bold: true, align: "right" });
+      }, { head: tableHead(p, [["Quem", L], ["Data", M + 212], ["Valor", R, true]]) });
     }
     if (String(e.note ?? "").trim()) {
       p.need(40);
-      p.text("Observação", M2, p.y, 13, INK, { bold: true });
-      p.y += 18;
-      for (const line2 of wrapText(e.note, CW2, 10.5)) {
+      p.y += 6;
+      p.text("Observação", M + 3, p.y + 10, 11.5, INK, { bold: true });
+      p.y += 25;
+      for (const line2 of wrapText(e.note, CW - 6, 10.5)) {
         p.need(15);
-        p.text(line2, M2, p.y, 10.5, INK);
+        p.text(line2, M + 3, p.y, 10.5, SOFT);
         p.y += 15;
       }
-      p.y += 10;
+      p.y += 6;
     }
     if (e.receipt) {
-      p.need(16);
-      p.text("Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.", M2, p.y, 9.5, MUTED);
+      p.need(20);
+      p.text("Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.", M + 3, p.y + 8, 9.5, MUTED);
       p.y += 16;
     }
   }
   function renderSharedPdf(e, opt = {}) {
-    const p = new SharedPen({ now: opt.now || /* @__PURE__ */ new Date(), appVersion: opt.appVersion || "" });
+    const o = { now: opt.now || /* @__PURE__ */ new Date(), appVersion: opt.appVersion || "" };
+    const count2 = new SharedPen(o, 0, false);
+    layout2(count2, e);
+    count2.finishPage();
+    const p = new SharedPen(o, count2.pages, true);
     layout2(p, e);
     p.finishPage();
-    const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${opt.appVersion || ""}`.trim(), now: opt.now || /* @__PURE__ */ new Date() });
+    const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${o.appVersion}`.trim(), now: o.now });
     return { bytes, pages: p.pages };
   }
 
   // js/sharedimage.js
-  var W4 = 1080;
-  var PAD = 64;
-  var CARD_PAD = 56;
-  var ROW_H = 132;
-  var CARD_TOP = 300;
-  var FOOTER_H = 340;
-  var BG = "#EEF4FF";
+  var W3 = 1080;
+  var PAD = 56;
+  var IN2 = 40;
+  var ROW_H = 156;
+  var TITLE_H = 71;
+  var CARD_TOP = 794;
+  var BG = "#F1F4FB";
   var INK2 = "#182238";
-  var MUTED2 = "#5B6579";
+  var SOFT2 = "#434C66";
+  var MUTED2 = "#56607A";
   var ACCENT2 = "#3A5FC8";
-  var GREEN2 = "#1B7351";
-  var RED2 = "#B03A4F";
-  var TRACK2 = "#E3E9F5";
-  var LINE2 = "#E6EBF5";
-  var AVATARS = ["#3A5FC8", "#7B61C9", "#1B9E77", "#E07A2F", "#2A9DB5", "#B03A4F"];
+  var GREEN2 = "#125A3E";
+  var BAR = "#1B7351";
+  var RED2 = "#96243A";
+  var TRACK2 = "#DFE5F1";
+  var LINE2 = "rgba(24,34,56,.10)";
+  var WASH2 = { accent: "#DBE5FE", card: "#E6DCFB", inc: "#D6EFE2", goal: "#F9E7CA", exp: "#FBE1E5" };
+  var AVATARS = [[ACCENT2, WASH2.accent], ["#7446D0", WASH2.card], [BAR, WASH2.inc], ["#A44F08", WASH2.goal]];
   var SITE = "finanplus-web.github.io";
-  var FONT = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
-  var imageHeight = (titleLines, people) => CARD_TOP + (570 + titleLines * 70) + people * ROW_H + CARD_PAD + FOOTER_H;
+  var FONT = 'Roboto, Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+  var imageHeight = (titleLines, people) => CARD_TOP + titleLines * TITLE_H + 83 + people * ROW_H + 218;
   function shareText(e, st2 = Shared.summary(e)) {
     const lines = [`${e.name} — ${Money.format(e.total)} (${brDate(e.date)})`, `Pago por ${Shared.payer(e)?.name ?? "—"}`];
     const debtors = st2.people.filter((x) => x.remaining > 0);
@@ -6047,7 +6276,6 @@ ${xref}
     else for (const d of debtors) lines.push(`• ${d.person.name}: falta ${Money.format(d.remaining)}`);
     return lines.join("\n");
   }
-  var alpha = (hex2, a) => `rgba(${parseInt(hex2.slice(1, 3), 16)},${parseInt(hex2.slice(3, 5), 16)},${parseInt(hex2.slice(5, 7), 16)},${a / 255})`;
   function fit(c, s, max) {
     if (c.measureText(s).width <= max) return s;
     let t = [...s];
@@ -6101,160 +6329,145 @@ ${xref}
     c.restore();
   }
   async function renderSharedImage(e) {
-    const st2 = Shared.summary(e), payer = Shared.payer(e);
+    const st2 = Shared.summary(e), payer = Shared.payer(e), open = st2.pending > 0;
     const img = await loadIcon();
-    const cardW = W4 - 2 * PAD, inner = cardW - 2 * CARD_PAD;
     const canvas = document.createElement("canvas");
     const c0 = canvas.getContext("2d");
-    c0.font = `800 60px ${FONT}`;
+    c0.font = `700 62px ${FONT}`;
+    const x0 = PAD + 8, x1 = W3 - PAD - 8, inner = x1 - x0;
     const title = wrapLines((s) => c0.measureText(s).width, e.name, inner, 2);
     const h = imageHeight(title.length, st2.people.length);
-    canvas.width = W4;
+    canvas.width = W3;
     canvas.height = h;
     const c = canvas.getContext("2d");
-    const text = (s, x, y2, size, weight, color, align = "left") => {
-      c.font = `${weight} ${size}px ${FONT}`;
-      c.fillStyle = color;
-      c.textAlign = align;
-      c.textBaseline = "alphabetic";
-      c.fillText(s, x, y2);
-    };
     const setFont = (size, weight) => {
       c.font = `${weight} ${size}px ${FONT}`;
     };
+    const text = (s, x, y, size, weight, color, align = "left") => {
+      setFont(size, weight);
+      c.fillStyle = color;
+      c.textAlign = align;
+      c.textBaseline = "alphabetic";
+      c.fillText(s, x, y);
+    };
+    const box = (x, y, w, bh, r, color) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.roundRect(x, y, w, bh, r);
+      c.fill();
+    };
     c.fillStyle = BG;
-    c.fillRect(0, 0, W4, h);
-    const glow = (cx2, cy, r, color, a) => {
-      const g = c.createRadialGradient(cx2, cy, 0, cx2, cy, r);
-      g.addColorStop(0, alpha(color, a));
-      g.addColorStop(1, alpha(color, 0));
+    c.fillRect(0, 0, W3, h);
+    const base2 = c.createLinearGradient(0, 0, 0, 1200);
+    base2.addColorStop(0, "#D0EEDF");
+    base2.addColorStop(1, BG);
+    c.fillStyle = base2;
+    c.fillRect(0, 0, W3, 1200);
+    const glow = (cx, rx, ry, from, to) => {
+      c.save();
+      c.translate(cx, 0);
+      c.scale(rx, ry);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, from);
+      g.addColorStop(1, to);
       c.fillStyle = g;
-      c.beginPath();
-      c.arc(cx2, cy, r, 0, Math.PI * 2);
-      c.fill();
+      c.fillRect(-1, 0, 2, 1);
+      c.restore();
     };
-    glow(W4 * 0.95, 40, 700, ACCENT2, 90);
-    glow(0, h * 0.35, 620, "#C9BBFF", 110);
-    glow(W4 * 0.9, h * 0.75, 600, "#A9E5CF", 90);
-    glow(W4 * 0.1, h, 560, ACCENT2, 60);
-    const iconSize = 136;
-    drawIcon(c, img, PAD, 78, iconSize);
-    text("Finan+", PAD + iconSize + 32, 150, 64, 800, INK2);
-    text("Despesa compartilhada", PAD + iconSize + 34, 198, 32, 400, MUTED2);
-    const cardH = 570 + title.length * 70 + st2.people.length * ROW_H + CARD_PAD;
-    c.fillStyle = "rgba(38,62,140,.14)";
-    c.beginPath();
-    c.roundRect(PAD, CARD_TOP + 14, cardW, cardH, 56);
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,.96)";
-    c.beginPath();
-    c.roundRect(PAD, CARD_TOP, cardW, cardH, 56);
-    c.fill();
-    c.strokeStyle = "#fff";
-    c.lineWidth = 3;
-    c.stroke();
-    const x0 = PAD + CARD_PAD, x1 = PAD + cardW - CARD_PAD;
-    let y = CARD_TOP + CARD_PAD + 20;
-    for (const line2 of title) {
-      y += 52;
-      text(line2, x0, y, 60, 800, INK2);
-      y += 18;
-    }
-    y += 44;
-    setFont(32, 400);
-    text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? "—"} · ${e.split === SPLIT.EQUAL ? "dividida igualmente" : "valor de cada um"}`, inner), x0, y, 32, 400, MUTED2);
-    y += 40;
-    y += 34;
-    c.letterSpacing = "1.7px";
-    text("TOTAL", x0, y, 28, 700, MUTED2);
+    glow(W3, 1080, 1150, "rgba(196,221,255,1)", "rgba(196,221,255,0)");
+    glow(0, 1250, 1120, "rgba(180,230,203,1)", "rgba(180,230,203,0)");
+    drawIcon(c, img, PAD, 64, 100);
+    text("Finan+", PAD + 126, 113, 44, 700, INK2);
+    text("Despesa compartilhada", PAD + 126, 150, 30, 400, SOFT2);
+    title.forEach((line2, i) => text(line2, x0, 273 + i * TITLE_H, 62, 700, INK2));
+    const d = (title.length - 1) * TITLE_H;
+    setFont(31, 400);
+    text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? "—"} · ${e.split === SPLIT.EQUAL ? "dividida igualmente" : "valor de cada um"}`, inner), x0, 323 + d, 31, 400, SOFT2);
+    text(open ? "Falta receber" : "Total da despesa", x0, 401 + d, 36, 500, INK2);
+    const value = Money.format(open ? st2.pending : e.total);
+    setFont(156, 700);
+    c.letterSpacing = "-5.4px";
+    const big2 = Math.min(156, 156 * inner / c.measureText(value).width);
+    c.letterSpacing = `${-0.035 * big2}px`;
+    text(value, x0 - 4, 552 + d, big2, 700, INK2);
     c.letterSpacing = "0px";
-    y += 92;
-    text(Money.format(e.total), x0, y, 92, 800, ACCENT2);
-    y += 40;
-    const colW = inner / 3;
-    const stat = (i, label, value, color, size = 40) => {
-      const x = x0 + i * colW;
-      text(label, x, y + 30, 28, 400, MUTED2);
+    const share = st2.toReceive > 0 ? Math.min(1, st2.received / st2.toReceive) : 1;
+    box(x0, 603 + d, inner, 20, 10, "rgba(24,34,56,.12)");
+    if (share > 0) box(x0, 603 + d, Math.max(20, inner * share), 20, 10, BAR);
+    text(open ? `Já voltaram ${Money.format(st2.received)} de ${Money.format(st2.toReceive)}` : "Todo mundo já devolveu a sua parte.", x0, 665 + d, 31, 400, SOFT2);
+    const bw = (W3 - 2 * PAD - 40) / 3;
+    [
+      open ? ["Total", Money.format(e.total)] : ["Recebido", Money.format(st2.received)],
+      open ? ["Recebido", Money.format(st2.received)] : ["Pendente", Money.format(st2.pending)],
+      ["Situação", SHARED_STATE[st2.state]]
+    ].forEach(([l, v], i) => {
+      const x = PAD + i * (bw + 20);
+      box(x, 698 + d, bw, 140, 40, "rgba(255,255,255,.66)");
+      text(l, x + 30, 751 + d, 29, 400, SOFT2);
+      setFont(42, 700);
+      const size = Math.max(26, Math.min(42, 42 * (bw - 60) / c.measureText(v).width));
       setFont(size, 700);
-      text(fit(c, value, colW - 8), x, y + 82, size, 700, color);
-    };
-    const stateColor = st2.state === "SETTLED" ? GREEN2 : st2.state === "PARTIAL" ? ACCENT2 : RED2;
-    stat(0, "Recebido", Money.format(st2.received), GREEN2);
-    stat(1, "Pendente", Money.format(st2.pending), st2.pending > 0 ? RED2 : GREEN2);
-    stat(2, "Situação", { OPEN: "Pendente", PARTIAL: "Parcialmente paga", SETTLED: "Quitada" }[st2.state], stateColor, 32);
-    y += 110;
-    c.fillStyle = TRACK2;
-    c.beginPath();
-    c.roundRect(x0, y, x1 - x0, 18, 9);
-    c.fill();
-    if (st2.toReceive > 0 && st2.received > 0) {
-      const f2 = Math.min(1, Math.max(0, st2.received / st2.toReceive));
-      c.fillStyle = GREEN2;
-      c.beginPath();
-      c.roundRect(x0, y, (x1 - x0) * f2, 18, 9);
-      c.fill();
-    }
-    y += 18 + 46;
-    c.strokeStyle = LINE2;
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(x0, y);
-    c.lineTo(x1, y);
-    c.stroke();
-    y += 70;
-    text("Quem deve e quanto", x0, y - 16, 40, 800, INK2);
-    st2.people.forEach((ps, i) => {
-      row(c, ps, i, x0, x1, y, st2.toReceive, i === st2.people.length - 1, text, setFont);
-      y += ROW_H;
+      text(fit(c, v, bw - 44), x + 30, 804 + d, size, 700, INK2);
     });
-    const cx = W4 / 2, small = 72, iconTop = CARD_TOP + cardH + 60;
-    drawIcon(c, img, cx - small / 2, iconTop, small);
-    text("Feito com Finan+", cx, iconTop + small + 50, 34, 800, INK2, "center");
-    text("Finanças pessoais livres e privadas", cx, iconTop + small + 90, 26, 400, MUTED2, "center");
-    text(SITE, cx, iconTop + small + 142, 28, 700, ACCENT2, "center");
+    const top = CARD_TOP + title.length * TITLE_H, cardH = 83 + st2.people.length * ROW_H;
+    box(PAD, top, W3 - 2 * PAD, cardH, 56, "#fff");
+    text(open ? "Quem deve e quanto" : "Quem participou", PAD + IN2, top + 65, 38, 700, INK2);
+    st2.people.forEach((ps, i) => row({ c, text, box, setFont }, ps, i, PAD + IN2, W3 - PAD - IN2, top + 73 + i * ROW_H, st2, open));
+    const f2 = top + cardH + 86;
+    drawIcon(c, img, x0, f2, 76);
+    text("Feito com Finan+", x0 + 98, f2 + 31, 32, 700, INK2);
+    text("Finanças pessoais livres e privadas", x0 + 98, f2 + 65, 27, 400, MUTED2);
+    text(SITE, x1, f2 + 48, 29, 500, ACCENT2, "right");
     return canvas;
   }
-  function row(c, ps, i, x0, x1, top, toReceive, last, text, setFont) {
-    const cy = top + ROW_H / 2, nameX = x0 + 104;
-    const color = AVATARS[i % AVATARS.length];
-    c.fillStyle = alpha(color, 40);
-    c.beginPath();
-    c.arc(x0 + 40, cy, 40, 0, Math.PI * 2);
-    c.fill();
-    const initial = [...ps.person.name.trim()][0]?.toUpperCase() || "?";
-    setFont(36, 800);
-    c.fillStyle = color;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(initial, x0 + 40, cy + 2);
-    const [label, fg] = { NONE: ["Pagou", ACCENT2], PAID: ["Quitado", GREEN2], PARTIAL: ["Pagou parte", ACCENT2], PENDING: ["Pendente", RED2] }[ps.state];
-    setFont(26, 700);
-    const pw = c.measureText(label).width + 44;
-    c.fillStyle = alpha(fg, 30);
-    c.beginPath();
-    c.roundRect(x1 - pw, cy - 52, pw, 44, 22);
-    c.fill();
-    c.fillStyle = fg;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(label, x1 - pw / 2, cy - 29);
-    const amount = ps.isPayer ? `recebe ${Money.format(toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
-    text(amount, x1, cy + 36, 32, 700, !ps.isPayer && ps.remaining > 0 ? RED2 : INK2, "right");
-    setFont(32, 700);
-    const amountW = c.measureText(amount).width;
-    setFont(36, 700);
-    text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 10, 36, 700, INK2);
-    const sub = ps.isPayer ? `Pagou a despesa · parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · devolveu ${Money.format(ps.paid)}`;
-    setFont(28, 400);
-    text(fit(c, sub, x1 - amountW - 28 - nameX), nameX, cy + 34, 28, 400, MUTED2);
-    if (!last) {
+  function row({ c, text, box, setFont }, ps, i, x0, x1, top, st2, open) {
+    const cx = x0 + 52, cy = top + ROW_H / 2, nameX = x0 + 130;
+    if (i) {
       c.strokeStyle = LINE2;
       c.lineWidth = 2;
       c.beginPath();
-      c.moveTo(nameX, top + ROW_H - 1);
-      c.lineTo(x1, top + ROW_H - 1);
+      c.moveTo(x0, top);
+      c.lineTo(x1, top);
       c.stroke();
     }
+    const [fg, wash] = AVATARS[i % AVATARS.length];
+    c.fillStyle = wash;
+    c.beginPath();
+    c.arc(cx, cy, 38, 0, Math.PI * 2);
+    c.fill();
+    if (!ps.isPayer) {
+      const part = ps.owed > 0 ? Math.min(1, ps.paid / ps.owed) : 1;
+      c.lineWidth = 8;
+      c.lineCap = "round";
+      c.strokeStyle = TRACK2;
+      c.beginPath();
+      c.arc(cx, cy, 48, 0, Math.PI * 2);
+      c.stroke();
+      if (part > 0) {
+        c.strokeStyle = BAR;
+        c.beginPath();
+        c.arc(cx, cy, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part);
+        c.stroke();
+      }
+      c.lineCap = "butt";
+    }
+    text([...ps.person.name.trim()][0]?.toUpperCase() || "?", cx, cy + 13, 36, 700, fg, "center");
+    const [label, color, pill] = { NONE: ["Pagou", ACCENT2, WASH2.accent], PAID: ["Quitado", GREEN2, WASH2.inc], PARTIAL: ["Pagou parte", ACCENT2, WASH2.accent], PENDING: ["Pendente", RED2, WASH2.exp] }[ps.state];
+    setFont(27, 500);
+    const pw = c.measureText(label).width + 44;
+    box(x1 - pw, cy - 47, pw, 48, 24, pill);
+    text(label, x1 - pw / 2, cy - 14, 27, 500, color, "center");
+    const amount = ps.isPayer ? `${open ? "recebe" : "recebeu"} ${Money.format(st2.toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
+    text(amount, x1, cy + 40, 34, 700, ps.remaining > 0 ? RED2 : INK2, "right");
+    const amountW = c.measureText(amount).width;
+    setFont(40, 700);
+    text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 8, 40, 700, INK2);
+    const room = x1 - amountW - 24 - nameX, back = `devolveu ${Money.format(ps.paid)}`;
+    let sub = ps.isPayer ? `Parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · ${back}`;
+    setFont(29, 400);
+    if (!ps.isPayer && c.measureText(sub).width * 23 / 29 > room) sub = back;
+    const size = Math.min(29, 29 * room / c.measureText(sub).width);
+    text(sub, nameX, cy + 35, size, 400, MUTED2);
   }
   async function sharedImageBlob(e) {
     const canvas = await renderSharedImage(e);
@@ -6299,7 +6512,7 @@ ${xref}
   };
   var LF = { query: "", from: "", to: "", person: "", state: null, more: false };
   function sharedListSheet() {
-    const d = openSheet({ title: "Despesas compartilhadas", subtitle: "Divida uma despesa e acompanhe quem já devolveu a parte dela.", body: listBody(), wide: false });
+    const d = openSheet({ title: "Despesas compartilhadas", subtitle: "Divida uma despesa e acompanhe quem já devolveu a parte dela.", ground: "green", body: listBody(), wide: false });
     bindList(d);
   }
   function listBody() {
@@ -6311,25 +6524,24 @@ ${xref}
       <button type="button" class="chip${LF.from || LF.to || LF.person ? " on" : ""}" id="shMore" aria-expanded="${LF.more}" aria-controls="shMoreBox">${icon("tune", 16)} ${LF.more ? "Menos filtros" : "Período e pessoa"}</button></div>
     <div id="shMoreBox"${LF.more ? "" : " hidden"}>
       <div class="row2">${field("De", input("shFrom", LF.from, { type: "date" }))}${field("Até", input("shTo", LF.to, { type: "date" }))}</div>
-      ${field("Participante", select("shPerson", [["", "Todos"], ...Shared.peopleNames(all).map((n) => [n, n])], LF.person))}</div>` : "";
-    return `<div class="sharedTotals glass"><div><small>A receber</small><b class="${pending2 > 0 ? "red" : ""}">${money(pending2)}</b></div>
-      <div><small>Já recebido</small><b class="green">${money(received)}</b></div></div>
+      ${field("Participante", select("shPerson", [["", "Todos"], ...Shared.peopleNames(all).map((n3) => [n3, n3])], LF.person))}</div>` : "";
+    return `${giant("A receber", money(pending2), { support: `${money(received)} já recebidos` })}
     ${btn("Nova despesa compartilhada", { act: "sh-new", cls: "primary wide", icon: "add", iconSize: 18 })}
     ${filters}<div id="shList" class="list sharedList" aria-live="polite">${listRows()}</div>`;
   }
   function listRows() {
     const all = list();
-    if (!all.length) return `<div class="empty glass"><b>Nenhuma despesa compartilhada ainda</b><span>Registre o mercado, o aluguel da casa de praia ou a conta do restaurante, diga quem pagou e o Finan+ calcula quanto cada pessoa deve devolver.</span></div>`;
+    if (!all.length) return `<div class="empty panel"><b>Nenhuma despesa compartilhada ainda</b><span>Registre o mercado, o aluguel da casa de praia ou a conta do restaurante, diga quem pagou e o Finan+ calcula quanto cada pessoa deve devolver.</span></div>`;
     const rows = Shared.filter(all, { query: LF.query, from: LF.from || null, to: LF.to || null, person: LF.person, state: LF.state });
-    if (!rows.length) return '<p class="muted">Nenhuma despesa encontrada com esses filtros.</p>';
-    return rows.map((e) => {
+    if (!rows.length) return '<p class="panel pad muted">Nenhuma despesa encontrada com esses filtros.</p>';
+    return `<div class="panel txPanel">${rows.map((e) => {
       const st2 = Shared.summary(e);
       return `<button type="button" class="tx sharedRow" data-sh="${attr(e.id)}" aria-label="${attr(`${e.name}, ${money(e.total)}, ${SHARED_STATE[st2.state]}`)}">
-      <span class="badge" aria-hidden="true">${icon("group", 20)}</span>
+      ${toneTile("group", st2.state === "SETTLED" ? "inc" : "goal", 40)}
       <span class="meta"><b>${esc(e.name)}</b><small>${esc(`${brDate(e.date)} · ${paidBy(e)} · ${e.people.length} pessoas`)}</small>
         <small class="${stateCls(st2.state)} txStatus">${esc(SHARED_STATE[st2.state] + (st2.pending > 0 ? ` · falta ${money(st2.pending)}` : ""))}</small></span>
-      <span class="amount">${money(e.total)}</span></button>`;
-    }).join("");
+      <span class="amount num">${money(e.total)}</span></button>`;
+    }).join("")}</div>`;
   }
   function bindList(d) {
     const upd = () => {
@@ -6402,7 +6614,7 @@ ${xref}
     <div class="formCard">${field("Observação (opcional)", `<textarea name="note" rows="2" maxlength="${Shared.NOTE_MAX}" placeholder="Ex.: compra do churrasco">${esc(old?.note ?? "")}</textarea>`)}
       <p class="infoBox">${icon("attach-file", 18)}<span>${old?.receipt ? "Esta despesa tem uma nota ou comprovante anexado no Finan+ Android. Ele continua lá; no navegador não dá para abrir nem trocar o anexo." : "No Finan+ web não dá para anexar a nota fiscal ou o comprovante: o arquivo ficaria fora da criptografia dos dados. Para anexar, use o Finan+ Android."}</span></p></div>
     <div class="sheetActions">${old ? btn("Excluir despesa", { act: "sheet-delete", cls: "danger" }) : ""}${btn(old ? "Salvar alterações" : "Salvar despesa", { submit: true, cls: "primary" })}</div></form>`;
-    const d = openSheet({ title: old ? "Editar despesa" : "Nova despesa compartilhada", subtitle: "Quem pagou, quem divide e quanto cada um deve.", body });
+    const d = openSheet({ title: old ? "Editar despesa" : "Nova despesa compartilhada", subtitle: "Quem pagou, quem divide e quanto cada um deve.", ground: "green", body });
     const f2 = d.querySelector("#shForm"), rowsBox = d.querySelector("#shRows"), payerBox = d.querySelector("#shPayerWrap"), hint = d.querySelector("#shHint");
     const equal = () => {
       const t = Money.parse(f2.total.value);
@@ -6421,9 +6633,9 @@ ${xref}
           el.textContent = eq.length ? money(eq[i]) : "";
         });
       } else if (t != null && t > 0) {
-        const sum4 = st2.rows.reduce((n, r) => {
+        const sum4 = st2.rows.reduce((n3, r) => {
           const v = Money.parse(r.share);
-          return n + (v != null && v >= 0 ? v : 0);
+          return n3 + (v != null && v >= 0 ? v : 0);
         }, 0), diff = t - sum4;
         hint.textContent = diff === 0 ? "As partes somam o total." : diff > 0 ? `Soma ${money(sum4)} · faltam ${money(diff)}` : `Soma ${money(sum4)} · passou ${money(-diff)}`;
         hint.classList.add(diff === 0 ? "green" : "red");
@@ -6518,7 +6730,7 @@ ${xref}
   function sharedDetail(id) {
     const e = find(id);
     if (!e) return notice("Despesa não encontrada", "Ela pode ter sido excluída.");
-    const d = openSheet({ title: e.name, subtitle: detailSub(e), body: detailBody(e), back: { label: "Despesas compartilhadas", onClick: () => sharedListSheet() } });
+    const d = openSheet({ title: e.name, subtitle: detailSub(e), ground: "green", body: detailBody(e), back: { label: "Despesas compartilhadas", onClick: () => sharedListSheet() } });
     bindDetail(d, id);
   }
   function detailSub(e) {
@@ -6530,9 +6742,8 @@ ${xref}
     const me = st2.people.find((x) => isMe(x.person.name));
     const debtors = st2.people.filter((x) => !x.isPayer && x.remaining > 0).length;
     const frac = st2.toReceive > 0 ? Math.min(100, st2.received * 100 / st2.toReceive) : 0;
-    const summary = `<section class="glass sharedSum" aria-label="Resumo da despesa">
-    <div class="sharedSumTop"><div><small>${st2.pending > 0 ? "Falta receber" : "Tudo recebido"}</small><b class="big ${st2.pending > 0 ? "warnTxt" : "green"}">${money(st2.pending)}</b></div>
-      <div class="right"><small>Total</small><b>${money(e.total)}</b></div></div>
+    const summary = `<section class="sharedSum" aria-label="Resumo da despesa">
+    ${giant(st2.pending > 0 ? "Falta receber" : "Tudo recebido", money(st2.pending), { side: `<small>Total <b class="num">${money(e.total)}</b></small>` })}
     ${st2.toReceive > 0 ? `<div class="bar2 sharedBar${hidden() ? " sensitive" : ""}" role="progressbar" aria-label="Recebido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac)}"><i style="width:${frac}%"></i></div>` : ""}
     <div class="sharedSumFoot"><small>${esc(me ? `Sua parte · ${money(me.person.share)}` : SHARED_STATE[st2.state])}</small><small>${esc(debtors === 0 ? "Ninguém deve" : Words.count(debtors, "pessoa deve", "pessoas devem"))}</small></div></section>`;
     const people = st2.people.map((ps) => {
@@ -6548,16 +6759,16 @@ ${xref}
     }).join("");
     const pays = [...e.payments].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0).map((p) => {
       const who = Shared.person(e, p.personId)?.name ?? "Participante";
-      return `<div class="sharedPay"><span class="meta"><b>${esc(isMe(who) ? "Você" : who)}</b><small>${brDate(p.date)}</small></span><b class="green">${money(p.value)}</b>
+      return `<div class="sharedPay"><span class="meta"><b>${esc(isMe(who) ? "Você" : who)}</b><small>${brDate(p.date)}</small></span><b class="green num">${money(p.value)}</b>
       <button type="button" class="btn icon tiny" data-delpay="${attr(p.id)}" aria-label="${attr(`Excluir pagamento de ${who}`)}">${icon("delete", 20)}</button></div>`;
     }).join("");
-    const note3 = String(e.note ?? "").trim() || e.receipt ? `<section class="glass sharedBox">${String(e.note ?? "").trim() ? `<h4 class="formHead">Observação</h4><p class="pre">${esc(e.note)}</p>` : ""}
+    const note3 = String(e.note ?? "").trim() || e.receipt ? `<section class="panel sharedBox">${String(e.note ?? "").trim() ? `<h4 class="formHead">Observação</h4><p class="pre">${esc(e.note)}</p>` : ""}
     ${e.receipt ? `<p class="infoBox">${icon("attach-file", 18)}<span>Há uma nota ou comprovante anexado a esta despesa no Finan+ Android. O arquivo fica só no celular, criptografado.</span></p>` : ""}</section>` : "";
     return `${summary}
-    <h4 class="subhead">Quem participa</h4><section class="glass sharedPeople">${people}</section>
-    ${pays ? `<h4 class="subhead">Pagamentos registrados</h4><section class="glass sharedBox">${pays}</section>` : ""}
+    <h4 class="subhead">Quem participa</h4><section class="panel sharedPeople">${people}</section>
+    ${pays ? `<h4 class="subhead">Pagamentos registrados</h4><section class="panel sharedBox">${pays}</section>` : ""}
     ${note3}
-    <h4 class="subhead">Cobrar</h4><section class="glass sharedBox">
+    <h4 class="subhead">Cobrar</h4><section class="panel sharedBox">
       <p class="muted small">Envie a parte de cada pessoa e o que falta. Os valores aparecem mesmo com “Ocultar valores” ligado.</p>
       <div class="btnGrid">${btn("Imagem", { id: "shImg", icon: "share", iconSize: 18, label: "Compartilhar como imagem" })}${btn("PDF", { id: "shPdf", icon: "receipt-long", iconSize: 18, label: "Comprovante em PDF" })}</div>
       <small class="muted">Sem a opção de compartilhar do aparelho, o arquivo é baixado na pasta de downloads do navegador.</small></section>
@@ -6760,7 +6971,7 @@ ${xref}
           parcels: sorted,
           next: pending2[0] ?? null,
           pendingCount,
-          pendingTotal: pending2.reduce((n, t) => n + t.value, 0),
+          pendingTotal: pending2.reduce((n3, t) => n3 + t.value, 0),
           paidCount: sorted.filter((t) => t.paid).length,
           totalCount: Math.max(sorted.length, ...sorted.map((t) => t.parcelTotal)),
           done: pendingCount === 0
@@ -6772,13 +6983,13 @@ ${xref}
     summary(s, hide) {
       const open = Debts.list(s).filter((d) => !d.done);
       if (!open.length) return null;
-      const n = Words.count(open.length, "dívida", "dívidas");
+      const n3 = Words.count(open.length, "dívida", "dívidas");
       let next = null;
       for (const d of open) if (d.next && (!next || d.next.date < next.date)) next = d.next;
-      if (!next) return n;
+      if (!next) return n3;
       const v = hide ? "R$ ••••" : Money.format(next.value);
       const dm5 = `${next.date.slice(8, 10)}/${next.date.slice(5, 7)}`;
-      return open.length === 1 ? `${n} · parcela de ${v} em ${dm5}` : `${n} · próxima parcela de ${v} em ${dm5}`;
+      return open.length === 1 ? `${n3} · parcela de ${v} em ${dm5}` : `${n3} · próxima parcela de ${v} em ${dm5}`;
     }
   };
 
@@ -6879,7 +7090,7 @@ ${xref}
      * "Usadas recentemente": até [n] categorias do tipo, da usada mais recentemente para a menos (data do lançamento;
      * empate: o gravado depois). Só as que ainda existem em [available]. Reservas para meta e pagamentos de fatura não contam.
      */
-    recentCategories(txs, kind, available, n = 4) {
+    recentCategories(txs, kind, available, n3 = 4) {
       const ok2 = /* @__PURE__ */ new Map();
       for (const c of available) ok2.set(Text.fold(c), c);
       const out = [];
@@ -6887,7 +7098,7 @@ ${xref}
       for (const [t] of list2) {
         const c = ok2.get(Text.fold(t.category));
         if (c != null && !out.includes(c)) out.push(c);
-        if (out.length >= n) break;
+        if (out.length >= n3) break;
       }
       return out;
     },
@@ -6895,7 +7106,7 @@ ${xref}
      * Sugestões de descrição: as mais usadas do tipo (empate: a mais recente), sem repetir. Descrição igual à
      * categoria não entra (é o que o app grava quando a descrição fica em branco).
      */
-    descriptionSuggestions(txs, kind, n = 8) {
+    descriptionSuggestions(txs, kind, n3 = 8) {
       const groups = /* @__PURE__ */ new Map();
       txs.forEach((t, i) => {
         if (t.kind !== kind || !isFlow(t) || isRefund(t) || isBlank2(t.desc) || t.desc.trim() === String(t.category).trim()) return;
@@ -6908,7 +7119,7 @@ ${xref}
         let last = g[0];
         for (const x of g) if (cmp4(x[0].date, last[0].date) > 0 || x[0].date === last[0].date && x[1] > last[1]) last = x;
         return { desc: last[0].desc.trim(), count: g.length, date: last[0].date, index: last[1] };
-      }).sort((a, b) => b.count - a.count || cmp4(b.date, a.date) || b.index - a.index).slice(0, n).map((x) => x.desc);
+      }).sort((a, b) => b.count - a.count || cmp4(b.date, a.date) || b.index - a.index).slice(0, n3).map((x) => x.desc);
     }
   };
 
@@ -6945,7 +7156,7 @@ ${xref}
       if (!bills.length) return null;
       const eff = (d) => d < today2 ? today2 : d;
       const day = bills.map((b) => eff(b.date)).reduce((a, b) => b < a ? b : a);
-      const c = bills.filter((b) => eff(b.date) <= day).reduce((n, b) => n + b.amount, 0);
+      const c = bills.filter((b) => eff(b.date) <= day).reduce((n3, b) => n3 + b.amount, 0);
       const balance = Finance.currentBalance(s);
       if (balance >= c) return null;
       let best = null;
@@ -6983,7 +7194,7 @@ ${xref}
     /** faixa da barra de uso do limite */
     BAND: { NORMAL: "NORMAL", ALERT: "ALERT", CRITICAL: "CRITICAL" },
     /** singular ou plural (pt-BR: só 1 é singular) */
-    plural: (n, one2, many) => n === 1 ? one2 : many,
+    plural: (n3, one2, many) => n3 === 1 ? one2 : many,
     /** % do limite usado, arredondado para baixo (0 quando o limite é zero) */
     pct: (used, limit) => limit <= 0 ? 0 : Math.min(Math.trunc(Math.max(used, 0) * 100 / limit), 2147483647),
     /** até 69%: primária; 70% a 89%: alerta; 90% ou mais: alerta com ícone e negrito */
@@ -7015,12 +7226,12 @@ ${xref}
     cards: (s, today2) => s.cards.map((c) => MoneyView.cardRow(s, c, today2)).sort((a, b) => !a.invoice - !b.invoice || cmp6(a.invoice?.due ?? "", b.invoice?.due ?? "") || cmp6(a.card.name.toLowerCase(), b.card.name.toLowerCase())),
     /** { inAccounts, inGoals, openInvoices } */
     overview: (s, today2) => ({
-      inAccounts: s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0),
-      inGoals: s.goals.reduce((n, g) => n + g.saved, 0),
-      openInvoices: MoneyView.cards(s, today2).reduce((n, r) => n + r.open, 0)
+      inAccounts: s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
+      inGoals: s.goals.reduce((n3, g) => n3 + g.saved, 0),
+      openInvoices: MoneyView.cards(s, today2).reduce((n3, r) => n3 + r.open, 0)
     }),
     /** quanto saiu desta conta para metas e ainda não voltou (lançamentos de reserva da conta) */
-    reservedFrom: (s, account2) => Math.max(0, s.txs.filter((t) => isGoal(t) && t.accountId === account2.id).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0)),
+    reservedFrom: (s, account2) => Math.max(0, s.txs.filter((t) => isGoal(t) && t.accountId === account2.id).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0)),
     /** sufixo do vencimento quando faltam 15 dias ou menos: "· daqui a 12 dias", "· amanhã", "· vence hoje", "· vencida" */
     dueSuffix(days) {
       if (days == null || days > 15) return null;
@@ -7032,7 +7243,7 @@ ${xref}
     /** resumo de Metas: "Notebook · R$ 100,00 guardado" ou "2 metas · R$ X guardados" */
     goalsSummary(goals, hide) {
       if (!goals.length) return null;
-      const total = hide ? HIDDEN : Money.format(goals.reduce((n, g) => n + g.saved, 0));
+      const total = hide ? HIDDEN : Money.format(goals.reduce((n3, g) => n3 + g.saved, 0));
       return goals.length === 1 ? `${goals[0].name} · ${total} guardado` : `${goals.length} metas · ${total} guardados`;
     },
     /** resumo de Limites: "3 limites · 1 perto do teto" (perto do teto = 80% ou mais). [limits]/[usage]: Map categoria → centavos */
@@ -7044,12 +7255,12 @@ ${xref}
     },
     /** cabeçalho recolhido de Contas: "Contas · R$ 266,88" (+ "· 2 contas" com mais de uma) */
     accountsCollapsed(s, hide) {
-      const total = hide ? HIDDEN : Money.format(s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0));
+      const total = hide ? HIDDEN : Money.format(s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0));
       return `Contas · ${total}` + (s.accounts.length > 1 ? ` · ${s.accounts.length} contas` : "");
     },
     /** cabeçalho recolhido de Cartões: "Cartões · 3 · R$ 979,39 em faturas" */
     cardsCollapsed(s, today2, hide) {
-      const total = hide ? HIDDEN : Money.format(MoneyView.cards(s, today2).reduce((n, r) => n + r.open, 0));
+      const total = hide ? HIDDEN : Money.format(MoneyView.cards(s, today2).reduce((n3, r) => n3 + r.open, 0));
       return `Cartões · ${s.cards.length} · ${total} em faturas`;
     },
     /** linha de alerta: "Sofisa 6333 · vence 15/11 · 98% do limite" (só as partes que se aplicam) */
@@ -7079,14 +7290,14 @@ ${xref}
     },
     /** linha de apoio de "Falta receber": "Próximo: R$ X em dd/MM", "Tudo recebido este mês" ou "Nada a receber este mês" */
     receiveNote(s, today2, hide = false) {
-      const n = HomeAdvice.nextIncome(s, today2);
-      if (n) return `Próximo: ${hide ? HIDDEN2 : Money.format(n.amount)} em ${dm2(n.date < today2 ? today2 : n.date)}`;
+      const n3 = HomeAdvice.nextIncome(s, today2);
+      if (n3) return `Próximo: ${hide ? HIDDEN2 : Money.format(n3.amount)} em ${dm2(n3.date < today2 ? today2 : n3.date)}`;
       return Finance.monthFlow(s, ymOf(today2)).income > 0 ? "Tudo recebido este mês" : "Nada a receber este mês";
     },
     /** linha de apoio de "Falta pagar": "2 contas até 30/11" ou "Tudo pago neste mês" */
     payNote(s, today2) {
-      const ym = ymOf(today2), n = HomeAdvice.monthBills(s, ym, today2).length;
-      return n ? `${Words.count(n, "conta", "contas")} até ${dm2(ymLast(ym))}` : "Tudo pago neste mês";
+      const ym = ymOf(today2), n3 = HomeAdvice.monthBills(s, ym, today2).length;
+      return n3 ? `${Words.count(n3, "conta", "contas")} até ${dm2(ymLast(ym))}` : "Tudo pago neste mês";
     },
     /**
      * Partes do aviso de risco (o texto do HomeAdvice.risk com os valores marcados): [{ text, tone }] com tone
@@ -7131,7 +7342,7 @@ ${xref}
     /** resumo do card "Metas": "1 meta · R$ 100,00 guardados"; sem metas: null */
     goalsSummary(goals, hide = false) {
       if (!goals.length) return null;
-      const total = hide ? HIDDEN2 : Money.format(goals.reduce((n, g) => n + g.saved, 0));
+      const total = hide ? HIDDEN2 : Money.format(goals.reduce((n3, g) => n3 + g.saved, 0));
       return `${Words.count(goals.length, "meta", "metas")} · ${total} guardados`;
     },
     /** resumo do card "Limites mensais": "2 limites · 1 perto do teto"; sem limites: "Nenhum limite ainda" */
@@ -7170,7 +7381,7 @@ ${xref}
       return out;
     },
     /** "Despesas · 8" / "Receitas · 4" */
-    catsTab: (kind, n) => `${kind === "income" ? "Receitas" : "Despesas"} · ${n}`
+    catsTab: (kind, n3) => `${kind === "income" ? "Receitas" : "Despesas"} · ${n3}`
   };
 
   // js/txscreen.js
@@ -7211,17 +7422,17 @@ ${xref}
     const payName = () => card2() ? s.cards.find((c) => c.id === st2.cardId)?.name ?? "" : s.accounts.find((a) => a.id === st2.accountId)?.name ?? "";
     const body = `<div class="txScreen">
     <header class="txTop">
-      <button type="button" class="txClose" data-close aria-label="Fechar">${icon("close", 24)}</button>
       <h2 id="sheetTitle" class="txTitle">${esc(title())}</h2>
-      ${t ? "" : `<button type="button" class="txBill" id="txBill">${icon("receipt-long", 18)}<span>Ler boleto</span></button>`}
+      <div class="topPill">${t ? "" : `<button type="button" class="txBill" id="txBill" aria-label="Ler boleto">${icon("barcode", 22)}</button>`}<button type="button" class="txClose" data-close aria-label="Fechar">${icon("close", 22)}</button></div>
     </header>
     <form id="txForm" class="txBody" novalidate>
       ${segmented("kind", [["expense", "Despesa", "arrow-downward"], ["income", "Receita", "arrow-upward"]], st2.kind, { label: "Tipo do lançamento", cls: "txKind" })}
-      <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
+      <label class="amountBox" for="txAmount"><span class="fLabel" id="txAsk">Quanto foi?</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st2.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
-      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
+      <section class="panel pad txCard"><h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small></section>
+      <section class="panel pad txCard">
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st2.date)}" aria-label="Escolher a data" hidden>
       <label class="fLabel" for="txDesc">Descrição (opcional)</label>
@@ -7230,9 +7441,9 @@ ${xref}
       <div id="catHint"></div>
       <label class="fLabel" for="txNote">Anotações (opcional)</label>
       <textarea id="txNote" name="note" class="txDesc txNote" rows="2" maxlength="${NOTE_MAX}" placeholder="Ex.: troca combinada com a loja até 20/12" aria-describedby="txNoteCount">${esc(st2.note)}</textarea>
-      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small>
-      <section class="moreCard glass">
-        <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon("expand-more", 22)}</button>
+      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small></section>
+      <section class="moreCard panel">
+        <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore">${toneTile("tune", "neutral", 40)}<span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon("expand-more", 22)}</button>
         <div class="moreBody" id="txMore"${refundCard ? "" : " hidden"}>
           <div id="txPayWrap"></div>
           <label class="switchRow" id="txRefundRow"><span><b>Estorno no cartão</b><small class="muted">Valor devolvido na fatura (ex.: produto com defeito). Abate a fatura e o gasto da categoria.</small></span><input type="checkbox" role="switch" name="refund"${init.refund ? " checked" : ""}></label>
@@ -7248,12 +7459,12 @@ ${xref}
     </form>
     <footer class="txFoot"><button type="submit" form="txForm" class="btn primary txSave" id="txSave"></button></footer>
   </div>`;
-    const d = openSheet({ raw: true, cls: "txSheet", body, canClose, focus: t ? ".txClose" : "#txAmount" });
+    const d = openSheet({ raw: true, cls: "txSheet", ground: refundCard ? "card" : init.kind === "income" ? "green" : "red", body, canClose, focus: t ? ".txClose" : "#txAmount" });
     const f2 = d.querySelector("#txForm"), amt = d.querySelector("#txAmount"), descEl = d.querySelector("#txDesc");
     const drawCats = () => {
       const all = choicesOf(st2.kind), cur = TxForm.displayCategory(st2.category);
       const list2 = [...new Set([cur, ...TxForm.recentCategories(s.txs, st2.kind, all, 4), ...all].filter((c) => String(c ?? "").trim()))].slice(0, 4);
-      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="catTile${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon("chevron-right", 24)}</span><span class="catTileName">Todas</span></button>`;
+      d.querySelector("#txCats").innerHTML = list2.map((c) => `<button type="button" class="catTile${c === cur ? " on" : ""}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc t-${catTone(c)}">${icon(catIcon(c), 24, "fill")}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join("") + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc t-neutral">${icon("more-horiz", 24)}</span><span class="catTileName">Todas</span></button>`;
     };
     const drawDates = () => {
       const y = addDays(today2, -1), other = st2.date !== today2 && st2.date !== y;
@@ -7308,6 +7519,7 @@ ${xref}
       d.querySelector("#txSave").textContent = refund() ? "Salvar estorno" : isExp() ? "Salvar despesa" : "Salvar receita";
       d.querySelector("#txAmtErr").textContent = AmountInput.isZeroTyped(st2.amount) ? "Informe um valor maior que zero." : "";
       d.querySelector(".amountBox").classList.toggle("inc", !isExp() || refund());
+      d.dataset.ground = refund() ? "card" : isExp() ? "red" : "green";
       d.querySelector("#sheetTitle").textContent = title();
       const bill = d.querySelector("#txBill");
       if (bill) bill.hidden = !isExp() || refund();
@@ -7377,7 +7589,7 @@ ${xref}
         value: TxForm.displayCategory(st2.category),
         options: all.map((c) => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })),
         footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" },
-        create: { label: (n) => `Criar categoria “${n}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
+        create: { label: (n3) => `Criar categoria “${n3}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
       });
       if (typeof v === "string" && v.startsWith(CREATE_PREFIX)) {
         const o2 = Ops.addCategory(ctx.state, st2.kind, v.slice(CREATE_PREFIX.length));
@@ -7446,8 +7658,8 @@ ${xref}
     const fitNote = () => {
       noteEl.style.height = "auto";
       noteEl.style.height = `${Math.min(noteEl.scrollHeight + 2, 240)}px`;
-      const n = [...noteEl.value].length;
-      noteCount.textContent = n >= NOTE_MAX * 0.8 ? `${n} de ${NOTE_MAX} caracteres` : "";
+      const n3 = [...noteEl.value].length;
+      noteCount.textContent = n3 >= NOTE_MAX * 0.8 ? `${n3} de ${NOTE_MAX} caracteres` : "";
     };
     noteEl.oninput = () => {
       st2.note = noteEl.value;
@@ -7600,17 +7812,16 @@ ${xref}
   var actions = (save2, del) => `<div class="sheetActions">${btn(save2, { submit: true, cls: "primary" })}</div>${del ? `<div class="sheetDanger">${dangerText(del, { act: "sheet-delete" })}</div>` : ""}`;
   var onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEventListener("click", fn);
   function addChoiceSheet() {
-    const row2 = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ""}>
-    <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 20)}</button>`;
     const firstCard = Features.visible(ctx.state, "cartoes") ? ctx.state.cards[0] : null;
-    const d = openSheet({ title: "Adicionar movimentação", subtitle: "Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.", body: `<div class="choiceList">
-    ${row2("tx", "expense", "arrow-downward", "out", "Despesa", "Dinheiro que saiu")}
-    ${row2("tx", "income", "arrow-upward", "in", "Receita", "Dinheiro que entrou")}
-    ${firstCard ? row2("refund", "", "north-east", "", "Estorno no cartão", "Valor devolvido na fatura") : ""}
-    ${row2("bill", "", "receipt-long", "", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}
-    ${Features.visible(ctx.state, "recorrencias") ? row2("recurring", "", "repeat", "", "Nova recorrência", "Configure uma movimentação que se repete") : ""}
-    ${row2("transfer", "", "transfer", "", "Transferência entre contas", "Mova dinheiro de uma conta para outra")}
-    ${Features.visible(ctx.state, "compartilhadas") ? row2("shared", "", "group", "", "Despesa compartilhada", "Divida uma conta e veja quem já pagou") : ""}</div>` });
+    const attrs = (act, kind) => `data-choice="${act}"${kind ? ` data-kind="${kind}"` : ""}`;
+    const block = (act, kind, ic, tone, title, sub) => `<button type="button" class="tile2 w-${tone}" ${attrs(act, kind)}><span class="tileTop"><span class="tileDot t-${tone}" aria-hidden="true">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+    const row2 = (act, ic, tone, title, sub) => `<button type="button" class="pRow" ${attrs(act)}>${toneTile(ic, tone, 40)}<span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 18, "chev")}</button>`;
+    const d = openSheet({ title: "Adicionar", subtitle: "Dica: segure o + para lançar uma despesa direto.", body: `<div class="stack"><div class="tileGrid">
+    ${block("tx", "expense", "arrow-downward", "exp", "Despesa", "Dinheiro que saiu")}${block("tx", "income", "arrow-upward", "inc", "Receita", "Dinheiro que entrou")}
+    ${block("transfer", "", "transfer", "accent", "Transferência", "De uma conta para outra")}${block("bill", "", "barcode", "neutral", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}</div>
+    <section class="panel">${firstCard ? row2("refund", "north-east", "card", "Estorno no cartão", "Valor devolvido na fatura") : ""}
+    ${Features.visible(ctx.state, "recorrencias") ? row2("recurring", "repeat", "accent", "Nova recorrência", "Configure uma movimentação que se repete") : ""}
+    ${Features.visible(ctx.state, "compartilhadas") ? row2("shared", "group", "inc", "Despesa compartilhada", "Divida uma conta e veja quem já pagou") : ""}</section></div>` });
     d.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => {
       const c = b.dataset.choice;
       if (c === "recurring") recurringEditor();
@@ -7666,7 +7877,7 @@ ${xref}
         ${check("recurring", "Repetir mensalmente", false, { sub: "Cria uma recorrência a partir desta data" })}</div>`}
     </div>
     <div class="sheetActions">${t ? btn("Excluir lançamento", { act: "sheet-delete", cls: "danger" }) : ""}${btn("", { submit: true, cls: "primary", id: "saveBtn" })}</div></form>`;
-    const d = openSheet({ title: titleOf(), subtitle: subOf(), body });
+    const d = openSheet({ ground: isPayment ? "card" : "blue", title: titleOf(), subtitle: subOf(), body });
     const f2 = d.querySelector("#txForm");
     const more = d.querySelector("#moreBox"), moreBtn = d.querySelector("#moreBtn");
     const setMore = (open) => {
@@ -7789,7 +8000,7 @@ ${xref}
     <div class="presetRow">${btn("Este mês", { act: "moves-preset", data: { p: "month" } })}${btn("30 dias", { act: "moves-preset", data: { p: "30" } })}${btn("Tudo", { act: "moves-preset", data: { p: "all" } })}</div>
     <h4 class="fLabel">Situação</h4>${segmented("st", [["", "Todos"], ["paid", "Realizados"], ["pending", "Pendentes"]], f2.st || "", { label: "Situação" })}
     <div class="sheetActions">${btn("Pronto", { submit: true, cls: "primary" })}</div></form>`;
-    const d = openSheet({ title: "Período e filtros", subtitle: "O período também vale para o Resumo.", body });
+    const d = openSheet({ ground: "blue", title: "Período e filtros", subtitle: "O período também vale para o Resumo.", body });
     const form = d.querySelector("#f");
     const sync = () => {
       form.from.value = f2.from || "";
@@ -7838,7 +8049,7 @@ ${xref}
     ${field("Prazo (opcional)", input("deadline", g?.deadline ?? "", { type: "date" }))}
     ${field("Contribuição mensal planejada (opcional)", moneyInput("monthly", g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ""))}
     ${actions("Salvar", g ? "Excluir meta" : null)}</form>`;
-    const d = openSheet({ title: g ? "Editar meta" : "Nova meta", subtitle: g ? `Guardado até agora: ${money(g.saved)}` : "Dê um nome e um valor ao seu objetivo.", body });
+    const d = openSheet({ ground: "goal", title: g ? "Editar meta" : "Nova meta", subtitle: g ? `Guardado até agora: ${money(g.saved)}` : "Dê um nome e um valor ao seu objetivo.", body });
     const f2 = d.querySelector("#f");
     const sync = () => {
       if (!g) return;
@@ -7884,7 +8095,7 @@ ${xref}
       <p class="muted small">${saved ? "Este valor saiu do saldo da conta para a meta. Não conta como despesa, nem nos limites ou no assistente." : "Este valor voltou da meta para o saldo da conta. Não conta como receita."}</p></div>
     <p class="muted small">Para mudar o valor, guarde ou retire pela própria meta.</p>
     <div class="sheetActions">${btn("Excluir lançamento", { act: "sheet-delete", cls: "danger" })}${goal ? btn("Abrir a meta", { id: "openGoal", cls: "primary", icon: "flag", iconSize: 18 }) : ""}</div></div>`;
-    const d = openSheet({ title: saved ? "Guardado na meta" : "Retirado da meta", subtitle: goal?.name ?? "Meta excluída", body });
+    const d = openSheet({ ground: "goal", title: saved ? "Guardado na meta" : "Retirado da meta", subtitle: goal?.name ?? "Meta excluída", body });
     d.querySelector("#openGoal")?.addEventListener("click", () => goalEditor(goal.id));
     onDelete(d, async () => {
       const what = !goal ? "O saldo da conta volta ao que era antes deste lançamento." : saved ? `O valor guardado na meta diminui ${money(t.value)} e volta para o saldo da conta.` : `O valor guardado na meta aumenta ${money(t.value)} e sai de novo do saldo da conta.`;
@@ -7912,7 +8123,7 @@ ${xref}
       ${field("Descrição (opcional)", input("desc", desc, { max: 200, placeholder: "Transferência" }))}</div>
     <p class="infoBox">${icon("info", 18)}<span>O valor sai de uma conta e entra na outra. Não conta como receita nem despesa, nem nos limites, relatórios ou no assistente.</span></p>
     ${actions(l ? "Salvar" : "Transferir", l ? "Excluir transferência" : null)}</form>`;
-    const d = openSheet({ title: l ? "Editar transferência" : "Transferência entre contas", subtitle: l ? Transfers.route(s, l) : "Mova dinheiro entre as suas contas.", body });
+    const d = openSheet({ ground: "blue", title: l ? "Editar transferência" : "Transferência entre contas", subtitle: l ? Transfers.route(s, l) : "Mova dinheiro entre as suas contas.", body });
     d.querySelector("#trSwap").onclick = () => {
       const f2 = d.querySelector('input[name="fromId"]').value, t = d.querySelector('input[name="toId"]').value;
       setSelectValue(d, "fromId", t, false);
@@ -7930,7 +8141,7 @@ ${xref}
     const s = ctx.state, a = id ? account(s, id) : null;
     const body = `<form id="f" novalidate>${field("Nome", input("name", a?.name ?? "", { max: 40 }))}
     ${field("Saldo inicial (R$)", moneyInput("initial", a ? Money.input(a.initial) : "0,00"))}${actions("Salvar", a && s.accounts.length > 1 ? "Excluir conta" : null)}</form>`;
-    const d = openSheet({ title: a ? "Editar conta" : "Nova conta", subtitle: "O saldo inicial entra no saldo atual.", body });
+    const d = openSheet({ ground: "blue", title: a ? "Editar conta" : "Nova conta", subtitle: "O saldo inicial entra no saldo atual.", body });
     guard(d.querySelector("#f"), (v) => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial), "Conta salva"));
     onDelete(d, async () => {
       const o = Ops.deleteAccount(ctx.state, a.id);
@@ -7949,7 +8160,7 @@ ${xref}
     ${c ? `<div class="billShortcut">${btn("Ler a fatura deste cartão (PDF)", { act: "bill", icon: "receipt-long" })}</div>
       <p class="hint billPw" hidden><span>Senha do PDF da fatura lembrada neste aparelho.</span>${btn("Esquecer senha", { act: "forget-pw", cls: "danger small" })}</p>` : ""}
     ${actions("Salvar", c ? "Excluir cartão" : null)}</form>`;
-    const d = openSheet({ title: c ? "Editar cartão" : "Novo cartão", subtitle: "Compras feitas após o dia de fechamento entram na fatura seguinte.", body });
+    const d = openSheet({ ground: "card", title: c ? "Editar cartão" : "Novo cartão", subtitle: "Compras feitas após o dia de fechamento entram na fatura seguinte.", body });
     guard(d.querySelector("#f"), (v) => apply(Ops.saveCard(ctx.state, c?.id ?? null, v.name, v.limit, v.close, v.due), "Cartão salvo"));
     if (c) {
       d.querySelector('[data-act="bill"]').onclick = () => billImportSheet({ cardId: c.id });
@@ -7976,10 +8187,10 @@ ${xref}
   function payInvoiceEditor(cardId) {
     const s = ctx.state, c = card(s, cardId), cur = c && Finance.cardStatus(s, c, today()).current;
     if (!c || !cur) return notice("Fatura", "Não há fatura em aberto neste cartão.");
-    const body = `<form id="f" novalidate>${field("Valor pago (R$)", moneyInput("value", Money.input(cur.open)))}
+    const body = `<form id="f" novalidate><div class="formCard valueCard">${field("Valor pago (R$)", moneyInput("value", Money.input(cur.open)))}</div>
     ${selectField("accountId", "Pago com a conta", accOpts(s), s.accounts[0].id)}
     ${field("Data do pagamento", input("date", today(), { type: "date" }))}${actions("Registrar pagamento")}</form>`;
-    const d = openSheet({ title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
+    const d = openSheet({ ground: "card", title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
     guard(d.querySelector("#f"), (v) => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date), "Pagamento registrado"));
   }
   function recurringEditor(id = null) {
@@ -7999,7 +8210,7 @@ ${xref}
     <div id="recCard">${s.cards.length ? selectField("cardId", "Cartão (opcional)", [["", "Nenhum (debita da conta)", "account-balance"], ...cardOpts(s)], r?.cardId ?? "") : ""}</div>
     ${r ? check("active", "Ativa", r.active, { sub: "Pausada não gera novos lançamentos" }) : field("Começa em", input("start", today(), { type: "date" }))}
     ${actions("Salvar", r ? "Excluir recorrência" : null)}</form>`;
-    const d = openSheet({ title: r ? "Editar recorrência" : "Nova recorrência", subtitle: "Cria um lançamento pendente por mês, a partir da data de início.", body });
+    const d = openSheet({ ground: "blue", title: r ? "Editar recorrência" : "Nova recorrência", subtitle: "Cria um lançamento pendente por mês, a partir da data de início.", body });
     const f2 = d.querySelector("#f");
     const sync = () => {
       const w = d.querySelector("#recCard");
@@ -8024,7 +8235,7 @@ ${xref}
     const cats = current != null && !s.cats.expense.includes(current) ? [...s.cats.expense, current] : s.cats.expense;
     const body = `<form id="f" novalidate>${selectField("category", "Categoria", catOpts(cats), current ?? s.cats.expense[0])}
     ${field("Valor mensal (R$)", moneyInput("value", current != null && s.limits.has(current) ? Money.input(s.limits.get(current)) : ""))}${actions("Salvar", current != null ? "Excluir limite" : null)}</form>`;
-    const d = openSheet({ title: current == null ? "Novo limite" : "Editar limite", subtitle: "Valor máximo mensal da categoria. Despesas pendentes do mês também contam.", body });
+    const d = openSheet({ ground: "blue", title: current == null ? "Novo limite" : "Editar limite", subtitle: "Valor máximo mensal da categoria. Despesas pendentes do mês também contam.", body });
     guard(d.querySelector("#f"), (v) => apply(Ops.saveLimit(ctx.state, current, v.category, v.value), "Limite salvo"));
     onDelete(d, async () => {
       if (await ask("Excluir limite", `Excluir o limite de “${current}”?`, { ok: "Excluir", danger: true })) {
@@ -8096,15 +8307,15 @@ ${xref}
   async function restoreBackup() {
     const file = await pickFile("application/json,.json");
     if (!file) return;
-    let n;
+    let n3;
     try {
-      n = await readBackupFile(file);
-      if (!n) return;
+      n3 = await readBackupFile(file);
+      if (!n3) return;
     } catch (e) {
       return notice("Não foi possível restaurar", "Arquivo de backup inválido ou danificado. Nada foi alterado." + (e instanceof BackupError ? `
 (${e.message})` : ""));
     }
-    const st2 = n.state, bad = n.droppedTotal;
+    const st2 = n3.state, bad = n3.droppedTotal;
     const ok2 = await ask("Revisar restauração", `Backup com ${st2.txs.length} lançamentos, ${st2.accounts.length} contas, ${st2.cards.length} cartões e ${st2.goals.length} metas.` + (bad > 0 ? `
 ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos serão ignorados.`}` : "") + "\nSubstituir os dados atuais? O PIN deste aparelho é mantido.", { ok: "Substituir", danger: true });
     if (!ok2 || ctx.locked) return;
@@ -8126,7 +8337,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <p class="muted small" id="pdfPreview"></p>
     <p class="infoBox warnBox">${icon("warning", 18)}<span>O PDF mostra os valores mesmo com “Ocultar valores” ligado e não é criptografado: guarde em local seguro e cuidado ao compartilhar.</span></p>
     ${actions("Gerar PDF")}</form>`;
-    const d = openSheet({ title: "Relatório em PDF", body });
+    const d = openSheet({ ground: "green", title: "Relatório em PDF", body });
     const f2 = d.querySelector("#f");
     const upd = () => {
       const a = f2.from.value, b = f2.to.value, p = d.querySelector("#pdfPreview");
@@ -8166,9 +8377,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     });
   }
   async function renameCategory(kind, cat) {
-    const n = await promptDlg("Renomear categoria", `Lançamentos, recorrências e limites de “${cat}” passam a usar o novo nome.`, { label: "Novo nome", value: cat, max: 40 });
-    if (n == null) return;
-    const o = Ops.renameCategory(ctx.state, kind, cat, n);
+    const n3 = await promptDlg("Renomear categoria", `Lançamentos, recorrências e limites de “${cat}” passam a usar o novo nome.`, { label: "Novo nome", value: cat, max: 40 });
+    if (n3 == null) return;
+    const o = Ops.renameCategory(ctx.state, kind, cat, n3);
     if (!o.ok) return notice(o.title, o.message);
     ctx.replace(o.state);
   }
@@ -8271,11 +8482,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var st = null;
   var fresh = () => ({ inc: "", exp: "", adjust: null, save: { per: "200,00", months: 12 }, buy: { what: "", price: "", have: "", per: "" }, income: { pct: "-15" }, debt: { sel: null, pay: {} } });
   var m2 = (c) => hidden() ? "R$ ••••" : Money.format(c);
-  var plural2 = (n, one2, many) => n === 1 ? `1 ${one2}` : `${n} ${many}`;
+  var plural2 = (n3, one2, many) => n3 === 1 ? `1 ${one2}` : `${n3} ${many}`;
   var line = (l, v, cls = "") => `<div class="simLine"><span>${esc(l)}</span><b class="${cls}">${esc(v)}</b></div>`;
-  var result = (big, sentence, cls = "accent") => `<small class="eyebrow">Resultado</small><div class="simBig ${cls}">${esc(big)}</div>${sentence ? `<p class="simSentence">${esc(sentence)}</p>` : ""}`;
+  var big = (label, value, sentence, cls = "") => giant(label, value, { cls: cls === "accent" || cls === "muted" ? "" : cls, support: sentence ? esc(sentence) : "" });
+  var result = (value, sentence, cls = "") => big("Resultado", value, sentence, cls);
   var whyText = (t) => `<p class="simWhy">${esc(t)}</p>`;
   var msg = (t) => `<p class="muted">${esc(t)}</p>`;
+  var TONE2 = { save: "inc", buy: "accent", income: "goal", debt: "exp" };
+  var GROUND = { save: "green", buy: "card", income: "red", debt: "green" };
   var safe = `<div class="simSafe">${icon("shield", 16)}<span>Simulação: seus dados não mudam</span></div>`;
   function base() {
     const auto = Simulator.base(ctx.state, ctx.today);
@@ -8286,8 +8500,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (reset || !st) st = fresh();
     const cur = SCEN.find((x) => x[0] === scen);
     const body = `<div class="simWrap">${cur ? "" : '<p class="muted">Teste decisões antes de tomá-las.</p>'}${safe}
-    ${cur ? `<form class="simForm" novalidate>${formFor(scen)}</form><div class="simBox" id="simOut" aria-live="polite"></div><div id="simGoal"></div>` : homeBody()}</div>`;
-    const d = openSheet({ title: cur ? TITLES[scen] : "E se…?", body, back: cur ? { label: "E se…?", onClick: () => simulatorSheet(null, false) } : null });
+    ${cur ? `<div id="simOut" class="simOut" aria-live="polite"></div><form class="simForm panel pad" novalidate>${formFor(scen)}</form><div id="simGoal"></div>` : homeBody()}</div>`;
+    const d = openSheet({ title: cur ? TITLES[scen] : "E se…?", ground: cur ? GROUND[scen] : "card", body, back: cur ? { label: "E se…?", onClick: () => simulatorSheet(null, false) } : null });
     const inner = d.querySelector(".sheetInner") || d;
     inner.addEventListener("click", (e) => {
       const b = e.target.closest("[data-sim]");
@@ -8342,10 +8556,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var adjustOpen = () => st.adjust ?? Simulator.base(ctx.state, ctx.today).months === 0;
   function baseCard() {
     const { auto, base: b } = base();
-    const mo = (n) => n === 1 ? "mês" : "meses";
-    return `<small class="eyebrow">${auto.months > 1 ? `Sua base · média dos últimos ${auto.months} meses` : auto.months === 1 ? "Sua base · média do último mês" : "Sua base"}</small>
+    const mo = (n3) => n3 === 1 ? "mês" : "meses";
+    return `${giant("Sobra por mês", m2(b.left), { cls: b.left < 0 ? "negative" : "", support: esc(auto.months > 1 ? `Sua base: média dos últimos ${auto.months} meses` : auto.months === 1 ? "Sua base: média do último mês" : "Sua base") })}
     ${auto.months === 0 && b.income === 0 && b.expense === 0 ? '<p class="muted small">Ainda não há meses completos com valores realizados. Informe abaixo quanto entra e sai num mês típico.</p>' : ""}
-    <div class="simBase"><div><small>Entra</small><b class="green">${esc(m2(b.income))}</b></div><div><small>Sai</small><b class="red">${esc(m2(b.expense))}</b></div><div><small>Sobra</small><b class="${b.left < 0 ? "red" : "accent"}">${esc(m2(b.left))}</b></div></div>
+    ${statGrid([stat("arrow-upward", "inc", "Entra", m2(b.income)), stat("arrow-downward", "exp", "Sai", m2(b.expense))])}
     ${auto.months >= 1 && auto.months <= 2 ? `<small class="muted">Pouco histórico: a média usa só ${auto.months} ${mo(auto.months)}. Os resultados são aproximados.</small>` : ""}`;
   }
   function refreshBase(inner) {
@@ -8354,12 +8568,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function homeBody() {
     const { auto } = base(), open = adjustOpen();
-    return `<div class="simBox" id="simBase">${baseCard()}</div>
+    return `<div class="stack" id="simBase">${baseCard()}</div>
     <button type="button" class="btn link simAdjust" data-sim="adjust" aria-expanded="${open}">${open ? "Ocultar ajuste da base" : "Ajustar a base"}</button>
-    ${open ? `<div class="row2">${field("Entra por mês", input("inc", st.inc, { inputmode: "decimal", placeholder: Money.input(auto.income), max: 20 }))}${field("Sai por mês", input("exp", st.exp, { inputmode: "decimal", placeholder: Money.input(auto.expense), max: 20 }))}</div>
+    ${open ? `<div class="row2 panel pad">${field("Entra por mês", input("inc", st.inc, { inputmode: "decimal", placeholder: Money.input(auto.income), max: 20 }))}${field("Sai por mês", input("exp", st.exp, { inputmode: "decimal", placeholder: Money.input(auto.expense), max: 20 }))}</div>
       <small class="muted">Vazio = usa a média. Vale só para esta simulação.</small>` : ""}
-    <h4 class="simH">Escolha uma pergunta</h4>
-    ${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="simScen" data-sim="go" data-s="${k}"><span class="simIco">${icon(ic, 22)}</span><span class="simTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 20)}</button>`).join("")}`;
+    <h4 class="groupTitle">Escolha uma pergunta</h4>
+    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE2[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE2[k]}">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>`;
   }
   function formFor(scen) {
     if (scen === "save") return field("Guardar por mês (R$)", moneyInput("per", st.save.per)) + stepper("months", "Por quantos meses", st.save.months, 1, 600, (v) => v === 1 ? "1 mês" : `${v} meses`);
@@ -8380,14 +8594,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const out = inner.querySelector("#simOut"), goal = inner.querySelector("#simGoal");
     const { base: b } = base();
     let html = "", canGoal = false;
-    let over2 = false;
+    let over = false;
     if (scen === "save") {
-      const v = posMoney(st.save.per), n = st.save.months;
+      const v = posMoney(st.save.per), n3 = st.save.months;
       if (v == null) html = msg("Informe quanto guardar por mês.");
       else {
-        const r = Simulator.save(b, v, n);
-        over2 = r.overLeft;
-        html = `<small class="eyebrow">${esc(`Em ${plural2(n, "mês", "meses")} você juntaria`)}</small><div class="simBig goalTxt num">${esc(m2(r.total))}</div>` + [6, 12, 24].filter((k) => k !== n).map((k) => line(`Em ${k} meses`, m2(v * k))).join("") + line("Sobra por mês guardando", m2(r.newLeft), r.newLeft < 0 ? "red" : "") + (r.overLeft ? `<div class="simAlert" role="note">${icon("warning", 20)}<p>${esc((b.left < 0 ? "Hoje já sai mais do que entra. " : "Esse valor é maior do que sobra por mês. ") + `Para guardar ${m2(v)}, seria preciso reduzir ${m2(v - b.left)} nas saídas do mês.`)}</p></div>` : "") + whyText("Não considera rendimento do dinheiro guardado.");
+        const r = Simulator.save(b, v, n3);
+        over = r.overLeft;
+        html = big(`Em ${plural2(n3, "mês", "meses")} você juntaria`, m2(r.total)) + '<div class="simLines">' + [6, 12, 24].filter((k) => k !== n3).map((k) => line(`Em ${k} meses`, m2(v * k))).join("") + line("Sobra por mês guardando", m2(r.newLeft), r.newLeft < 0 ? "red" : "") + "</div>" + (r.overLeft ? `<div class="simAlert" role="note">${icon("warning", 20)}<p>${esc((b.left < 0 ? "Hoje já sai mais do que entra. " : "Esse valor é maior do que sobra por mês. ") + `Para guardar ${m2(v)}, seria preciso reduzir ${m2(v - b.left)} nas saídas do mês.`)}</p></div>` : "") + whyText("Não considera rendimento do dinheiro guardado.");
       }
       canGoal = v != null;
     } else if (scen === "buy") {
@@ -8429,7 +8643,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     }
     out.innerHTML = html;
-    goal.innerHTML = !canGoal ? "" : over2 ? btn("Testar outro valor", { cls: "primary wide" }).replace("<button ", '<button data-sim="retry" ') + btn("Transformar em meta mesmo assim", { cls: "link wide" }).replace("<button ", '<button data-sim="goal" ') : btn("Transformar em meta", { cls: "primary wide", icon: "flag" }).replace("<button ", '<button data-sim="goal" ');
+    goal.innerHTML = !canGoal ? "" : over ? btn("Testar outro valor", { cls: "primary wide" }).replace("<button ", '<button data-sim="retry" ') + btn("Transformar em meta mesmo assim", { cls: "link wide" }).replace("<button ", '<button data-sim="goal" ') : btn("Transformar em meta", { cls: "primary wide", icon: "flag" }).replace("<button ", '<button data-sim="goal" ');
   }
   function goalFor(scen) {
     if (scen === "save") {
@@ -8462,7 +8676,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         if (!(g.monthly > 0)) continue;
         let left = Math.max(0, g.target - g.saved);
         if (!left) continue;
-        const doneNow = s.txs.filter((t) => t.goalId === g.id && t.paid && ymOf(t.date) === cur).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0);
+        const doneNow = s.txs.filter((t) => t.goalId === g.id && t.paid && ymOf(t.date) === cur).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0);
         for (let m3 = cur; m3 <= ym && left > 0; m3++) {
           const want = m3 === cur ? Math.max(0, g.monthly - doneNow) : g.monthly;
           const take = Math.min(want, left);
@@ -8486,8 +8700,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
      * result = entrou − saiu − guardado; resultForecast = result + a receber − a pagar − reservado para metas.
      */
     month(s, ym, today2) {
-      const cur = ymOf(today2), W5 = Totals.WHEN;
-      const whenIs = ym < cur ? W5.PAST : ym === cur ? W5.CURRENT : W5.FUTURE;
+      const cur = ymOf(today2), W4 = Totals.WHEN;
+      const whenIs = ym < cur ? W4.PAST : ym === cur ? W4.CURRENT : W4.FUTURE;
       const ids = new Set(s.accounts.map((a) => a.id));
       let realizedIn = 0, realizedOut = 0, goalsSaved = 0;
       for (const t of s.txs) {
@@ -8501,24 +8715,24 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       let toReceive = 0, toPay = 0;
       for (const t of s.txs) {
         if (t.paid || isCard(t)) continue;
-        const counts = whenIs === W5.CURRENT ? t.date <= end : ymOf(t.date) === ym;
+        const counts = whenIs === W4.CURRENT ? t.date <= end : ymOf(t.date) === ym;
         if (!counts) continue;
         if (t.kind === "income") toReceive += t.value;
         else toPay += t.value;
       }
       for (const c of s.cards) for (const inv of Finance.cardStatus(s, c, today2).invoices) {
         if (inv.open <= 0) continue;
-        const counts = whenIs === W5.CURRENT ? inv.due <= end : ymOf(inv.due) === ym;
+        const counts = whenIs === W4.CURRENT ? inv.due <= end : ymOf(inv.due) === ym;
         if (counts) toPay += inv.open;
       }
-      if (whenIs !== W5.PAST) for (const t of Projection.between(s, ymFirst(ym), end, today2)) {
+      if (whenIs !== W4.PAST) for (const t of Projection.between(s, ymFirst(ym), end, today2)) {
         if (isCard(t)) continue;
         if (t.kind === "income") toReceive += t.value;
         else toPay += t.value;
       }
       const goalsPlanned = Totals.goalsPlanned(s, ym, today2);
-      const opening = whenIs === W5.CURRENT ? Finance.currentBalance(s) : whenIs === W5.FUTURE ? Totals.forecastAt(s, ymLast(ym - 1), today2) : Finance.balanceAt(s, ymLast(ym - 1));
-      const closing = whenIs === W5.PAST ? Finance.balanceAt(s, end) : opening + toReceive - toPay - goalsPlanned;
+      const opening = whenIs === W4.CURRENT ? Finance.currentBalance(s) : whenIs === W4.FUTURE ? Totals.forecastAt(s, ymLast(ym - 1), today2) : Finance.balanceAt(s, ymLast(ym - 1));
+      const closing = whenIs === W4.PAST ? Finance.balanceAt(s, end) : opening + toReceive - toPay - goalsPlanned;
       const result2 = realizedIn - realizedOut - goalsSaved;
       return {
         ym,
@@ -8539,7 +8753,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
 
   // js/summaryview.js
   var cmp7 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  var sum3 = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum3 = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var SummaryView = {
     PHASE: { IN_PROGRESS: "IN_PROGRESS", CLOSED: "CLOSED", FUTURE: "FUTURE" },
     MAX_CATEGORIES: 5,
@@ -8614,22 +8828,22 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const rows = [...groups].map(([name, g]) => ({
         name,
         value: sum3(g),
-        cards: [...new Set(g.filter(isCard).map((t) => card(s, t.cardId)?.name).filter((n) => n != null))].sort(cmp7)
+        cards: [...new Set(g.filter(isCard).map((t) => card(s, t.cardId)?.name).filter((n3) => n3 != null))].sort(cmp7)
       })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp7(a.name, b.name));
-      const total = rows.reduce((n, r) => n + r.value, 0);
+      const total = rows.reduce((n3, r) => n3 + r.value, 0);
       const pct3 = SummaryView.percents(rows.map((r) => r.value));
       const all = rows.map((r, i) => ({ ...r, percent: pct3[i] }));
       const top = all.slice(0, max), rest = all.slice(max);
-      const others = rest.length ? { name: SummaryView.OTHERS, value: rest.reduce((n, r) => n + r.value, 0), cards: [], percent: 0 } : null;
+      const others = rest.length ? { name: SummaryView.OTHERS, value: rest.reduce((n3, r) => n3 + r.value, 0), cards: [], percent: 0 } : null;
       return { total, top, others, othersCount: rest.length, all };
     },
     /**
      * Últimos [n] meses até o de [today], só os que têm lançamentos (receita ou despesa realizada, ou reserva para meta):
      * [{ ym, income, expense, goals (guardado − retirado), current }].
      */
-    evolution(s, today2, n = 6) {
+    evolution(s, today2, n3 = 6) {
       const out = [], cur = ymOf(today2);
-      for (let i = n - 1; i >= 0; i--) {
+      for (let i = n3 - 1; i >= 0; i--) {
         const ym = cur - i;
         const txs = s.txs.filter((t) => ymOf(t.date) === ym);
         const fl = Finance.flow(txs), g = Finance.goalMoves(txs);
@@ -8653,15 +8867,15 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     calDefaults();
     const s = ctx.state, today2 = ctx.today, ym = ctx.cal.ym;
     const days = MonthCalendar.build(s, ym, today2);
-    const grid = calCard(days, ym, today2);
-    const totals = monthTotals(Totals.month(s, ym, today2));
+    const T = Totals.month(s, ym, today2), grid = calCard(days, ym, today2);
+    const totals = monthTotals(T);
     const sel = ctx.cal.day && ymOf(ctx.cal.day) === ym ? ctx.cal.day : null;
-    const day = sel ? dayBox(sel, days.get(sel), today2) : `<div class="empty glass"><span>Toque num dia para ver os lançamentos dele.</span></div>`;
-    return ctx.cols === 1 ? grid + totals + day : `<div class="calLayout"><div>${grid}${totals}</div><div>${day}</div></div>`;
+    const day = sel ? dayBox(sel, days.get(sel), today2) : `<div class="empty panel"><span>Toque num dia para ver os lançamentos dele.</span></div>`;
+    return ctx.cols === 1 ? `<div class="stack">${totals}${grid}${day}</div>` : `<div class="calLayout"><div class="stack">${totals}${grid}</div><div>${day}</div></div>`;
   }
   function calCard(days, ym, today2) {
     const cells = MonthCalendar.cells(ym).map((d) => d ? dayCell(d, days.get(d), today2) : '<span class="calEmpty" aria-hidden="true"></span>').join("");
-    return `<section class="calCard glass" aria-label="Calendário de ${attr(MonthCalendar.monthTitle(ym))}">
+    return `<section class="calCard panel" aria-label="Calendário de ${attr(MonthCalendar.monthTitle(ym))}">
     <div class="calHead">
       ${roundBtn("chevron-left", "Mês anterior", "cal-shift", { d: -1 })}
       <div class="calTitle"><h3 aria-live="polite">${esc(MonthCalendar.monthTitle(ym))}</h3>
@@ -8687,33 +8901,31 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function monthTotals(t) {
     const past = t.whenIs === Totals.WHEN.PAST;
-    const cell = (l, v, cls) => `<div><small>${esc(l)}</small><b class="num ${cls}">${money(v)}</b></div>`;
-    const cells = past ? cell("Entrou", t.realizedIn, "green") + cell("Saiu", t.realizedOut + t.goalsSaved, "red") + cell("Saldo final", t.closing, t.closing < 0 ? "red" : "accent") : cell("A receber", t.toReceive, "green") + cell(t.goalsPlanned > 0 ? "A pagar + metas" : "A pagar", t.toPay + t.goalsPlanned, "red") + cell("Previsto", t.closing, t.closing < 0 ? "red" : "accent");
-    return `<section class="calTotals glass" aria-label="Totais do mês">${cells}</section>
-    <p class="muted small calNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p>`;
+    const cells = past ? [stat("arrow-upward", "inc", "Entrou", money(t.realizedIn)), stat("arrow-downward", "exp", "Saiu da conta", money(t.realizedOut + t.goalsSaved))] : [stat("arrow-upward", "inc", "Falta receber", money(t.toReceive)), stat("arrow-downward", "exp", t.goalsPlanned > 0 ? "Falta pagar + metas" : "Falta pagar", money(t.toPay + t.goalsPlanned))];
+    return `<section class="stack" aria-label="Totais do mês">${giant(past ? "Saldo no fim do mês" : "Previsto no fim do mês", money(t.closing), { center: true, cls: t.closing < 0 ? "negative" : "" })}${statGrid(cells)}</section>`;
   }
   function dayBox(d, day, today2) {
-    const n = day?.count || 0;
-    const count = n === 0 ? "Sem lançamentos" : n === 1 ? "1 lançamento" : `${n} lançamentos`;
+    const n3 = day?.count || 0;
+    const count2 = n3 === 0 ? "Sem lançamentos" : n3 === 1 ? "1 lançamento" : `${n3} lançamentos`;
     const net = day?.flowNet ?? day?.net ?? 0, hasFlow = day && (day.hasFlow ?? !!(day.income || day.expense));
     const netTxt = hidden() || !day || !hasFlow ? "" : ` · resultado das movimentações ${net > 0 ? "+ " : net < 0 ? "− " : ""}${Money.format(Math.abs(net))}`;
     const goalsTxt = hidden() || !day?.goals ? "" : `<small class="dayGoals ${day.goals > 0 ? "goalTxt" : "green"}">${icon("flag", 14)}${esc(day.goals > 0 ? `${Money.format(day.goals)} em metas` : `${Money.format(-day.goals)} retirados de metas`)}</small>`;
     const forecast = d >= today2 ? (() => {
       const f2 = Totals.forecastAt(ctx.state, d, today2);
-      return `<div class="forecastRow glass"><span>Saldo previsto ao fim do dia</span><b class="${f2 < 0 ? "negative" : ""}">${money(f2)}</b></div>`;
+      return `<div class="forecastRow"><span>Saldo previsto ao fim do dia</span><b class="num${f2 < 0 ? " negative" : ""}">${money(f2)}</b></div>`;
     })() : "";
-    const rows = day && n ? day.txs.map((t) => txRow(t, { noDate: true })).join("") + day.invoices.map(invoiceRow).join("") : `<div class="empty glass"><b>Nada neste dia</b><span>Use Receita ou Despesa para lançar algo com esta data.</span></div>`;
-    return `<section class="section calDayBox" aria-label="Lançamentos do dia">
-    <div class="sectionHead"><div>${eyebrow(d === today2 ? "Hoje" : d < today2 ? "Dia escolhido" : "Previsto")}<h3>${esc(MonthCalendar.dayTitle(d, today2))}</h3>
-      <small class="muted">${esc(count + netTxt)}</small>${goalsTxt}</div></div>
-    <div class="dayBtns">${btn("Receita", { act: "new-tx", data: { kind: "income", date: d }, icon: "add", iconSize: 18 })}${btn("Despesa", { act: "new-tx", data: { kind: "expense", date: d }, icon: "remove", iconSize: 18 })}</div>
-    ${forecast}<div class="list">${rows}</div></section>`;
+    const rows = day && n3 ? day.txs.map((t) => txRow(t, { noDate: true })).join("") + day.invoices.map(invoiceRow).join("") : "";
+    return `<section class="calDayBox stack" aria-label="Lançamentos do dia"><div class="dayBlock w-accent">
+    <h3>${esc(d === today2 ? "Hoje, " + MonthCalendar.dayTitle(d, today2).toLowerCase() : MonthCalendar.dayTitle(d, today2))}</h3><small>${esc(n3 ? count2 + netTxt : "Nada neste dia. Use Receita ou Despesa para lançar algo com esta data.")}</small>${goalsTxt}${forecast}
+    <div class="dayBtns">${btn("Receita", { act: "new-tx", data: { kind: "income", date: d }, icon: "arrow-upward", iconSize: 18, cls: "ink" })}${btn("Despesa", { act: "new-tx", data: { kind: "expense", date: d }, icon: "arrow-downward", iconSize: 18, cls: "ink" })}</div></div>
+    ${rows ? `<div class="panel txPanel">${rows}</div>` : ""}
+    <p class="msNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p></section>`;
   }
   function invoiceRow(i) {
     return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}">
-    ${toneTile("credit-card", "card", 42)}
+    ${toneTile("credit-card", "card", 40)}
     <span class="meta"><b>Fatura ${esc(i.cardName)}</b><small>${i.overdue ? '<span class="red">Vencida · em aberto</span>' : "Vence neste dia · toque para pagar"}</small></span>
-    <span class="amount num red">− ${money(i.amount)}</span></button>`;
+    <span class="amount num">− ${money(i.amount)}</span></button>`;
   }
 
   // js/autobackup.js
@@ -8736,7 +8948,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   var setConfig = (patch) => ctx.setDevice((d) => ({ ...d, autoBackup: { ...config(d), ...patch } }));
   function toPrune(names, keep) {
-    return names.filter((n) => NAME_RE.test(n)).sort().reverse().slice(keep);
+    return names.filter((n3) => NAME_RE.test(n3)).sort().reverse().slice(keep);
   }
   function unavailable() {
     if (ctx.remote) return "No acesso pela rede, os dados ficam no celular: use o backup automático do Finan+ Android.";
@@ -8801,10 +9013,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       await w.close();
       if (ctx.state.txs.length > 0) {
         const names = [];
-        for await (const [n, h] of sec.dir.entries()) if (h.kind === "file") names.push(n);
-        for (const n of toPrune(names, config().keep)) {
+        for await (const [n3, h] of sec.dir.entries()) if (h.kind === "file") names.push(n3);
+        for (const n3 of toPrune(names, config().keep)) {
           try {
-            await sec.dir.removeEntry(n);
+            await sec.dir.removeEntry(n3);
           } catch {
           }
         }
@@ -8859,6 +9071,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   <div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
   var groupHead = (title, action = "") => `<div class="groupHead"><h3>${esc(title)}</h3>${action}</div>`;
   var MONEY_PAGES = ["contas", "dividas", "limites", "metas", "categorias"];
+  var inDays = (d) => d < 0 ? "vencida" : d === 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`;
   function moneyView() {
     const p = ctx.page.money;
     if (p === "contas") return accountsPage();
@@ -8868,65 +9081,76 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (p === "categorias") return categoriesPage();
     const s = ctx.state, today2 = ctx.today, o = MoneyView.overview(s, today2);
     const on = (id) => Features.visible(s, id);
-    const head = `<div class="pageTitle"><h2 id="moneyTitle">Meu dinheiro</h2><p>Contas, metas e planos em um só lugar.</p></div>`;
-    const summary = `<section class="glass moneySum" aria-label="Resumo">
-    <small class="muted">Saldo nas contas</small><b class="moneyBig num${o.inAccounts < 0 ? " negative" : ""}">${money(o.inAccounts)}</b>
-    <div class="moneyTiles">
-      ${on("cartoes") || o.openInvoices ? `<div class="mTile card"><small>Fatura aberta</small><b class="num">${money(o.openInvoices)}</b></div>` : ""}
-      ${on("metas") || o.inGoals ? `<div class="mTile goal"><small>Guardado em metas</small><b class="num">${money(o.inGoals)}</b></div>` : ""}</div></section>`;
+    const head = screenHead("moneyTitle", "Meu dinheiro", "Contas, metas e planos em um só lugar.", ctx.cols === 1 ? topPill([["toggle-privacy", s.privacy ? "visibility-off" : "visibility", s.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"]]) : "");
+    const summary = giant("Saldo nas contas", money(o.inAccounts), { cls: o.inAccounts < 0 ? "negative" : "" }) + statGrid(s.accounts.map((a2, i) => {
+      const v = Finance.accountBalance(s, a2);
+      return stat(i === 0 ? "account-balance" : "attach-money", i === 0 ? "accent" : "inc", a2.name, money(v), { act: "edit-account", data: { id: a2.id }, cls: v < 0 ? "red" : "" });
+    })) + btn(on("cartoes") ? "Contas e cartões" : "Contas", { act: "page", data: { view: "money", page: "contas" }, cls: "quiet wide" });
     const a = on("metas") ? ScreenRules.goalAlert(s, today2, hidden()) : null;
-    const alert = a ? `<section class="goalAlert" role="note">${icon("warning", 24)}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ""}
+    const alert = a ? `<section class="goalAlert" role="note">${icon("warning", 22, "fill")}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ""}
     <button type="button" class="btn link" data-act="edit-goal" data-id="${attr(a.goal.id)}">Ajustar contribuição</button></div></section>` : "";
-    const P = (page, ic, title, sub) => navRow({ act: "page", data: { view: "money", page }, icon: ic, title, sub });
-    const cards = [
-      P("contas", "account-balance", on("cartoes") ? "Contas e cartões" : "Contas", on("cartoes") ? ScreenRules.accountsCardsSummary(s) : Words.count(s.accounts.length, "conta", "contas")),
-      on("dividas") && P("dividas", "request-quote", "Dívidas", ScreenRules.debtsSummary(s, hidden())),
-      on("limites") && P("limites", "speed", "Limites mensais", ScreenRules.limitsSummary(s, today2)),
-      on("metas") && P("metas", "flag", "Metas", ScreenRules.goalsSummary(s.goals, hidden()) ?? "Organize objetivos como viagens e reservas"),
-      on("compartilhadas") && navRow({ act: "shared-list", icon: "group", title: "Despesas compartilhadas", sub: sharedCardSubtitle(s) }),
-      on("simulador") && navRow({ act: "simulator", icon: "science", title: "E se…?", sub: "Teste decisões sem mudar seus dados" }),
-      P("categorias", "sell", "Categorias", `${Words.count(s.cats.expense.length, "de despesa", "de despesa")} · ${Words.count(s.cats.income.length, "de receita", "de receita")}`)
-    ].filter(Boolean).map((x) => x.replace('class="navRow"', 'class="navRow navCard glass"'));
+    const cardList = on("cartoes") ? MoneyView.cards(s, today2) : [];
+    const cardBlocks = !on("cartoes") ? "" : cardList.length ? cardList.map((r) => cardBlock(r)).join("") : panel([panelRow({ act: "new-card", icon: "credit-card", tone: "card", title: "Cadastrar um cartão", sub: "Para acompanhar fatura, limite e vencimento", chevron: true })]);
+    const pg = (page) => ({ act: "page", data: { view: "money", page } });
+    const usage = Finance.budgetUsage(s, ymOf(today2)), lims = [...s.limits].filter(([, l]) => l > 0);
+    const over = lims.filter(([c, l]) => (usage.get(c) || 0) > l).length, near = lims.filter(([c, l]) => {
+      const u = usage.get(c) || 0;
+      return u >= l * 0.8 && u <= l;
+    }).length;
+    const target = s.goals.reduce((n3, g) => n3 + g.target, 0), debts = Debts.list(s).filter((d) => !d.done), shared = s.shared ?? [];
+    const tiles = tileGrid([
+      on("metas") && tile({ ...pg("metas"), icon: "flag", tone: "goal", label: `Metas${s.goals.length ? ` · ${s.goals.length}` : ""}`, value: s.goals.length ? money(o.inGoals) : "Criar", sub: s.goals.length ? "guardados" : "Organize objetivos como viagens e reservas", hide: hidden(), pct: target > 0 ? Math.min(100, o.inGoals * 100 / target) : null }),
+      on("limites") && tile({
+        ...pg("limites"),
+        icon: "speed",
+        tone: over ? "exp" : "accent",
+        label: `Limites${s.limits.size ? ` · ${s.limits.size}` : ""}`,
+        value: !s.limits.size ? "Definir" : over ? Words.count(over, "categoria", "categorias") : near ? Words.count(near, "categoria", "categorias") : "Tudo dentro",
+        sub: !s.limits.size ? "Nenhum limite ainda" : over ? "acima do limite" : near ? "perto do limite" : "nenhum perto do teto",
+        hide: hidden(),
+        pct: lims.length ? Math.max(...lims.map(([c, l]) => Math.max(0, (usage.get(c) || 0) * 100 / l))) : null
+      }),
+      on("dividas") && tile({ ...pg("dividas"), icon: "request-quote", tone: "exp", label: "Dívidas", value: debts.length ? money(debts.reduce((n3, d) => n3 + d.pendingTotal, 0)) : "Nenhuma", sub: debts.length ? `${debts.length} em aberto` : "em aberto" }),
+      on("compartilhadas") && tile({ act: "shared-list", icon: "group", tone: "inc", label: "Compartilhadas", value: shared.length ? null : "Dividir", sub: shared.length ? sharedCardSubtitle(s) : "e ver quem já pagou" }),
+      on("simulador") && tile({ act: "simulator", icon: "science", tone: "neutral", label: "E se…?", value: "Testar", sub: "antes de decidir" }),
+      tile({ ...pg("categorias"), icon: "sell", tone: "neutral", label: "Categorias", value: String(s.cats.expense.length + s.cats.income.length), sub: `${s.cats.expense.length} de despesa · ${s.cats.income.length} de receita` })
+    ]);
     const nHidden = Features.hidden(s).length;
     const hint = `<button type="button" class="btn link featHint" data-act="features-page">${icon("tune", 18)}<span>Escolher o que aparece no app${nHidden ? ` · ${Words.count(nHidden, "recurso oculto", "recursos ocultos")}` : ""}</span></button>`;
-    return head + (ctx.cols === 1 ? summary + alert + cards.join("") + hint : `<div class="moneyTop${alert ? " withAlert" : ""}">${summary}${alert}</div><div class="navGrid">${cards.join("")}</div>${hint}`);
+    return head + `<div class="stack">${ctx.cols === 1 ? summary + alert + cardBlocks + tiles + hint : cols2(summary + alert + cardBlocks, tiles + hint)}</div>`;
+  }
+  function cardBlock(r) {
+    const c = r.card, h = hidden(), days = r.invoice ? `, ${inDays(r.daysToDue)}` : "";
+    const use = h ? "Uso do limite oculto" : `${r.pct}% do limite · disponível ${Money.format(r.available)}`;
+    return `<article class="cardBlock w-card"><div class="cardTop">
+      <button type="button" class="cardInfo" data-act="card-detail" data-id="${attr(c.id)}" aria-label="${attr(`${c.name}, ${r.invoice ? `fatura de ${money(r.open)}, vence em ${dm3(r.invoice.due)}` : "sem fatura em aberto"}. ${MoneyView.barDescription(r, h)}. Abrir o cartão`)}">
+        ${ring(h ? 0 : r.pct, "credit-card", "card")}<span class="meta"><small>${esc(c.name)}</small><b class="num">${r.invoice ? money(r.open) : "Sem fatura"}</b></span></button>
+      ${r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: c.id }, cls: "ink", label: `Pagar fatura ${c.name}` }) : ""}</div>
+    <small class="cardLine${r.band === "CRITICAL" ? " strong" : ""}">${r.band === "CRITICAL" ? icon("warning", 15) + " " : ""}${esc(use)}</small>
+    <small class="cardLine${r.dueSoon && r.daysToDue <= 1 ? " red" : ""}">Fecha dia ${c.close} · vence dia ${c.due}${days}</small></article>`;
   }
   function accountsPage() {
     const s = ctx.state, today2 = ctx.today;
-    const accRows = s.accounts.map((a) => {
-      const bal = Finance.accountBalance(s, a), res = MoneyView.reservedFrom(s, a);
-      return navRow({
-        act: "edit-account",
-        data: { id: a.id },
-        icon: "account-balance",
-        title: a.name,
-        sub: res > 0 ? `+ ${money(res)} guardados em metas` : "Saldo atual",
-        right: `<b class="num rowAmt${bal < 0 ? " red" : ""}">${money(bal)}</b>`
-      }).replace('class="navRow"', 'class="navRow navCard glass"');
-    }).join("");
-    const rows = MoneyView.cards(s, today2);
-    const firstDue = rows.find((r) => r.invoice)?.card.id;
-    const cardCards = rows.map((r) => {
-      const c = r.card, suffix = MoneyView.dueSuffix(r.daysToDue);
-      const sub = r.invoice ? `Fatura vence em ${dm3(r.invoice.due)}${suffix ? " " + suffix : ""}` : "Sem fatura em aberto";
-      const band = r.band.toLowerCase();
-      return `<article class="ccCard glass">
-      <button type="button" class="ccMain" data-act="card-detail" data-id="${attr(c.id)}" aria-label="${attr(`${c.name}, ${sub}${r.invoice ? `, ${money(r.open)}` : ""}. Abrir o cartão`)}">
-        <span class="ccTop">${toneTile("credit-card", "card", 44)}<span class="meta"><b>${esc(c.name)}</b><small class="${r.dueSoon ? "red" : ""}">${esc(sub)}</small></span>
-          ${r.invoice ? `<b class="num ccOpen red">${money(r.open)}</b>` : ""}</span>
-        <span class="usage ${band}${hidden() ? " sensitive" : ""}" role="img" aria-label="${attr(MoneyView.barDescription(r, hidden()))}"><i style="width:${Math.min(100, r.pct)}%"></i></span>
-        <span class="usageLine ${band}"><small>${r.band === "CRITICAL" ? icon("warning", 16) : ""}${esc(hidden() ? "Uso do limite oculto" : `${r.pct}% do limite · disponível ${Money.format(r.available)}`)}</small><small class="num">de ${money(c.limit)}</small></span>
-      </button>
-      <div class="ccFoot"><small class="muted">Fecha dia ${c.close} · vence dia ${c.due}</small>
-        ${r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: c.id }, cls: c.id === firstDue ? "primary" : "soft" }) : ""}</div></article>`;
-    }).join("");
-    const accounts = `<section class="section">${groupHead("Contas", btn("Conta", { act: "new-account", cls: "pill", icon: "add", iconSize: 18, label: "Adicionar conta" }))}
-    <div class="list">${accRows || '<p class="muted small">Adicione uma conta para acompanhar seu saldo.</p>'}</div>
-    ${s.accounts.length >= 2 ? `<div class="sheetActions">${btn("Transferir entre contas", { act: "new-transfer", icon: "transfer", iconSize: 18 })}</div>` : ""}</section>`;
-    const cardsSec = `<section class="section">${groupHead("Cartões", btn("Cartão", { act: "new-card", cls: "pill", icon: "add", iconSize: 18, label: "Adicionar cartão" }))}
-    <div class="list">${cardCards || '<p class="muted small">Adicione um cartão para acompanhar faturas e vencimentos.</p>'}</div></section>`;
-    if (!Features.visible(s, "cartoes")) return pageHead("Contas") + accounts;
-    return pageHead("Contas e cartões") + cols2(accounts, cardsSec);
+    const few = s.accounts.length >= 1 && s.accounts.length <= 4;
+    const accNote = (a) => {
+      const res = MoneyView.reservedFrom(s, a);
+      return res > 0 ? `+ ${money(res)} guardados em metas` : "Saldo atual";
+    };
+    const accTone = (i) => i === 0 ? "accent" : "inc", accIcon = (i) => i === 0 ? "account-balance" : "attach-money";
+    const accRows = few ? tileGrid(s.accounts.map((a, i) => {
+      const v = Finance.accountBalance(s, a);
+      return tile({ act: "edit-account", data: { id: a.id }, icon: accIcon(i), tone: accTone(i), label: a.name, value: money(v), valueCls: v < 0 ? "red" : "", sub: accNote(a) });
+    })) : s.accounts.length ? panel(s.accounts.map((a, i) => {
+      const v = Finance.accountBalance(s, a);
+      return panelRow({ act: "edit-account", data: { id: a.id }, icon: accIcon(i), tone: accTone(i), title: a.name, sub: accNote(a), right: `<b class="amount num${v < 0 ? " red" : ""}">${money(v)}</b>` });
+    })) : '<p class="panel pad muted">Adicione uma conta para acompanhar seu saldo.</p>';
+    const cardCards = MoneyView.cards(s, today2).map(cardBlock).join("") || '<p class="panel pad muted">Adicione um cartão para acompanhar faturas e vencimentos.</p>';
+    const accounts = `<section class="stack">${groupHead("Contas", btn("Conta", { act: "new-account", cls: "quiet small", icon: "add", iconSize: 18, label: "Adicionar conta" }))}${accRows}
+    ${s.accounts.length >= 2 ? btn("Transferir entre contas", { act: "new-transfer", icon: "transfer", iconSize: 18, cls: "quiet wide" }) : ""}</section>`;
+    const cardsSec = `<section class="stack">${groupHead("Cartões", btn("Cartão", { act: "new-card", cls: "quiet small", icon: "add", iconSize: 18, label: "Adicionar cartão" }))}${cardCards}</section>`;
+    const total = MoneyView.overview(s, today2).inAccounts, big2 = giant("Saldo nas contas", money(total), { cls: total < 0 ? "negative" : "" });
+    if (!Features.visible(s, "cartoes")) return pageHead("Contas") + `<div class="stack">${big2}${accounts}</div>`;
+    return pageHead("Contas e cartões") + `<div class="stack">${big2}${cols2(accounts, cardsSec)}</div>`;
   }
   var ymShort = (ym) => `${MONTHS_SHORT[ymMonth(ym) - 1]}/${ymYear(ym)}`;
   function cardDetailSheet(id, shownYm = null) {
@@ -8939,18 +9163,20 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const buyRows = buys.map((t) => `<div class="invBuy">${txRow(t)}${t.invoice != null ? '<small class="muted invPicked">Fatura escolhida à mão</small>' : ""}
       <div class="invMove">${btn(`Para ${ymShort(ym - 1)}`, { cls: "soft small", data: { move: -1, id: t.id }, icon: "chevron-left", iconSize: 16 })}${btn(`Para ${ymShort(ym + 1)}`, { cls: "soft small", data: { move: 1, id: t.id }, icon: "chevron-right", iconSize: 16 })}</div></div>`).join("");
     const hist = [...st2.invoices].reverse().slice(0, 12).map((i) => `<div class="msLine"><span>${esc(brMonthLabel(i.ym))} · vence ${dm3(i.due)}</span><b class="num ${i.open > 0 ? "red" : "green"}">${i.open > 0 ? esc(`Em aberto: ${money(i.open)}`) : `Paga · ${money(i.total)}`}</b></div>`).join("");
-    const body = `<section class="glass cdOpen"><small class="muted">Fatura aberta</small>
-      ${inv ? `<b class="num moneyBig red">${money(inv.open)}</b><small class="muted">${esc(`${brMonthLabel(inv.ym)} · vence em ${brDate(inv.due)}`)}</small>
-        <div class="sheetActions">${btn("Pagar fatura", { cls: "primary", id: "cdPay" })}</div>` : '<p class="muted">Sem fatura em aberto</p>'}</section>
+    const body = `${inv ? giant(`Fatura vence em ${dm3(inv.due)}`, money(inv.open), {
+      side: `<small>${esc(r.daysToDue < 0 ? "vencida" : r.daysToDue === 0 ? "vence hoje" : r.daysToDue === 1 ? "amanhã" : `daqui a ${r.daysToDue} dias`)}</small>`,
+      support: esc(hidden() ? "Uso do limite oculto" : `${r.pct}% do limite · disponível ${Money.format(r.available)}`)
+    }) + `<span class="usage${hidden() ? " sensitive" : ""}" role="img" aria-label="${attr(MoneyView.barDescription(r, hidden()))}"><i style="width:${Math.min(100, r.pct)}%"></i></span>
+        ${btn("Pagar fatura", { cls: "ink wide", id: "cdPay" })}` : giant("Fatura aberta", money(0), { support: "Sem fatura em aberto" })}
     <h4 class="subhead">Compras por fatura</h4>
-    <div class="glass invNav">${btn("", { cls: "icon", id: "cdPrev", icon: "chevron-left", iconSize: 20, label: "Fatura anterior" })}
+    <div class="panel invNav">${btn("", { cls: "icon", id: "cdPrev", icon: "chevron-left", iconSize: 20, label: "Fatura anterior" })}
       <span><b>${esc(`Fatura de ${ymShort(ym)}`)}</b><small class="muted">${esc(`fecha ${brDate(Finance.invoiceClose(c, ym))} · vence ${brDate(Finance.invoiceDue(c, ym))}`)}</small></span>
       ${btn("", { cls: "icon", id: "cdNext", icon: "chevron-right", iconSize: 20, label: "Próxima fatura" })}</div>
-    <div class="list">${buys.length ? buyRows : '<p class="muted small">Nenhuma compra nesta fatura.</p>'}</div>
+    <div class="panel txPanel">${buys.length ? buyRows : '<p class="muted padIn">Nenhuma compra nesta fatura.</p>'}</div>
     <p class="muted small">Se o banco colocou uma compra em outra fatura, mova para a anterior ou a seguinte. A data da compra não muda; numa compra parcelada, as parcelas seguintes vão junto.</p>
-    ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="glass monthSummary">${hist}</section>` : ""}
-    <div class="sheetActions">${btn("Lançar estorno neste cartão", { cls: "soft", id: "cdRefund", icon: "north-east", iconSize: 18 })}${btn("Editar cartão", { cls: "soft", id: "cdEdit", icon: "edit", iconSize: 18 })}</div>`;
-    openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, body, onMount: (d) => {
+    ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="panel pad">${hist}</section>` : ""}
+    <div class="sheetActions">${btn("Lançar estorno neste cartão", { cls: "quiet", id: "cdRefund", icon: "north-east", iconSize: 18 })}${btn("Editar cartão", { cls: "quiet", id: "cdEdit", icon: "edit", iconSize: 18 })}</div>`;
+    openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, ground: "card", body, onMount: (d) => {
       d.querySelector("#cdPay")?.addEventListener("click", () => ctx.actions["pay-invoice"]({ dataset: { id: c.id } }));
       d.querySelector("#cdEdit").onclick = () => ctx.actions["edit-card"]({ dataset: { id: c.id } });
       d.querySelector("#cdRefund").onclick = () => {
@@ -8977,30 +9203,32 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function debtsPage() {
     const s = ctx.state, list2 = Debts.list(s);
+    const openD = list2.filter((d) => !d.done), total = openD.reduce((n3, d) => n3 + d.pendingTotal, 0);
     const rows = list2.map((d) => {
       const paidPct = d.totalCount > 0 ? d.paidCount * 100 / d.totalCount : 0;
-      return `<button type="button" class="debtCard glass" data-act="${d.next ? "edit-tx" : "open-moves"}" data-id="${attr(d.next?.id ?? "")}" data-q="${attr(d.name)}">
-      <span class="ccTop">${toneTile("request-quote", d.done ? "neutral" : "exp", 44)}<span class="meta"><b>${esc(Words.ordinal(d.name))}</b>
-        <small>${esc(d.done ? "Quitada" : d.next ? `Próxima parcela: ${money(d.next.value)} em ${dm3(d.next.date)}` : "")}</small></span>
-        ${d.done ? "" : `<b class="num red">${money(d.pendingTotal)}</b>`}</span>
-      <span class="usage${hidden() ? " sensitive" : ""}" aria-hidden="true"><i style="width:${paidPct}%"></i></span>
-      <span class="usageLine"><small>${esc(`${d.paidCount} de ${d.totalCount} parcelas pagas`)}</small>${d.done ? "" : `<small class="num">faltam ${money(d.pendingTotal)}</small>`}</span></button>`;
+      return `<button type="button" class="ringRow${d.done ? "" : " w-exp"}" data-act="${d.next ? "edit-tx" : "open-moves"}" data-id="${attr(d.next?.id ?? "")}" data-q="${attr(d.name)}">
+      ${ring(paidPct, "request-quote", d.done ? "inc" : "exp", 56)}<span class="meta"><small>${esc(Words.ordinal(d.name))}</small><b class="num">${d.done ? "Quitada" : money(d.pendingTotal)}</b>
+        <small>${esc([`${d.paidCount} de ${d.totalCount} parcelas pagas`, d.next ? `próxima: ${money(d.next.value)} em ${dm3(d.next.date)}` : ""].filter(Boolean).join(" · "))}</small></span>${icon("chevron-right", 18, "chev")}</button>`;
     }).join("");
-    return pageHead("Dívidas", "Empréstimos e financiamentos em parcelas, montados a partir dos lançamentos da categoria Dívidas.") + `<div class="pageTools">${btn("Nova dívida", { act: "new-tx", data: { kind: "expense", category: Debts.CATEGORY }, cls: "primary", icon: "add", iconSize: 18 })}</div>
-    <div class="list narrow">${rows || '<div class="empty glass"><span>Nenhuma dívida por aqui. Ao lançar uma parcela de empréstimo ou financiamento, use a categoria Dívidas.</span></div>'}</div>`;
+    return pageHead("Dívidas", "Empréstimos e financiamentos em parcelas, montados a partir dos lançamentos da categoria Dívidas.") + `<div class="stack narrow">${giant("Falta pagar", money(total), { support: openD.length ? `${Words.count(openD.length, "dívida", "dívidas")} em aberto` : "Nenhuma dívida em aberto" })}
+    ${rows || '<p class="panel pad muted">Ao lançar uma parcela de empréstimo ou financiamento, use a categoria Dívidas.</p>'}
+    ${btn("Nova dívida", { act: "new-tx", data: { kind: "expense", category: Debts.CATEGORY }, cls: "quiet wide", icon: "add", iconSize: 18 })}</div>`;
   }
   function limitsPage() {
     const s = ctx.state, usage = Finance.budgetUsage(s, ymOf(ctx.today));
     const rows = [...s.limits].map(([cat, lim]) => {
-      const u = usage.get(cat) || 0, p = lim > 0 ? u * 100 / lim : 0;
-      const cls = u > lim ? "over" : p >= 80 ? "warn" : "";
-      const status = u > lim ? "Limite ultrapassado" : p >= 100 ? "Limite atingido" : hidden() ? p >= 80 ? "Atenção: perto do limite" : "Dentro do limite" : p >= 80 ? `Atenção: ${pct0(p)}% usado` : `${pct0(p)}% usado`;
-      return `<button type="button" class="budgetLine glass ${cls}" data-act="edit-limit" data-cat="${attr(cat)}">
-      <div>${toneTile(catIcon(cat), "accent", 36)}<b>${esc(Words.ordinal(cat))}</b><span class="num">${money(u)} / ${money(lim)}</span></div>
-      <div class="budgetTrack${hidden() ? " sensitive" : ""}"><i style="width:${Math.min(100, p)}%"></i></div><small>${status}</small></button>`;
+      const u = usage.get(cat) || 0, p = lim > 0 ? u * 100 / lim : 0, left = lim - u;
+      const tone = left < 0 ? "exp" : p >= 80 ? "goal" : "accent";
+      const status = u > lim ? "Limite ultrapassado" : p >= 100 ? "Limite atingido" : p >= 80 ? "Atenção: perto do limite" : "Dentro do limite";
+      return `<button type="button" class="ringRow${p >= 80 ? ` w-${tone}` : ""}" data-act="edit-limit" data-cat="${attr(cat)}" aria-label="${attr(`${Words.ordinal(cat)}: ${money(u)} de ${money(lim)}. ${status}${hidden() ? "" : `, ${pct0(p)}% usado`}. Editar o limite`)}">
+      ${ring(hidden() ? 0 : p, catIcon(cat), tone, 56)}<span class="meta"><small>${esc(Words.ordinal(cat))}</small>
+        <b class="num">${left < 0 ? `passou ${money(-left)}` : `${p >= 80 ? "só " : ""}${money(left)} livres`}</b><small class="num">${money(u)} de ${money(lim)}</small></span>
+      ${hidden() ? "" : `<b class="tilePct num t-${tone}">${pct0(p)}%</b>`}</button>`;
     }).join("");
-    return pageHead("Limites mensais", "Inclui lançamentos pendentes deste mês.") + `<div class="pageTools">${btn("Adicionar limite", { act: "new-limit", cls: "primary", icon: "add", iconSize: 18 })}</div>
-    <div class="list narrow">${rows || '<div class="empty glass"><span>Defina quanto deseja gastar por categoria para acompanhar seus gastos do mês.</span></div>'}</div>`;
+    const lims = [...s.limits], total = lims.reduce((n3, [, l]) => n3 + l, 0), used = lims.reduce((n3, [c]) => n3 + (usage.get(c) || 0), 0), free = total - used;
+    return pageHead("Limites mensais", "Inclui lançamentos pendentes deste mês.") + `<div class="stack narrow">${lims.length ? giant(free < 0 ? "Passou neste mês" : "Livres neste mês", money(Math.abs(free)), { cls: free < 0 ? "negative" : "", support: `${money(used)} usados de ${money(total)}` }) : ""}
+    ${rows || '<p class="panel pad muted">Defina quanto deseja gastar por categoria para acompanhar seus gastos do mês.</p>'}
+    ${btn("Adicionar limite", { act: "new-limit", cls: "quiet wide", icon: "add", iconSize: 18 })}</div>`;
   }
   function goalsPage() {
     const s = ctx.state, today2 = ctx.today;
@@ -9010,25 +9238,28 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         plan.needed != null ? `Precisa de ${money(plan.needed)}/mês` : null,
         plan.eta != null ? `Conclui em ${brMonthLabel(plan.eta)}${plan.late ? " (após o prazo)" : ""}` : null
       ].filter(Boolean).join(" · ");
-      return `<button type="button" class="tx goal glass" data-act="edit-goal" data-id="${attr(g.id)}">
-      <div class="goalTop">${toneTile("flag", "goal", 36)}<b>${esc(g.name)}</b><span class="num">${money(g.saved)} / ${money(g.target)}</span></div>
-      <div class="bar2 goalBar${hidden() ? " sensitive" : ""}"><i style="width:${p}%"></i></div>
-      <div class="goalInfo"><span>${g.deadline ? `Até ${brDate(g.deadline)}` : "Sem prazo"}${plan.pastDue ? " · prazo vencido" : ""}</span><span class="${plan.late || plan.pastDue ? "red" : ""}">${esc(planTxt)}</span></div></button>`;
+      const late = plan.late || plan.pastDue;
+      return `<button type="button" class="ringRow w-goal" data-act="edit-goal" data-id="${attr(g.id)}">
+      ${ring(hidden() ? 0 : p, "flag", "goal", 56)}<span class="meta"><small>${esc(g.name)}</small><b class="num">${money(g.saved)}</b><small class="num">de ${money(g.target)}${g.deadline ? ` até ${brDate(g.deadline)}` : " · sem prazo"}${plan.pastDue ? " · prazo vencido" : ""}</small>
+        ${planTxt ? `<small class="${late ? "red" : ""}">${esc(planTxt)}</small>` : ""}</span>${hidden() ? "" : `<b class="tilePct num t-goal">${pct0(p)}%</b>`}</button>`;
     }).join("");
-    return pageHead("Metas", "Toque numa meta para editar, guardar ou retirar.") + `<div class="pageTools">${btn("Criar meta", { act: "new-goal", cls: "primary", icon: "add", iconSize: 18 })}</div>
-    <div class="list narrow">${rows || '<div class="empty glass"><span>Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</span></div>'}</div>`;
+    const saved = s.goals.reduce((n3, g) => n3 + g.saved, 0), target = s.goals.reduce((n3, g) => n3 + g.target, 0);
+    return pageHead("Metas", s.goals.length ? "Toque numa meta para editar, guardar ou retirar." : "") + `<div class="stack narrow">${s.goals.length ? giant("Guardado em metas", money(saved), { support: `de ${money(target)} em ${Words.count(s.goals.length, "meta", "metas")}` }) : ""}
+    ${rows || '<p class="panel pad muted">Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</p>'}
+    ${btn("Criar meta", { act: "new-goal", cls: "primary wide", icon: "add", iconSize: 18 })}
+    ${Features.visible(s, "simulador") ? panel([panelRow({ act: "simulator", icon: "science", tone: "neutral", title: "E se…?", sub: "Teste antes de criar uma meta", chevron: true })]) : ""}</div>`;
   }
   function categoriesPage() {
     const s = ctx.state, kind = ctx.catKind === "income" ? "income" : "expense", list2 = s.cats[kind];
     const rows = list2.map((c, i) => `<li class="catItem" data-i="${i}" data-cat="${attr(c)}">
     <button type="button" class="dragHandle" data-handle="${i}" aria-label="${attr(`Reordenar ${c}. Use as setas para cima e para baixo`)}" aria-describedby="catsHelp">${icon("drag-indicator", 22)}</button>
-    <button type="button" class="catName" data-act="cat-edit" data-kind="${kind}" data-cat="${attr(c)}">${toneTile(catIcon(c), "accent", 40)}<span>${esc(Words.ordinal(c))}</span></button>
+    <button type="button" class="catName" data-act="cat-edit" data-kind="${kind}" data-cat="${attr(c)}">${toneTile(catIcon(c), catTone(c), 40)}<span>${esc(Words.ordinal(c))}</span></button>
     <span class="catActs">
       <button type="button" class="btn icon tiny" data-act="cat-move" data-kind="${kind}" data-i="${i}" data-d="-1" aria-label="${attr(`Mover ${c} para cima`)}"${i === 0 ? " disabled" : ""}>${icon("arrow-upward", 18)}</button>
       <button type="button" class="btn icon tiny" data-act="cat-move" data-kind="${kind}" data-i="${i}" data-d="1" aria-label="${attr(`Mover ${c} para baixo`)}"${i === list2.length - 1 ? " disabled" : ""}>${icon("arrow-downward", 18)}</button>
       <button type="button" class="btn icon tiny" data-act="cat-archive" data-kind="${kind}" data-cat="${attr(c)}" aria-label="${attr(`Arquivar ${c}`)}">${icon("archive", 18)}</button></span></li>`).join("");
-    return pageHead("Categorias", "Toque para editar, arraste para ordenar.") + `<div class="narrow">${segmented("catKind", [["expense", ScreenRules.catsTab("expense", s.cats.expense.length)], ["income", ScreenRules.catsTab("income", s.cats.income.length)]], kind, { label: "Tipo de categoria" })}
-    <ul class="catList glass" id="catList" aria-label="${kind === "income" ? "Categorias de receita" : "Categorias de despesa"}">${rows}</ul>
+    return pageHead("Categorias", "Toque para editar, arraste para ordenar.") + `<div class="stack narrow">${segmented("catKind", [["expense", ScreenRules.catsTab("expense", s.cats.expense.length)], ["income", ScreenRules.catsTab("income", s.cats.income.length)]], kind, { label: "Tipo de categoria" })}
+    <ul class="catList panel" id="catList" aria-label="${kind === "income" ? "Categorias de receita" : "Categorias de despesa"}">${rows}</ul>
     <p class="srOnly" id="catsHelp">Arraste pela alça ou use as setas do teclado para mudar a ordem. No celular, deslize a categoria para o lado para arquivar.</p>
     <div class="infoBox">${icon("info", 18)}<p>Cartões e limite especial agora ficam em Contas e cartões. Empréstimos ficam em Dívidas.</p></div>
     ${btn("Nova categoria", { act: "cat-new", data: { kind }, cls: "primary wide" })}</div>`;
@@ -9148,12 +9379,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         const f2 = d.querySelector("#catF");
         f2.onsubmit = (e) => {
           e.preventDefault();
-          const n = f2.name.value;
-          if (n.trim() === cat) {
+          const n3 = f2.name.value;
+          if (n3.trim() === cat) {
             closeSheet();
             return;
           }
-          const o = Ops.renameCategory(ctx.state, kind, cat, n);
+          const o = Ops.renameCategory(ctx.state, kind, cat, n3);
           if (!o.ok) return notice(o.title, o.message);
           ctx.replace(o.state);
           closeSheet();
@@ -9167,20 +9398,17 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     });
   }
   async function newCategory(kind) {
-    const n = await promptDlg("Nova categoria", kind === "income" ? "Categoria de receita." : "Categoria de despesa.", { label: "Nome", max: 40 }, { ok: "Adicionar" });
-    if (n == null) return;
-    const o = Ops.addCategory(ctx.state, kind, n);
+    const n3 = await promptDlg("Nova categoria", kind === "income" ? "Categoria de receita." : "Categoria de despesa.", { label: "Nome", max: 40 }, { ok: "Adicionar" });
+    if (n3 == null) return;
+    const o = Ops.addCategory(ctx.state, kind, n3);
     if (!o.ok) return notice(o.title, o.message);
     ctx.replace(o.state);
     toast("Categoria adicionada");
   }
 
   // js/screens.js
-  var pct1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace(".", ",");
-  var pct02 = (v) => String(Math.round(v));
   var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var cols = (...c) => ctx.cols === 1 ? c.flat().join("") : `<div class="cols cols${c.length}">${c.map((x) => `<div class="col">${x.join("")}</div>`).join("")}</div>`;
-  var sectionHead = (eb, title, action = "") => `<div class="sectionHead"><div>${eb ? eyebrow(eb) : ""}<h3>${esc(title)}</h3></div>${action}</div>`;
   var assistOn = () => ctx.device.assistTips || ctx.device.assistAsk;
   var visibleTips = (all) => all.filter((t) => !ctx.device.dismissedTips.includes(t.id));
   var signedMoney = (c) => (c >= 0 ? "+" : "−") + Money.format(Math.abs(c));
@@ -9189,99 +9417,130 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const first = ymFirst(ym);
     return s.txs.some((t) => t.date < first) ? Finance.balanceAt(s, ymLast(ym - 1)) : null;
   }
-  var txTone = (t, neutral = false) => neutral || isTransfer(t) ? "neutral" : isGoal(t) ? "goal" : isCard(t) || t.cardPayment ? "card" : t.kind === "income" ? "inc" : "exp";
+  var txTone = (t, neutral = false) => neutral ? "neutral" : isTransfer(t) ? "accent" : isGoal(t) ? "goal" : t.cardPayment ? "card" : catTone(TxForm.displayCategory(t.category));
   var txIcon = (t) => isGoal(t) ? "flag" : isTransfer(t) ? "transfer" : t.cardPayment ? "credit-card" : catIcon(TxForm.displayCategory(t.category));
+  var eye = () => ["toggle-privacy", ctx.state.privacy ? "visibility-off" : "visibility", ctx.state.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"];
   function homeView() {
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
-    const t = Totals.month(s, ym, today2);
-    const bal = t.opening, fut = t.closing;
-    const fl = Finance.monthFlow(s, ym);
-    const used = fl.income > 0 ? fl.expense * 100 / fl.income : 0;
-    const saved = fl.income > 0 ? Math.max(0, (fl.income - fl.expense) * 100 / fl.income) : 0;
-    const prevEnd = prevMonthEnd(s, ym);
-    const chip = hidden() || prevEnd === null ? "" : `<span class="compareChip ${fut - prevEnd >= 0 ? "up" : "down"}">${esc(signedMoney(fut - prevEnd))} vs. ${MONTHS[(ym - 1) % 12]}</span>`;
-    const hero = `<section class="hero glass" aria-label="Saldo">
-    ${ctx.cols > 1 ? `<div class="heroTop"><span class="todayLabel" id="todayLabel">${esc(MonthCalendar.dayTitle(today2, today2))}</span><span class="statusPill">${icon("shield", 14)}Privado</span></div>` : ""}
-    <div class="balanceMain">${toneTile("account-balance-wallet", "accent", 46)}<span>Saldo atual</span></div>
-    <b class="balanceBig num${bal < 0 ? " negative" : ""}">${money(bal)}</b>
-    <div class="heroDiv" role="presentation"></div>
-    <div class="forecastLine"><div class="fcMain"><span class="fcLabel">Previsto em ${dm4(ymLast(ym))}
-      <button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon("info", 20)}</button></span>
-      <b class="fcValue num${fut < 0 ? " negative" : ""}">${money(fut)}</b></div>${chip}</div>
-    ${fl.income > 0 ? `<div class="progress${hidden() ? " sensitive" : ""}" role="progressbar" aria-label="Despesas sobre as receitas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, used))}"><i style="width:${Math.min(100, used)}%"${used > 100 ? ' class="over"' : ""}></i></div>
-    <div class="monthProgressText"><small>${esc(hidden() ? "Valores ocultos." : `Despesas equivalem a ${pct1(used)}% das receitas recebidas.`)}</small>${hidden() ? "" : `<b class="savedPill">${pct02(saved)}% economizado</b>`}</div>` : ""}
-  </section>`;
-    const frac = fl.income > 0 && t.toReceive > 0 ? fl.income * 100 / (fl.income + t.toReceive) : 0;
-    const recvFoot = `${frac > 0 ? `<span class="flowBar${hidden() ? " sensitive" : ""}" aria-hidden="true"><i style="width:${frac}%"></i></span><small class="flowPct">${hidden() ? "Progresso oculto" : `${pct02(frac)}% recebido`}</small>` : ""}
-    <small class="flowPct">${esc(ScreenRules.receiveNote(s, today2, hidden()))}</small>`;
-    const month = { from: ymFirst(ym), to: ymLast(ym), st: "pending" };
-    const flow = `<div class="flowGrid">
-    <button type="button" class="flowCard in" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="income" data-st="pending" aria-label="Falta receber ${attr(money(t.toReceive))}. Abrir os valores a receber deste mês em Lançamentos">
-      <span class="flowTop">${toneTile("arrow-upward", "inc", 36)}<span class="flowLabel">Falta receber</span></span><b class="num">${money(t.toReceive)}</b><span class="flowFill"></span>${recvFoot}</button>
-    <button type="button" class="flowCard out" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="expense" data-st="pending" aria-label="Falta pagar ${attr(money(t.toPay))}. Abrir as contas a pagar deste mês em Lançamentos">
-      <span class="flowTop">${toneTile("arrow-downward", "exp", 36)}<span class="flowLabel">Falta pagar</span></span><b class="num">${money(t.toPay)}</b><span class="flowFill"></span><small class="flowPct">${esc(ScreenRules.payNote(s, today2))}</small></button>
-  </div>`;
-    const sc = (attrs, ic, tone, label) => `<button type="button" class="shortcut" ${attrs}><span class="shortcutIc t-${tone}" aria-hidden="true">${icon(ic, 24)}</span><span>${esc(label)}</span></button>`;
-    const shortcuts = `<nav class="shortcuts" aria-label="Atalhos">
-    ${sc('data-act="new-tx" data-kind="expense"', "arrow-downward", "exp", "Despesa")}${sc('data-act="new-tx" data-kind="income"', "arrow-upward", "inc", "Receita")}
-    ${sc('data-act="new-transfer"', "transfer", "accent", "Transferir")}${sc('data-act="bill-import"', "receipt-long", "accent", "Ler boleto")}</nav>`;
-    const top = hero + shortcuts + flow, due2 = dueCard(), assist = homeAssistCard();
-    const body = ctx.cols >= 3 ? cols([top], [assist], [due2]) : ctx.cols === 2 ? cols([top, assist], [due2]) : top + assist + due2;
-    return `<h2 id="homeTitle" class="srOnly">Início</h2>${body}`;
+    const t = Totals.month(s, ym, today2), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
+    const firstDay = !s.txs.length;
+    const forecast = `<span class="fcLine">Previsto em ${dm4(ymLast(ym))}: <b class="num${fut < 0 ? " negative" : ""}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon("info", 18)}</button></span>`;
+    const hero = `<section class="stack" aria-label="Saldo">${giant("Saldo atual", money(bal), { cls: bal < 0 ? "negative" : "", support: firstDay ? "Lance o que entrou ou saiu e o Finan+ faz as contas." : forecast })}
+    ${firstDay ? "" : statGrid([stat("arrow-upward", "inc", "Recebidos", money(fl.income)), stat("arrow-downward", "exp", "Gastos", money(fl.expense))])}</section>`;
+    const start = firstDay ? panel([
+      panelRow({ act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", tone: "inc", title: "Lançar uma receita", sub: "Por exemplo, o salário", chevron: true }),
+      panelRow({ act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", tone: "exp", title: "Lançar uma despesa", sub: "Por exemplo, o mercado", chevron: true }),
+      !s.cards.length && Features.visible(s, "cartoes") && panelRow({ act: "new-card", icon: "credit-card", tone: "card", title: "Cadastrar um cartão", sub: "Para acompanhar a fatura", chevron: true })
+    ]) : "";
+    const groups = HomeAdvice.upcoming(s, today2, 4);
+    const attention = groups.length ? attentionBlock(groups[0]) : "";
+    const tiles = homeTiles(), due2 = dueCard(groups, t.goalsPlanned), assist = homeAssistCard();
+    const body = ctx.cols === 1 ? hero + attention + start + tiles + due2 + assist : cols([hero, attention, start, tiles], [due2, assist]);
+    return `<h2 id="homeTitle" class="srOnly">Início</h2><div class="stack">${body}</div>`;
+  }
+  var dayName = (d) => `${dom(d)} de ${MONTHS[ymOf(d) % 12]}`;
+  function attentionBlock(g) {
+    const r = g.items[0], today2 = ctx.today, tx2 = r.invoice ? null : ctx.state.txs.find((x) => x.id === r.refId);
+    const when = g.date < today2 ? `Venceu em ${dayName(g.date)}` : g.date === today2 ? "Vence hoje" : g.date === addDays(today2, 1) ? "Vence amanhã" : `Vence em ${dayName(g.date)}`;
+    const pay = r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: r.refId }, cls: "ink" }) : tx2 ? btn("Já paguei", { act: "toggle-paid", data: { id: tx2.id }, cls: "ink", label: `Já paguei: ${Words.ordinal(r.title)}` }) : "";
+    return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? "pay-invoice" : "edit-tx"}" data-id="${attr(r.refId)}">
+    <small class="${g.date <= today2 ? "red" : ""}">${esc(when)}</small><b>${esc(Words.ordinal(r.title))}</b><span class="num">${money(r.amount)}</span></button>${pay}</section>`;
+  }
+  function homeTiles() {
+    const s = ctx.state, today2 = ctx.today, h = hidden(), on = (id) => Features.visible(s, id), out = [];
+    const inv = on("cartoes") ? MoneyView.cards(s, today2).find((r) => r.invoice) : null;
+    if (inv) {
+      const d = inv.daysToDue;
+      out.push(tile({
+        act: "card-detail",
+        data: { id: inv.card.id },
+        icon: "credit-card",
+        tone: "card",
+        label: `Fatura ${inv.card.name}`,
+        value: money(inv.open),
+        hide: h,
+        pct: inv.card.limit > 0 ? inv.pct : null,
+        sub: d < 0 ? "vencida" : d === 0 ? "vence hoje" : d === 1 ? "vence amanhã" : `vence em ${d} dias`
+      }));
+    }
+    if (on("limites") && s.limits.size) {
+      const usage = Finance.budgetUsage(s, ymOf(today2));
+      const [cat, lim] = [...s.limits].filter(([, l]) => l > 0).sort((a, b) => (usage.get(b[0]) || 0) / b[1] - (usage.get(a[0]) || 0) / a[1])[0] ?? [];
+      if (cat != null) {
+        const u = usage.get(cat) || 0, left = lim - u;
+        out.push(tile({ act: "page", data: { view: "money", page: "limites" }, icon: "speed", tone: left < 0 ? "exp" : "accent", label: "Limite", value: Words.ordinal(cat), hide: h, pct: Math.max(0, u * 100 / lim), sub: left < 0 ? `passou ${money(-left)}` : `${money(left)} livres` }));
+      }
+    }
+    if (on("metas")) for (const g of s.goals) {
+      const left = Math.max(0, g.target - g.saved);
+      out.push(tile({ act: "edit-goal", data: { id: g.id }, icon: "flag", tone: "goal", label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? "meta completa" : "para completar" }));
+    }
+    return out.length ? `<div class="carousel n${Math.min(3, out.length)}" role="group" aria-label="Fatura, limite e metas">${out.join("")}</div>` : "";
   }
   function forecastInfo() {
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2), t = Totals.month(s, ym, today2);
     const math = hidden() ? null : ScreenRules.forecastMath(t);
+    const prev = prevMonthEnd(s, ym), diff = t.closing - (prev ?? 0);
+    const row2 = (l, v, sign = "", cls = "") => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${sign}${money(v)}</b></div>`;
     openSheet({
-      title: `Saldo previsto em ${dm4(ymLast(ym))}`,
-      body: `<b class="infoBig num${t.closing < 0 ? " negative" : " accent"}">${money(t.closing)}</b>
+      title: `Previsto em ${dm4(ymLast(ym))}`,
+      subtitle: "A conta, passo a passo.",
+      body: `${giant("Previsto", money(t.closing), { cls: t.closing < 0 ? "negative" : "", support: prev === null || hidden() ? "" : esc(`${signedMoney(diff)} comparado ao fim de ${MONTHS[(ym - 1) % 12]}`) })}
+    ${math ? `<section class="panel pad">${row2("Saldo de hoje", t.opening)}${row2("A receber", t.toReceive, "+ ", "green")}${row2("A pagar", t.toPay, "− ", "red")}${t.goalsPlanned > 0 ? row2("Para as metas", t.goalsPlanned, "− ", "goalTxt") : ""}
+      <div class="msLine total"><span>Previsto</span><b class="num${t.closing < 0 ? " red" : ""}">${money(t.closing)}</b></div></section>` : ""}
     <p class="muted">Considera valores pendentes (inclusive atrasados), faturas, recorrências e os aportes planejados nas metas que ainda faltam neste mês. O que você já guardou numa meta já saiu do saldo e não é descontado de novo.</p>
-    ${math ? `<h4 class="subhead">Como chegamos a esse valor</h4><p class="mathLine num">${esc(math)}</p>` : ""}
     <div class="sheetActions">${btn("Entendi", { cls: "primary", id: "infoOk" })}</div>`,
       onMount: (d) => {
         d.querySelector("#infoOk").onclick = () => closeSheet();
       }
     });
   }
-  function dueCard() {
-    const s = ctx.state, today2 = ctx.today, ym = ymOf(today2), groups = HomeAdvice.upcoming(s, today2, 4);
-    const more = `<button type="button" class="btn link seeAll" data-act="open-moves" data-from="${ymFirst(ym)}" data-to="${ymLast(ym)}">Ver todos${icon("chevron-right", 18)}</button>`;
-    const rows = groups.map((g) => `<h4 class="dueGroup${g.overdue ? " red" : ""}">${esc(ScreenRules.dueGroupLabel(g, today2))}</h4>${g.items.map((r) => {
-      const tone = g.nextMonth ? "neutral" : "exp";
-      const sub = r.invoice ? "Fatura do cartão" : Words.ordinal(TxForm.displayCategory(r.category));
-      return `<button type="button" class="dueRow" data-act="${r.invoice ? "pay-invoice" : "edit-tx"}" data-id="${attr(r.refId)}" aria-label="${attr(`${Words.ordinal(r.title)}, ${money(r.amount)}, ${brDate(r.date)}. Abrir o pagamento`)}">
-      ${toneTile(r.invoice ? "credit-card" : catIcon(TxForm.displayCategory(r.category)), tone, 44)}
-      <span class="meta"><b>${esc(Words.ordinal(r.title))}</b><small>${esc(sub)}</small></span>
-      <span class="amount num ${g.nextMonth ? "muted" : "red"}">${money(r.amount)}</span>${icon("chevron-right", 18)}</button>`;
-    }).join("")}`).join("");
-    return `<section class="section">${sectionHead(null, "Próximos vencimentos", groups.length ? more : "")}
-    <div class="dueCard glass">${rows || `<div class="dueEmpty">${toneTile("check", "inc", 40)}<span class="meta"><b>Nenhum pagamento pendente</b><small>Quando houver uma conta ou fatura, ela aparecerá aqui.</small></span></div>`}</div></section>`;
+  var dueSub = (label) => {
+    const t = label.toLowerCase().replace(/^próximo mês · /, "");
+    return t[0].toUpperCase() + t.slice(1);
+  };
+  function dueCard(groups, goalsPlanned) {
+    const s = ctx.state, today2 = ctx.today, ym = ymOf(today2), planned = Features.visible(s, "metas") ? goalsPlanned : 0;
+    const rest = groups.flatMap((g) => g.items.map((r) => [r, g])).slice(1);
+    if (!groups.length && !planned) return `<section class="panel pad emptyDue"><p class="okLine">${icon("check", 20, "green")}<b>Nenhum pagamento pendente</b></p><p class="muted">Quando houver uma conta ou fatura, ela aparecerá aqui.</p></section>`;
+    if (!rest.length && !planned) return "";
+    const row2 = ([r, g]) => panelRow({
+      act: r.invoice ? "pay-invoice" : "edit-tx",
+      data: { id: r.refId },
+      icon: r.invoice ? "credit-card" : catIcon(TxForm.displayCategory(r.category)),
+      tone: r.invoice ? "card" : g.overdue ? "exp" : catTone(TxForm.displayCategory(r.category)),
+      title: Words.ordinal(r.title),
+      sub: dueSub(ScreenRules.dueGroupLabel(g, today2)),
+      right: `<b class="amount num${g.overdue ? " red" : ""}">${money(r.amount)}</b>`,
+      aria: `${Words.ordinal(r.title)}, ${money(r.amount)}, ${brDate(r.date)}. Abrir o pagamento`
+    });
+    const goals = planned ? panelRow({ act: "page", data: { view: "money", page: "metas" }, icon: "flag", tone: "goal", title: "Guardar nas metas", sub: MonthCalendar.dayTitle(ymLast(ym), today2), right: `<b class="amount num">${money(planned)}</b>` }) : "";
+    const more = `<button type="button" class="btn link" data-act="open-moves" data-from="${ymFirst(ym)}" data-to="${ymLast(ym)}">Ver todos</button>`;
+    return panel([...rest.filter((x) => !x[1].nextMonth).map(row2), goals, ...rest.filter((x) => x[1].nextMonth).map(row2)], { title: "Próximos vencimentos", action: more });
   }
   function homeAssistCard() {
     if (!Features.visible(ctx.state, "assistente")) return "";
     const d = ctx.device;
     if (!assistOn()) return "";
     const s = ctx.state, today2 = ctx.today;
-    let inner = "";
+    let txt = "Pergunte sobre seus gastos.", tone = "accent";
     if (d.assistTips) {
       const risk = HomeAdvice.risk(s, today2);
       if (risk) {
-        const txt = ScreenRules.riskParts(risk, hidden()).map((p) => p.tone ? `<b class="${p.tone === "neg" ? "red" : "green"}">${esc(p.text)}</b>` : esc(p.text)).join("");
-        inner = `<div class="adviceBox" role="note" aria-label="Atenção ao dia ${+risk.day.slice(8, 10)}">${toneTile("warning", "exp", 40)}<p>${txt}</p></div>`;
+        tone = "exp";
+        txt = ScreenRules.riskParts(risk, hidden()).map((p) => p.tone ? `<b class="${p.tone === "neg" ? "red" : "green"}">${esc(p.text)}</b>` : esc(p.text)).join("");
       } else {
-        const rep = Insights.report(s, today2, money);
-        const line2 = [...rep.highlights, ...rep.lines].find((l) => !HomeAdvice.repeatsCards(l));
-        const tips = visibleTips(Insights.tips(s, today2, money));
-        inner = line2 ? `<div class="adviceBox">${toneTile("receipt-long", "accent", 40)}<p>${esc(line2)}</p></div>` : tips[0] ? tipItem(tips[0]) : "";
+        const rep = Insights.report(s, today2, money), line2 = [...rep.highlights, ...rep.lines].find((l) => !HomeAdvice.repeatsCards(l));
+        const tip = visibleTips(Insights.tips(s, today2, money))[0];
+        txt = esc(line2 ?? (tip ? `${tip.title}: ${tip.text}` : "Veja o resumo do mês e as dicas."));
       }
-    } else inner = '<p class="assistAskTxt">Pergunte sobre seus gastos.</p>';
-    return `<section class="glass assistCard" aria-label="Assistente">
-    <div class="assistHead">${icon("auto-awesome", 22)}<h3 class="assistTitle">Assistente</h3>${featureMenu("assistente")}</div>${inner}
-    <button type="button" class="btn link moreLink" data-act="go" data-view="assist"${d.assistTips ? "" : ' data-focus="ask"'}><span>${d.assistTips ? "Abrir assistente" : "Perguntar"}</span>${icon("chevron-right", 18)}</button></section>`;
+    }
+    return `<section class="panel assistRow" aria-label="Assistente"><button type="button" class="pRow" data-act="go" data-view="assist"${d.assistTips ? "" : ' data-focus="ask"'}>
+    ${toneTile(tone === "exp" ? "warning" : "auto-awesome", tone, 40)}<span class="meta"><b>Assistente</b><small>${txt}</small></span></button>${featureMenu("assistente")}</section>`;
   }
   function tipItem(t, o = {}) {
     const canOpen = t.query != null || t.from != null;
-    return `<article class="tip${o.dismissed ? " dismissed" : ""}">
+    return `<article class="tip w-goal${o.dismissed ? " dismissed" : ""}">
     <div class="tipHead"><span class="tipType">${esc(INSIGHT_LABELS[t.type])}</span>
       ${o.dismissed ? btn("Mostrar de novo", { act: "restore-tip", data: { id: t.id }, cls: "link small" }) : btn("", { act: "dismiss-tip", data: { id: t.id }, cls: "icon tiny", icon: "close", iconSize: 16, label: "Dispensar dica" })}</div>
     <b>${esc(t.title)}</b><p>${esc(t.text)}</p>
@@ -9301,16 +9560,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function viewSwitch() {
     const v = ctx.movesView;
-    const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="${label}" class="${v === id ? "selected" : ""}">${icon(ic, 19)}</button>`;
-    return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b("list", "Lista", "view-list")}${b("calendar", "Calendário", "calendar-month")}</div>`;
+    const b = (id, label) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="Visualização em ${label.toLowerCase()}" class="${v === id ? "selected" : ""}">${label}</button>`;
+    return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b("list", "Lista")}${b("calendar", "Calendário")}</div>`;
   }
-  function periodBar() {
-    const f2 = ctx.moves, custom = Period.fullMonth(f2.from, f2.to) == null || f2.st === "paid";
-    return `<div class="periodBar"><div class="monthPill">${roundBtn("chevron-left", "Mês anterior", "moves-shift", { d: -1 })}
-    <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f2.from, f2.to))}</h3>
-    ${roundBtn("chevron-right", "Próximo mês", "moves-shift", { d: 1 })}</div>
-    <button type="button" class="filterPill${custom ? " on" : ""}" data-act="moves-filters" aria-label="Período e filtros"${custom ? ' aria-pressed="true"' : ""}>${icon("tune", 18)}<span>Filtros</span></button></div>`;
-  }
+  var monthArrows = (label, act = "moves-shift") => `<div class="monthArrows">${roundBtn("chevron-left", "Mês anterior", act, { d: -1 })}
+  <h3 class="periodLabel" aria-live="polite">${esc(label)}</h3>${roundBtn("chevron-right", "Próximo mês", act, { d: 1 })}</div>`;
   function filterChips() {
     const f2 = ctx.moves;
     const chip = (c, label, on) => `<button type="button" class="chip${on ? " on" : ""}" data-act="moves-chip" data-c="${c}" aria-pressed="${on}">${label}</button>`;
@@ -9319,14 +9573,16 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function movesView() {
     movesDefaults();
     const f2 = ctx.moves;
-    const calOn = Features.visible(ctx.state, "calendario");
-    const title = `<div class="pageTitle movesHead"><h2 id="movesTitle">Lançamentos</h2>${calOn ? viewSwitch() : ""}</div>`;
-    if (calOn && ctx.movesView === "calendar") return title + calendarView();
-    const panel = `${periodBar()}
-    <div class="searchField">${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f2.q)}" maxlength="60"></div>
-    ${filterChips()}<div id="movesTotals"></div>`;
-    const list2 = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-    return title + (ctx.cols === 1 ? panel + list2 : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list2}</div></div>`);
+    const calOn = Features.visible(ctx.state, "calendario"), cal = calOn && ctx.movesView === "calendar";
+    const custom = Period.fullMonth(f2.from, f2.to) == null || f2.st === "paid";
+    const tools = cal ? "" : topPill([ctx.cols === 1 && ["moves-search", "search", "Buscar", {}, f2.searchOpen || f2.q ? "on" : ""], ["moves-filters", "tune", custom ? "Período e filtros (filtro ativo)" : "Período e filtros", {}, custom ? "on" : ""]]);
+    const title = `<div class="movesHead"><h2 id="movesTitle" class="${calOn ? "srOnly" : "screenTitle"}">Lançamentos</h2>${calOn ? viewSwitch() : ""}${tools}</div>`;
+    if (cal) return title + calendarView();
+    const search = `<div class="searchField" id="movesSearch"${ctx.cols === 1 && !f2.searchOpen && !f2.q ? " hidden" : ""}>${icon("search", 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f2.q)}" maxlength="60">
+    <button type="button" class="searchX" data-act="moves-search-clear" aria-label="Limpar a busca">${icon("close", 20)}</button></div>`;
+    const head = `${ctx.cols === 1 ? search : ""}${monthArrows(Period.label(f2.from, f2.to))}<div id="movesTotals"></div>${ctx.cols === 1 ? "" : search}${filterChips()}`;
+    const list2 = `<section class="listSection" aria-label="Lançamentos do período"><div id="periodTransactions"></div></section>`;
+    return title + (ctx.cols === 1 ? head + list2 : `<div class="movesGrid"><aside class="movesAside">${head}</aside><div>${list2}</div></div>`);
   }
   function movesData() {
     const all = filteredTxs(), f2 = ctx.moves, today2 = ctx.today;
@@ -9339,36 +9595,34 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       if (g && g.date === t.date) g.txs.push(t);
       else groups.push({ date: t.date, txs: [t] });
     }
-    const rows = groups.map((g) => `<h4 class="dayHead"><span>${esc((g.date === today2 ? "Hoje · " : "") + MonthCalendar.dayTitle(g.date, today2))}</span>${dayTotalHtml(Period.dayTotal(g.txs))}</h4>${g.txs.map((t) => txRow(t, { noDate: true })).join("")}`).join("");
+    const lead = (d) => {
+      const t = MonthCalendar.dayTitle(d, today2), w = d === today2 ? "Hoje" : d === addDays(today2, -1) ? "Ontem" : d === addDays(today2, 1) ? "Amanhã" : "";
+      return w ? `${w}, ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t;
+    };
+    const rows = groups.map((g) => `<h4 class="dayHead"><span>${esc(lead(g.date))}</span>${dayTotalHtml(Period.dayTotal(g.txs))}</h4>${g.txs.map((t) => txRow(t, { noDate: true })).join("")}`).join("");
     return {
       totals,
       count: all.length,
-      list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f2.q || "").trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>` : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
-        <div class="btnGrid">${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", iconSize: 18 })}${btn("Receita", { act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", iconSize: 18 })}</div></div>`
+      list: rows ? `<div class="panel txPanel">${rows}</div>` + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: "moves-more", cls: "soft wide" }) : "") : String(f2.q || "").trim() ? `<div class="empty panel">${toneTile("search", "accent", 60)}<b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>` : f2.st === "pending" ? `<div class="empty panel">${toneTile("check", "inc", 60)}<b>Nada pendente neste período</b><span>Tudo o que está lançado já foi pago ou recebido.</span></div>` : `<div class="empty panel">${toneTile("view-list", "accent", 60)}<b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
+        <div class="btnGrid">${btn("Receita", { act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", iconSize: 18, cls: "ink" })}${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", iconSize: 18, cls: "ink" })}</div></div>`
     };
   }
   function monthSummaryHtml(t, accumulate) {
     const past = t.whenIs === Totals.WHEN.PAST;
-    const [title, main] = accumulate && past ? ["Saldo no fim do mês", t.closing] : accumulate ? ["Previsto no fim do mês", t.closing] : past ? ["Resultado do mês", t.result] : ["Resultado previsto do mês", t.resultForecast];
-    const line2 = (label, v, sign, cls) => `<div class="msLine"><span>${esc(label)}</span><b class="num ${cls}">${sign ? sign + " " : ""}${money(v)}</b></div>`;
-    let lines = "";
-    if (accumulate) lines += line2(t.whenIs === "CURRENT" ? "Saldo atual" : t.whenIs === "FUTURE" ? "Previsto no início do mês" : "Saldo no início do mês", t.opening, "", t.opening < 0 ? "red" : "");
+    const [title, main] = accumulate && past ? ["Saldo no fim do mês", t.closing] : accumulate ? ["Previsto no fim do mês", t.closing] : past ? ["Resultado do mês", t.result] : [t.resultForecast < 0 ? "Deve faltar no mês" : "Deve sobrar no mês", t.resultForecast];
+    const cells = [];
+    if (accumulate) cells.push(stat("account-balance", "accent", t.whenIs === "CURRENT" ? "Saldo atual" : t.whenIs === "FUTURE" ? "Previsto no início do mês" : "Saldo no início do mês", money(t.opening), { cls: t.opening < 0 ? "red" : "" }));
     if (past || !accumulate) {
-      lines += line2("Entrou", t.realizedIn, "+", "green") + line2("Saiu", t.realizedOut, "−", "red");
-      if (t.goalsSaved !== 0) lines += line2("Guardado em metas", t.goalsSaved, "−", "goalTxt");
+      cells.push(stat("arrow-upward", "inc", "Entrou", money(t.realizedIn)), stat("arrow-downward", "exp", "Saiu da conta", money(t.realizedOut)));
+      if (t.goalsSaved !== 0) cells.push(stat("flag", "goal", "Guardado em metas", money(t.goalsSaved)));
     }
-    if (!past) {
-      lines += line2("A receber", t.toReceive, "+", "green") + line2("A pagar", t.toPay, "−", "red");
-      if (t.goalsPlanned > 0) lines += line2("Reservado para metas", t.goalsPlanned, "−", "goalTxt");
-    } else {
-      if (t.toReceive > 0) lines += line2("Ficou a receber", t.toReceive, "", "muted");
-      if (t.toPay > 0) lines += line2("Ficou a pagar", t.toPay, "", "muted");
-    }
+    if (t.toReceive > 0) cells.push(stat("payments", past ? "neutral" : "inc", past ? "Ficou a receber" : "Falta receber", money(t.toReceive)));
+    if (t.toPay > 0) cells.push(stat("receipt-long", past ? "neutral" : "exp", past ? "Ficou a pagar" : "Falta pagar", money(t.toPay)));
+    if (!past && t.goalsPlanned > 0) cells.push(stat("flag", "goal", "Para as metas", money(t.goalsPlanned)));
     const F = Money.format;
-    const note3 = !hidden() && !past && (t.realizedOut > 0 || t.goalsSaved > 0) ? (t.realizedOut > 0 && t.goalsSaved > 0 ? `Já saíram ${F(t.realizedOut)} este mês e ${F(t.goalsSaved)} foram para metas.` : t.realizedOut > 0 ? `Já saíram ${F(t.realizedOut)} este mês.` : `${F(t.goalsSaved)} foram para metas este mês.`) + " As compras no cartão contam pela fatura." : "";
+    const note3 = accumulate && !hidden() && !past && (t.realizedOut > 0 || t.goalsSaved > 0) ? (t.realizedOut > 0 && t.goalsSaved > 0 ? `Já saíram ${F(t.realizedOut)} este mês e ${F(t.goalsSaved)} foram para metas.` : t.realizedOut > 0 ? `Já saíram ${F(t.realizedOut)} este mês.` : `${F(t.goalsSaved)} foram para metas este mês.`) + " As compras no cartão contam pela fatura." : "";
     const once = accumulate && !past && t.goalsPlanned === 0 && t.goalsSaved > 0 ? "O que já foi guardado em metas já está fora do saldo atual." : "";
-    return `<section class="monthSummary glass" aria-label="Resumo do mês"><small class="msTitle">${esc(title)}</small>
-    <b class="msMain num${main < 0 ? " negative" : ""}">${money(main)}</b>${lines}
+    return `<section class="stack" aria-label="Resumo do mês">${giant(title, money(main), { center: true, cls: main < 0 ? "negative" : "" })}${statGrid(cells)}
     ${note3 || once ? `<p class="msNote">${esc(note3)}${note3 && once ? "<br>" : ""}${esc(once)}</p>` : ""}</section>`;
   }
   function periodSummaryHtml(all) {
@@ -9376,12 +9630,15 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const acc = movesAccumulated();
     const bal = acc ? acc.balance : fl.income - fl.expense;
     const forecast = acc ? acc.forecast : bal + pend.toReceive - pend.toPay, hasPend = acc ? forecast !== bal : pend.toReceive > 0 || pend.toPay > 0;
-    const col = (label, v, cls, subL, sv, scls, show) => `<div><small>${label}</small><b class="num ${cls}">${money(v)}</b>${show ? `<small class="statSub">${subL} <b class="num ${scls}">${money(sv)}</b></small>` : ""}</div>`;
-    return `<section class="periodSummary glass" aria-label="Resumo do período"><div class="sumGrid">
-      ${col("Receitas", fl.income, "green", "a receber", pend.toReceive, "green", pend.toReceive > 0)}
-      ${col("Despesas", fl.expense, "red", "a pagar", pend.toPay, "red", pend.toPay > 0)}
-      ${col("Saldo", bal, bal < 0 ? "negative" : "", "previsto", forecast, forecast < 0 ? "negative" : "accent", hasPend)}</div>
-    ${acc ? '<small class="muted sumNote">Saldo acumulado: inclui o saldo das contas que vem dos meses anteriores.</small>' : ctx.device.accumulateBalance ? '<small class="muted sumNote">Com filtro, o saldo mostra só este período (sem acumular).</small>' : ""}</section>`;
+    return `<section class="stack" aria-label="Resumo do período">${giant("Saldo", money(bal), { center: true, cls: bal < 0 ? "negative" : "", support: hasPend ? `previsto <b class="num">${money(forecast)}</b>` : "" })}
+    ${statGrid([
+      stat("arrow-upward", "inc", "Receitas", money(fl.income)),
+      stat("arrow-downward", "exp", "Despesas", money(fl.expense)),
+      pend.toReceive > 0 && stat("payments", "inc", "Falta receber", money(pend.toReceive)),
+      pend.toPay > 0 && stat("receipt-long", "exp", "Falta pagar", money(pend.toPay))
+    ])}
+    ${!hidden() && (fl.income > 0 || fl.expense > 0) ? `<p class="msNote">${esc(resultText(fl))}</p>` : ""}
+    ${acc ? '<p class="msNote">Saldo acumulado: inclui o saldo das contas que vem dos meses anteriores.</p>' : ctx.device.accumulateBalance ? '<p class="msNote">Com filtro, o saldo mostra só este período (sem acumular).</p>' : ""}</section>`;
   }
   function movesAccumulated() {
     const f2 = ctx.moves, s = ctx.state, today2 = ctx.today;
@@ -9393,7 +9650,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function dayTotalHtml(t) {
     if (hidden() || !t.hasFlow && !t.goals) return "";
     const net = t.net;
-    const flow = t.hasFlow ? `<b class="${net < 0 ? "red" : "green"}" title="Resultado das movimentações deste dia" aria-label="Resultado das movimentações deste dia: ${net > 0 ? "mais " : net < 0 ? "menos " : ""}${attr(Money.format(Math.abs(net)))}">${net > 0 ? "+ " : net < 0 ? "− " : ""}${Money.format(Math.abs(net))}</b>` : "";
+    const flow = t.hasFlow ? `<b title="Resultado das movimentações deste dia" aria-label="Resultado das movimentações deste dia: ${net > 0 ? "mais " : net < 0 ? "menos " : ""}${attr(Money.format(Math.abs(net)))}">${net > 0 ? "+ " : net < 0 ? "− " : ""}${Money.format(Math.abs(net))}</b>` : "";
     const goals = t.goals ? `<small class="dayGoals ${t.goals > 0 ? "goalTxt" : "green"}${t.hasFlow ? "" : " only"}">${icon("flag", 14)}${esc(t.goals > 0 ? `${Money.format(t.goals)} em metas` : `${Money.format(-t.goals)} retirados de metas`)}</small>` : "";
     return `<span class="dayTotal">${flow}${goals}</span>`;
   }
@@ -9411,10 +9668,16 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const toggle = prev ? `<span class="chk ghost" title="Previsto: o lançamento é criado quando o mês chegar">${icon("repeat", 18)}</span>` : goalT ? `<span class="chk ghost" title="${t.kind === "expense" ? "Guardado na meta" : "Retirado da meta"}">${icon("flag", 18)}</span>` : trT ? `<span class="chk ghost" title="Transferência entre contas: não conta como receita nem despesa">${icon("transfer", 18)}</span>` : cardT || payment ? `<span class="chk ghost" title="${payment ? "Pagamento de fatura" : refT ? "Estorno no cartão" : "Compra no cartão"}">${icon("credit-card", 18)}</span>` : `<button type="button" class="chk${t.paid ? " on" : ""}" data-act="toggle-paid" data-id="${attr(t.id)}" aria-label="${t.paid ? `Desfazer confirmação: ${t.kind === "income" ? "recebido" : "pago"}` : t.kind === "income" ? "Marcar como recebido" : "Marcar como pago"}: ${attr(t.desc)}">${icon("check", 16)}</button>`;
     const what = goalT ? t.kind === "expense" ? "guardado na meta" : "retirado da meta" : trT ? t.kind === "expense" ? "transferência enviada" : "transferência recebida" : refT ? "estorno no cartão" : t.kind === "income" ? "receita" : "despesa";
     const sign = t.kind === "expense" && !refT ? "−" : "+";
-    const amtCls = trT ? "" : refT ? "green" : goalT && t.kind === "expense" ? "goalTxt" : t.kind === "expense" ? "red" : "green";
+    const amtCls = trT ? "" : refT ? "green" : goalT && t.kind === "expense" ? "goalTxt" : t.kind === "expense" ? "" : "green";
+    const showSt = prev || goalT || trT || payment || refT || late || !t.paid || !!when;
     return `<div class="tx ${t.kind}${goalT ? " goalMove" : ""}${trT ? " transfer" : ""}${t.paid ? "" : " pending"}${payment ? " payment" : ""}${prev ? " projected" : ""}" data-act="${prev ? "edit-recurring" : "edit-tx"}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? "previsto, " : ""}${what}${goalT ? "," : " de"} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}${noteLine ? `, anotação: ${attr(noteLine)}` : ""}">
-    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ""}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ""}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ""}</small></span>
+    ${toneTile(txIcon(t), txTone(t, prev), 40)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub && !goalT && !trT && !payment ? `<small>${esc(sub)}</small>` : ""}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ""}${showSt ? `<small class="txStatus ${stCls}">${esc(cardT && !refT && !prev ? when : [statusTxt, when].filter(Boolean).join(" · "))}</small>` : `<small class="srOnly">${esc(statusTxt)}</small>`}</span>
     <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
+  }
+  function resultText(fl) {
+    if (fl.income === fl.expense) return "Neste período, você gastou o mesmo valor que recebeu.";
+    if (fl.expense > fl.income) return `Você gastou ${Money.format(fl.expense - fl.income)} a mais do que recebeu.`;
+    return `Depois das despesas, sobraram ${Money.format(fl.income - fl.expense)}.`;
   }
   function summaryInfo() {
     const items = [
@@ -9423,7 +9686,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       "Reservas para meta não são despesa: ficam à parte, em “Guardado em metas”.",
       "Os valores são do mês selecionado. Para mudar, use as setas ao lado do mês."
     ];
-    openSheet({ title: "O que entra neste resumo", body: `<ul class="reportLines">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>
+    openSheet({ title: "O que entra neste resumo", ground: "green", body: `${panel(items.map((t, i) => `<div class="pRow">${toneTile(["check", "credit-card", "flag", "calendar-month"][i], ["inc", "card", "goal", "accent"][i], 40)}<span class="meta"><span>${esc(t)}</span></span></div>`))}
     <div class="sheetActions">${btn("Entendi", { cls: "primary", id: "infoOk" })}</div>`, onMount: (d) => {
       d.querySelector("#infoOk").onclick = () => closeSheet();
     } });
@@ -9432,19 +9695,19 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const s = ctx.state, f2 = ctx.moves;
     const inRange = s.txs.filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to));
     const c = SummaryView.categories(s, inRange, 1e3);
-    openSheet({ title: "Todas as categorias", subtitle: Period.label(f2.from, f2.to), body: `<div class="catRows">${c.all.map((r) => catRowHtml(r, c.all[0]?.value || 1)).join("")}</div>` });
+    const colors = catColors(c.all.map((r) => r.name));
+    openSheet({ title: "Todas as categorias", subtitle: Period.label(f2.from, f2.to), ground: "green", body: `<section class="panel pad catRows">${c.all.map((r) => catRowHtml(r, c.all[0]?.value || 1, colors.get(r.name), true)).join("")}</section>` });
   }
   function monthDetailSheet(ym) {
     const s = ctx.state, today2 = ctx.today;
     const m3 = SummaryView.evolution(s, today2, 6).find((x) => x.ym === +ym);
     if (!m3) return;
     const res = m3.income - m3.expense - m3.goals;
-    const line2 = (l, v, cls) => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${money(v)}</b></div>`;
     openSheet({
       title: cap2(brMonthYear(m3.ym)),
-      body: `<section class="glass monthSummary">${line2("Receitas", m3.income, "green")}${line2("Despesas", m3.expense, "red")}
-      ${m3.goals ? line2("Guardado em metas", m3.goals, "goalTxt") : ""}${line2("Resultado", res, res < 0 ? "red" : "accent")}</section>
-    ${m3.current ? `<p class="muted small">Até o dia ${dom(today2)}, o mês ainda está em andamento.</p>` : ""}
+      subtitle: m3.current ? `Até o dia ${dom(today2)}, o mês ainda está em andamento.` : "Mês encerrado",
+      ground: "green",
+      body: `${giant("Resultado", money(res), { cls: res < 0 ? "negative" : "" })}${statGrid([stat("arrow-upward", "inc", "Receitas", money(m3.income)), stat("arrow-downward", "exp", "Despesas", money(m3.expense)), m3.goals ? stat("flag", "goal", "Guardado em metas", money(m3.goals)) : ""])}
     <div class="sheetActions">${btn("Ver os lançamentos do mês", { cls: "primary", id: "mdOpen", icon: "view-list", iconSize: 18 })}</div>`,
       onMount: (d) => {
         d.querySelector("#mdOpen").onclick = () => {
@@ -9455,14 +9718,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     });
   }
-  function catRowHtml(r, max) {
-    const lim = ctx.state.limits.get(r.name);
-    const sub = r.cards.length ? r.cards.length === 1 ? `No cartão ${r.cards[0]}` : `Nos cartões ${r.cards.join(", ")}` : "";
-    return `<div class="catRow">${toneTile(r.name === SummaryView.NO_CATEGORY ? "more-horiz" : catIcon(r.name), "exp", 40)}<div class="catMain">
-    <div class="catTop"><b>${esc(Words.ordinal(r.name))}</b><span class="num">${money(r.value)}</span></div>
-    <div class="budgetTrack${hidden() ? " sensitive" : ""}"><i class="expBar" style="width:${Math.max(2, r.value * 100 / max)}%"></i></div>
-    ${sub ? `<small class="muted">${esc(sub)}</small>` : ""}
-    ${lim != null ? `<small class="${r.value > lim ? "red" : "muted"}">${r.value > lim ? `${icon("warning", 13)} Acima do` : "Dentro do"} limite mensal de ${esc(money(lim))}</small>` : ""}</div></div>`;
+  function catRowHtml(r, max, color, detailed = false) {
+    const lim = ctx.state.limits.get(r.name), over = lim != null && r.value > lim;
+    const sub = detailed && r.cards.length ? r.cards.length === 1 ? `No cartão ${r.cards[0]}` : `Nos cartões ${r.cards.join(", ")}` : "";
+    const limTxt = lim != null && (over || detailed) ? `${over ? "Acima do" : "Dentro do"} limite mensal de ${money(lim)}` : "";
+    return `<div class="catRow"><div class="catTop"><span>${esc(Words.ordinal(r.name))}</span><b class="num">${money(r.value)}</b></div>
+    <div class="catBar2${hidden() ? " sensitive" : ""}"><i style="width:${Math.max(3, r.value * 100 / max)}%;background:${color}"></i></div>
+    ${sub || limTxt ? `<small class="${over ? "red" : "muted"}">${esc([sub, limTxt].filter(Boolean).join(" · "))}</small>` : ""}</div>`;
   }
   function reportsView() {
     movesDefaults();
@@ -9470,125 +9732,107 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const inRange = s.txs.filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to));
     const fl = Finance.flow(inRange), gm = Finance.goalMoves(inRange);
     const ym = Period.fullMonth(f2.from, f2.to), status = SummaryView.status(f2.from, f2.to, today2);
-    const head = `<div class="pageTitle reportsHead"><h2 id="reportsTitle">Resumo</h2><span class="headBtns">
-      <button type="button" class="infoBtn big" data-act="summary-info" aria-label="O que entra neste resumo">${icon("info", 24)}</button>
-      ${btn("PDF", { act: "pdf", cls: "pill", icon: "receipt-long", iconSize: 18, label: "Exportar relatório em PDF" })}</span></div>
-    ${periodBar()}
-    ${status ? `<span class="statusBadge">${icon("calendar-month", 16)}${esc(status.phase === "IN_PROGRESS" ? `Mês em andamento · dia ${status.day} de ${status.length}` : status.phase === "CLOSED" ? "Mês encerrado" : "Mês futuro")}</span>` : ""}`;
+    const title = ym != null ? cap2(MONTHS[ym % 12]) : Period.label(f2.from, f2.to), yr = ym != null && Math.floor(ym / 12) !== Math.floor(ymOf(today2) / 12) ? ` · ${brMonthYear(ym).split(" ").at(-1)}` : "";
+    const sub = status == null ? "Período escolhido" : status.phase === "IN_PROGRESS" ? `Dia ${status.day} de ${status.length}` : (status.phase === "CLOSED" ? "Mês encerrado" : "Mês futuro") + yr;
+    const head = screenHead("reportsTitle", title, esc(sub), topPill([["moves-shift", "chevron-left", "Mês anterior", { d: -1 }], ["moves-shift", "chevron-right", "Próximo mês", { d: 1 }], ["pdf", "picture-as-pdf", "Exportar relatório em PDF"]]));
     let accBox = "";
     if (ctx.device.accumulateBalance) {
-      const carried = f2.from ? Finance.balanceAt(s, addDays(f2.from, -1)) : s.accounts.reduce((n, a) => n + a.initial, 0);
+      const carried = f2.from ? Finance.balanceAt(s, addDays(f2.from, -1)) : s.accounts.reduce((n3, a) => n3 + a.initial, 0);
       const until = f2.to || s.txs.reduce((m3, t) => t.date > m3 ? t.date : m3, today2);
       const closing = Finance.balanceAt(s, until);
-      accBox = `<section class="glass resultBox accBox"><small class="muted">Saldo acumulado</small><b class="num ${closing < 0 ? "negative" : "accent"}">${money(closing)}</b>
+      accBox = `<section class="insetBox accBox"><span>Saldo acumulado</span><b class="midNum num ${closing < 0 ? "negative" : ""}">${money(closing)}</b>
       <div class="accRow"><small class="muted">Vindo dos meses anteriores</small><b class="num ${closing < 0 && carried < 0 ? "negative" : ""}">${money(carried)}</b></div>
       <small class="muted">Saldo das contas ao fim do período, com o saldo inicial e o que sobrou dos meses anteriores (opção em Ajustes › Cálculo do saldo).</small></section>`;
     }
-    if (!inRange.length) {
-      const name = ym != null ? MONTHS[ym % 12] : "este período";
-      const empty = `<section class="comparison glass reportsEmpty"><b>Nada lançado em ${esc(name)} ainda</b>
-      <p class="muted small">O resumo mostra o que já foi pago ou recebido. Troque o período ou lance uma receita ou despesa.</p>
-      ${Features.visible(ctx.state, "calendario") ? btn("Ver no calendário", { act: "reports-calendar", cls: "link", icon: "calendar-month", iconSize: 18 }) : ""}</section>`;
-      return head + accBox + empty;
-    }
-    const res = fl.income - fl.expense;
-    const resLabel = status == null ? "Resultado do período" : status.phase === "IN_PROGRESS" ? "Resultado até agora" : "Resultado do mês";
-    const showFc = ym != null && ym >= ymOf(today2);
-    const fc = showFc ? Totals.month(s, ym, today2).closing : 0;
-    const goalsRow = gm.saved > 0 || gm.withdrawn > 0 ? `<div class="goalsSaved"><span class="goalTxt">${icon("flag", 20)}</span><span class="meta"><b>Guardado em metas</b><small>Não entra nas despesas</small></span><b class="num goalTxt">${money(gm.net)}</b></div>` : "";
-    const result2 = `<section class="glass resultCard" aria-label="Resultado"><div class="resTop">
-      <div><small class="muted">${resLabel}</small><b class="resMain num ${res < 0 ? "negative" : "green"}">${money(res)}</b></div>
-      ${showFc ? `<div class="resFc"><small class="muted">Saldo previsto em ${dm4(ymLast(ym))}</small><b class="num ${fc < 0 ? "negative" : "accent"}">${money(fc)}</b></div>` : ""}</div>${goalsRow}</section>`;
-    const c = PeriodCompare.of(f2.from, f2.to, today2);
-    const prev = c ? Finance.flow(s.txs.filter((t) => t.date >= c.from && t.date <= c.to)) : null;
-    const vs = status == null ? "vs. período anterior" : status.phase === "IN_PROGRESS" ? "vs. mês anterior (mesmos dias)" : "vs. mês anterior";
-    const deltaTxt = (cur, pv) => {
-      const dl = SummaryView.delta(cur, prev, pv);
-      return dl == null ? "" : hidden() ? "Variação oculta" : `${signedMoney(dl.amount)} ${vs}`;
-    };
-    const notes = (...l) => l.filter(Boolean).map((x) => `<small>${esc(x)}</small>`).join("");
-    const nx = fl.income === 0 ? SummaryView.nextIncome(inRange) : null;
-    const incNote = fl.income === 0 ? nx ? `Próxima: ${money(nx.amount)} em ${dm4(nx.date)}` : "Nada pendente" : "";
-    const cs = SummaryView.cardSpend(s, inRange, today2);
-    const cardNote = cs ? cs.invoiceDue ? `Inclui ${money(cs.amount)} no cartão · fatura em ${dm4(cs.invoiceDue)}` : `Inclui ${money(cs.amount)} no cartão` : "";
-    const sums = `<section class="reportSum" aria-label="Receitas e despesas">
-    <div class="glass"><small class="lbl">${icon("arrow-upward", 15)}Receitas</small><b class="num green">${money(fl.income)}</b>${notes(deltaTxt(fl.income, prev?.income), incNote)}</div>
-    <div class="glass"><small class="lbl">${icon("arrow-downward", 15)}Despesas</small><b class="num red">${money(fl.expense)}</b>${notes(deltaTxt(fl.expense, prev?.expense), cardNote)}</div></section>`;
-    const goalsOut = Math.max(0, gm.net), outTotal = fl.expense + goalsOut, scale = Math.max(fl.income, outTotal, 1);
-    const by = /* @__PURE__ */ new Map();
-    for (const t of inRange) if (t.kind === "income" && t.paid && isFlow(t)) {
-      const k = String(t.category ?? "").trim() || "Sem categoria";
-      by.set(k, (by.get(k) || 0) + t.value);
-    }
-    const ins = [...by].sort((x, y) => y[1] - x[1]);
-    const pctIn = SummaryView.percents(ins.map((x) => x[1]));
-    const [pE, pG] = SummaryView.percents([fl.expense, goalsOut]);
-    const lg = (name, v, color, p) => `<li><i style="background:${color}"></i><span>${esc(name)}</span><b class="num">${money(v)}<small>${hidden() ? "••%" : p + "%"}</small></b></li>`;
-    const inPart = fl.income > 0 ? `<div class="flowSeg${hidden() ? " sensitive" : ""}" aria-hidden="true"><i style="width:${fl.income * 100 / scale}%;background:var(--green)"></i></div>
-      <ul class="flowLegend">${ins.map(([n, v], i) => lg(Words.ordinal(n), v, "var(--green)", pctIn[i])).join("")}</ul>` : `<p class="muted">${esc(nx ? `Nada recebido ainda. Próximo: ${money(nx.amount)} em ${dm4(nx.date)}` : ym != null ? "Nada pendente neste mês" : "Nada pendente neste período")}</p>`;
-    const outPart = outTotal > 0 ? `<div class="flowSeg${hidden() ? " sensitive" : ""}" aria-hidden="true"><i style="width:${fl.expense * 100 / scale}%;background:var(--red)"></i>${goalsOut ? `<i style="width:${goalsOut * 100 / scale}%;background:var(--goal)"></i>` : ""}</div>
-      <ul class="flowLegend">${lg("Despesas", fl.expense, "var(--red)", pE)}${goalsOut ? lg("Guardado em metas", goalsOut, "var(--goal)", pG) : ""}</ul>` : '<p class="muted small">Nenhuma despesa realizada; todo o valor recebido permaneceu disponível.</p>';
-    const flowDesc = `Fluxo do dinheiro. Entrou ${hidden() ? "valor oculto" : Money.format(fl.income)}. Saiu ou foi para o cartão ${hidden() ? "valor oculto" : Money.format(outTotal)}.`;
-    const flow = `<section class="comparison glass flowBox" role="group" aria-label="${attr(flowDesc)}">${eyebrow("Análises")}<h3>Fluxo do dinheiro</h3>
-    <div class="flowHead"><b>Entrou</b>${fl.income > 0 ? `<b class="num">${money(fl.income)}</b>` : ""}</div>${inPart}
-    <div class="flowHead"><b>Saiu ou foi para o cartão</b>${outTotal > 0 ? `<b class="num">${money(outTotal)}</b>` : ""}</div>${outPart}</section>`;
-    const cat = SummaryView.categories(s, inRange);
-    const max = cat.all[0]?.value || 1;
-    const catCard = `<section class="comparison glass">${eyebrow("Despesas")}<h3>Despesas por categoria</h3>
-    ${cat.all.length ? `<div class="catRows">${cat.top.map((r) => catRowHtml(r, max)).join("")}
-      ${cat.others ? `<button type="button" class="catRow othersRow" data-act="all-categories">${toneTile("more-horiz", "exp", 40)}<div class="catMain"><div class="catTop"><b>Outras</b><span class="num">${money(cat.others.value)}</span></div>
-        <small class="muted">${esc(Words.count(cat.othersCount, "categoria", "categorias"))} · toque para ver todas</small></div>${icon("chevron-right", 18)}</button>` : ""}</div>` : '<p class="muted small">Sem despesas realizadas no período.</p>'}</section>`;
+    const infoB = `<button type="button" class="infoBtn" data-act="summary-info" aria-label="O que entra neste resumo">${icon("info", 20)}</button>`;
     const evo = SummaryView.evolution(s, today2, 6);
     const emax = Math.max(1, ...evo.map((m3) => Math.max(m3.income, m3.expense)));
     const evoDesc = evo.map((m3) => brMonthYear(m3.ym) + (hidden() ? "" : `: receitas ${Money.format(m3.income)}, despesas ${Money.format(m3.expense)}`)).join("; ");
-    const evoCard = `<section class="comparison glass">${eyebrow("Evolução")}<h3>Últimos 6 meses</h3>
-    ${evo.length ? `<div class="evo${hidden() ? " sensitive" : ""}" role="group" aria-label="${attr(`Gráfico de receitas e despesas dos meses com lançamentos. Toque em um mês para ver o detalhe. ${evoDesc}`)}">${evo.map((m3) => `<button type="button" class="evoCol" data-act="month-detail" data-ym="${m3.ym}" aria-label="${attr(hidden() ? `${brMonthYear(m3.ym)}. Abrir o detalhe` : `${brMonthYear(m3.ym)}: receitas ${Money.format(m3.income)}, despesas ${Money.format(m3.expense)}. Abrir o detalhe`)}">
-        <span class="evoVals" aria-hidden="true">${hidden() ? "" : `<i class="vInc">${esc(SummaryView.short(m3.income))}</i><i class="vExp">${esc(SummaryView.short(m3.expense))}</i>`}</span>
+    const evoCard = evo.length ? `<section class="panel pad"><h3>${evo.length > 1 ? `Últimos ${evo.length} meses` : "Seu primeiro mês"}</h3>
+    <div class="evo${hidden() ? " sensitive" : ""}" role="group" aria-label="${attr(`Gráfico de receitas e despesas dos meses com lançamentos. Toque em um mês para ver o detalhe. ${evoDesc}`)}">${evo.map((m3) => `<button type="button" class="evoCol${m3.current ? " cur" : ""}" data-act="month-detail" data-ym="${m3.ym}" aria-label="${attr(hidden() ? `${brMonthYear(m3.ym)}. Abrir o detalhe` : `${brMonthYear(m3.ym)}: receitas ${Money.format(m3.income)}, despesas ${Money.format(m3.expense)}. Abrir o detalhe`)}">
         <span class="pair" aria-hidden="true"><i class="inc" style="height:${m3.income * 100 / emax}%"></i><i class="exp" style="height:${m3.expense * 100 / emax}%"></i></span>
-        <span class="evoM">${MONTHS_SHORT[m3.ym % 12]}${m3.current ? `<small>até dia ${dom(today2)}</small>` : ""}</span></button>`).join("")}</div>
-    <small class="legendLine"><i class="dot inc"></i>Receitas <i class="dot exp"></i>Despesas</small>` : '<p class="muted small">Aparece quando houver pelo menos um mês com valores realizados.</p>'}</section>`;
-    const left = [accBox, result2, sums, flow], right = [catCard, evoCard];
-    return head + (ctx.cols === 1 ? [...left, ...right].join("") : cols(left, right));
+        <span class="evoM">${MONTHS_SHORT[m3.ym % 12]}</span></button>`).join("")}</div>
+    <small class="legendLine"><i class="dot inc"></i>Receitas <i class="dot exp"></i>Despesas</small></section>` : "";
+    const wrap = (left, right) => head + `<div class="stack">${ctx.cols === 1 ? [...left, ...right].join("") : cols(left, right)}</div>`;
+    const nx = SummaryView.nextIncome(inRange);
+    if (fl.income === 0 && fl.expense === 0) {
+      const pend = Period.pending(inRange), waiting = pend.toReceive > 0 || pend.toPay > 0;
+      const empty = `<div class="bigSay"><h3>Nada realizado em ${esc(ym != null ? MONTHS[ym % 12] : "este período")} ainda</h3><p>${waiting ? "O Resumo mostra o que já foi pago ou recebido. Por enquanto, está pendente:" : "O Resumo mostra o que já foi pago ou recebido. Troque o período ou marque lançamentos como pagos."}</p></div>
+      ${waiting ? tileGrid([tile({ icon: "arrow-upward", tone: "inc", label: "A receber", value: money(pend.toReceive), sub: nx ? `Próximo em ${dm4(nx.date)}` : "" }), tile({ icon: "arrow-downward", tone: "exp", label: "A pagar", value: money(pend.toPay) })]) : ""}
+      ${Features.visible(s, "calendario") ? btn("Ver no calendário", { act: "reports-calendar", cls: "quiet wide", icon: "calendar-month", iconSize: 18 }) : ""}`;
+      return wrap([accBox, empty], [evoCard]);
+    }
+    const res = fl.income - fl.expense, short2 = res < 0 ? "Faltou" : "Sobrou";
+    const used = fl.income > 0 ? Math.round(fl.expense * 100 / fl.income) : null;
+    const result2 = giant(status?.phase === "IN_PROGRESS" ? `${short2} até agora` : ym != null ? `${short2} no mês` : `${short2} no período`, money(Math.abs(res)), {
+      cls: res < 0 ? "negative" : "",
+      side: infoB,
+      support: hidden() ? "Valores ocultos." : used == null ? "Nada foi recebido neste período." : fl.expense === 0 ? "Nenhum gasto registrado." : `Você gastou ${used}% do que entrou.`
+    });
+    const c = PeriodCompare.of(f2.from, f2.to, today2);
+    const prev = c ? Finance.flow(s.txs.filter((t) => t.date >= c.from && t.date <= c.to)) : null;
+    const than = c == null || ym == null ? "que no período anterior" : `que em ${MONTHS[(ym - 1) % 12]}${ym === ymOf(today2) ? ", nos mesmos dias" : ""}`;
+    const deltaTxt = (cur, pv) => {
+      const dl = SummaryView.delta(cur, prev, pv);
+      return dl == null ? "" : hidden() ? "Variação oculta" : `${Money.format(Math.abs(dl.amount))} ${dl.up ? "a mais" : "a menos"} ${than}`;
+    };
+    const open = (kind) => ({ kind, from: f2.from ?? "", to: f2.to ?? "", st: "paid" });
+    const sums = tileGrid([
+      tile({ act: "open-moves", data: open("income"), cls: "plain", icon: "arrow-upward", tone: "inc", label: "Entrou", value: money(fl.income), sub: fl.income === 0 ? nx ? `Próxima: ${money(nx.amount)} em ${dm4(nx.date)}` : "Nada pendente" : deltaTxt(fl.income, prev?.income) }),
+      tile({ act: "open-moves", data: open("expense"), cls: "plain", icon: "arrow-downward", tone: "exp", label: "Gastou", value: money(fl.expense), sub: deltaTxt(fl.expense, prev?.expense) })
+    ]);
+    const cat = SummaryView.categories(s, inRange), colors = catColors(cat.all.map((r) => r.name));
+    const max = Math.max(1, cat.top[0]?.value ?? 0, cat.others?.value ?? 0);
+    const catCard = cat.all.length ? `<section class="panel pad"><div class="panelHead"><h3>Para onde foi</h3>${btn("Ver todas", { act: "all-categories", cls: "link" })}</div>
+    <div class="catRows">${cat.top.map((r) => catRowHtml(r, max, colors.get(r.name))).join("")}
+      ${cat.others ? `<button type="button" class="catRow othersRow" data-act="all-categories" aria-label="${attr(`Outras: ${Words.count(cat.othersCount, "categoria", "categorias")}, ${money(cat.others.value)}. Ver todas`)}"><span class="catTop"><span>Outras</span><b class="num">${money(cat.others.value)}</b></span>
+        <span class="catBar2${hidden() ? " sensitive" : ""}"><i style="width:${Math.max(3, cat.others.value * 100 / max)}%;background:var(--catOthers)"></i></span></button>` : ""}</div></section>` : "";
+    const cs = SummaryView.cardSpend(s, inRange, today2);
+    const apart = [
+      (gm.saved > 0 || gm.withdrawn > 0) && panelRow({ icon: "flag", tone: "goal", title: "Guardado em metas", sub: "Não entra nas despesas", right: `<b class="amount num">${money(gm.net)}</b>` }),
+      cs && panelRow({ icon: "credit-card", tone: "card", title: "No cartão", sub: cs.invoiceDue ? `Dos gastos, entra na fatura de ${dm4(cs.invoiceDue)}` : "Parte dos gastos do período", right: `<b class="amount num">${money(cs.amount)}</b>` })
+    ].filter(Boolean);
+    return wrap([accBox, result2, sums, catCard], [apart.length ? panel(apart) : "", evoCard]);
   }
   function assistView() {
     const d = ctx.device, s = ctx.state, today2 = ctx.today;
-    const back = ctx.cols === 1 ? btn("Início", { act: "go", data: { view: "home" }, cls: "link back", icon: "arrow-back", iconSize: 18 }) : "";
-    const head = back + pageTitle("assistTitle", "No aparelho, sem internet", "Assistente", "Tudo é calculado neste aparelho, sem internet, a partir dos seus lançamentos. Toque em “Por quê?” para ver a regra usada.");
-    const askBox = d.assistAsk ? `<section class="comparison glass" aria-label="Perguntas">${eyebrow("Pergunte")}
+    const back = ctx.cols === 1 ? backLink("Início", { act: "go", data: { view: "home" } }) : "";
+    const head = back + screenHead("assistTitle", "Assistente", "Tudo é calculado neste aparelho, sem internet, a partir dos seus lançamentos. Toque em “Por quê?” para ver a regra usada.");
+    const askBox = d.assistAsk ? `<section class="stack" aria-label="Perguntas">
     <form id="askForm" class="askForm" novalidate><div class="searchField">${icon("search", 20)}<input id="askInput" type="search" maxlength="120" placeholder="Ex.: quanto gastei com mercado em agosto?" aria-label="Sua pergunta" value="${attr(ctx.lastQuestion || "")}"></div>
-    ${btn("Perguntar", { submit: true, cls: "primary", icon: "send", iconSize: 18 })}</form>
-    <div class="examples">${ASK_EXAMPLES.map((x) => btn(x, { act: "ask-example", data: { q: x }, cls: "pill small" })).join("")}</div>
+    <div class="examples">${ASK_EXAMPLES.map((x) => `<button type="button" class="chip" data-act="ask-example" data-q="${attr(x)}">${esc(x)}</button>`).join("")}</div>
+    ${btn("Perguntar", { submit: true, cls: "primary wide" })}</form>
     <div id="askAnswer">${ctx.lastQuestion ? answerHtml(ctx.lastQuestion) : ""}</div></section>` : "";
     let summary = "", tipsBox = "";
     if (d.assistTips) {
       const rep = Insights.report(s, today2, money);
-      summary = `<section class="comparison glass">${eyebrow("Resumo")}<h3>${esc(rep.title)}</h3><ul class="reportLines">${rep.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>${why(rep.why)}</section>`;
+      summary = `<section class="stack"><h3 class="groupTitle">${esc(rep.title)}</h3><div class="panel pad reportLines">${rep.lines.map((l) => `<p>${esc(l)}</p>`).join("")}${why(rep.why)}</div></section>`;
       const all = Insights.tips(s, today2, money), vis = visibleTips(all), dis = all.filter((t) => d.dismissedTips.includes(t.id));
-      tipsBox = `<section class="comparison glass">${eyebrow("Dicas")}<h3>Dicas de economia</h3>
-      ${vis.length ? vis.map((t) => tipItem(t)).join("") : '<p class="muted small">Nenhuma dica no momento: nada fora do padrão nos seus lançamentos.</p>'}
+      tipsBox = `<section class="stack"><h3 class="groupTitle">Dicas de economia</h3>
+      ${vis.length ? vis.map((t) => tipItem(t)).join("") : '<p class="panel pad muted">Nenhuma dica no momento: nada fora do padrão nos seus lançamentos.</p>'}
       ${dis.length ? `<details class="dismissedBox"><summary>${icon("expand-more", 18)}Mostrar dispensadas (${dis.length})</summary>${dis.map((t) => tipItem(t, { dismissed: true })).join("")}</details>` : ""}</section>`;
     }
-    const off = !d.assistAsk && !d.assistTips ? `<section class="comparison glass"><p class="muted">O resumo, as dicas e as perguntas estão desligados em Ajustes › Assistente.</p>${btn("Abrir Ajustes", { act: "go", data: { view: "prefs", fold: "assistente" }, cls: "soft" })}</section>` : "";
-    return head + off + (ctx.cols === 1 ? askBox + summary + tipsBox : cols([askBox, summary], [tipsBox]));
+    const off = !d.assistAsk && !d.assistTips ? `<section class="panel pad"><p class="muted">O resumo, as dicas e as perguntas estão desligados em Ajustes › Assistente.</p>${btn("Abrir Ajustes", { act: "go", data: { view: "prefs", fold: "assistente" }, cls: "soft" })}</section>` : "";
+    return head + `<div class="stack">${off}${ctx.cols === 1 ? askBox + summary + tipsBox : cols([askBox, summary], [tipsBox])}</div>`;
   }
   function answerHtml(q) {
     const a = Ask.answer(q, ctx.state, ctx.today, money);
     const p = a.parsed;
-    return `<div class="answer"><b>${esc(a.text)}</b><small>${esc(a.understood)}</small>
+    return `<div class="answer panel pad"><b>${esc(a.text)}</b><small>${esc(a.understood)}</small>
     ${a.matches.length ? btn("Ver lançamentos", { act: "open-moves", data: { q: p.category ?? p.words[0] ?? "", from: p.period.from, to: p.period.to, kind: p.kind ?? "" }, cls: "pill small", icon: "chevron-right", iconSize: 16 }) : ""}</div>`;
   }
   var manage = (title, sub, actions2) => `<div class="manageItem"><div><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="manageActions">${actions2}</div></div>`;
   function prefsPages(env2) {
     const s = ctx.state, d = ctx.device, hasPin = !!d.pinHash;
     const nperm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
-    const n = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
+    const n3 = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
     const P = {};
-    P.aparencia = { title: "Aparência", icon: "palette", sub: `Tema: ${themeLabel(s.theme)}${d.glass ? " · efeito vidro" : ""}`, body: () => `
+    P.aparencia = { tone: "card", title: "Aparência", icon: "palette", sub: `Tema: ${themeLabel(s.theme)}${d.glass ? " · efeito vidro" : ""}`, body: () => `
     ${check("glass", "Efeito vidro", d.glass, { sub: "Cartões translúcidos sobre um fundo com brilhos suaves nas cores do tema. Vale para todos os temas e fica só neste aparelho." })}
     <h4 class="fLabel">Tema</h4><div class="themeChoices" role="radiogroup" aria-label="Tema">${THEMES.map(([id, label]) => `<button type="button" role="radio" class="themeChoice${s.theme === id ? " active" : ""}" data-act="theme" data-id="${id}" aria-checked="${s.theme === id}">
       <span>${esc(label)}${s.theme === id ? icon("check", 16) : ""}</span><span class="swatches t-${id}"><i></i><i></i><i></i><i></i></span></button>`).join("")}</div>
     <p class="muted small">“Sistema” acompanha o modo claro/escuro do aparelho.</p>` };
-    P.avisos = { title: "Avisos de vencimento", icon: "notifications", sub: env2.remote ? "Feitos pelo celular" : d.notifications && nperm === "granted" ? "Avisos de vencimento ligados" : "Avisos de vencimento desligados", body: () => env2.remote ? `
+    P.avisos = { tone: "goal", title: "Avisos de vencimento", icon: "notifications", sub: env2.remote ? "Feitos pelo celular" : d.notifications && nperm === "granted" ? "Avisos de vencimento ligados" : "Avisos de vencimento desligados", body: () => env2.remote ? `
     <p class="muted small">No modo remoto, os avisos de vencimento chegam pelo próprio celular.</p>
     ${btn("Ver vencimentos agora", { act: "notify-now", cls: "soft", icon: "notifications", iconSize: 18 })}` : `
     ${check("notifications", "Avisar vencimentos", d.notifications && nperm === "granted", { sub: "Contas a pagar, valores a receber e faturas, uma vez por dia a partir das 9h, com o Finan+ aberto", disabled: nperm === "unsupported" })}
@@ -9596,30 +9840,30 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${nperm === "unsupported" ? '<p class="muted small">Este navegador não oferece notificações.</p>' : ""}
     ${btn("Avisar agora", { act: "notify-now", cls: "soft", icon: "notifications", iconSize: 18 })}
     <p class="muted small">Sites não podem rodar com o navegador fechado sem um servidor. Para manter tudo no aparelho, os avisos aparecem quando o Finan+ é aberto (ou fica aberto) a partir das 9h. O Início mostra os próximos vencimentos.</p>` };
-    P.saldo = { title: "Cálculo do saldo", icon: "calculate", sub: d.accumulateBalance ? "Saldo acumulado entre os meses" : "Cada mês com o seu saldo", body: () => `
+    P.saldo = { tone: "accent", title: "Cálculo do saldo", icon: "calculate", sub: d.accumulateBalance ? "Saldo acumulado entre os meses" : "Cada mês com o seu saldo", body: () => `
     ${check("accumulateBalance", "Acumular saldo entre os meses", d.accumulateBalance, { sub: "Ligado, o resumo de cada mês em Lançamentos parte do saldo das contas e mostra o previsto no fim do mês; o Resumo e o relatório em PDF mostram o saldo acumulado. Desligado, cada mês mostra o resultado do que entrou e saiu nele." })}
     <p class="muted small">Fica só neste aparelho (não vai para o backup). Receitas e despesas continuam sendo só as do período.</p>` };
-    P.assistente = { title: "Assistente", icon: "auto-awesome", sub: `${n} de 3 funções ligadas`, body: () => `
+    P.assistente = { tone: "card", title: "Assistente", icon: "auto-awesome", sub: `${n3} de 3 funções ligadas`, body: () => `
     <p class="muted small">Funciona só neste aparelho, sem internet e sem enviar dados. Cada função pode ser desligada.</p>
     ${check("assistCategory", "Sugerir categoria", d.assistCategory, { sub: "Ao digitar a descrição de um lançamento novo" })}
     ${check("assistTips", "Resumo e dicas", d.assistTips, { sub: "No Início: um aviso do mês, gastos fora do padrão, fixos, duplicados" })}
     ${check("assistAsk", "Perguntas rápidas", d.assistAsk, { sub: "Ex.: “quanto gastei com mercado em agosto?”" })}
     ${d.dismissedTips.length ? btn(`Restaurar ${Words.count(d.dismissedTips.length, "dica dispensada", "dicas dispensadas")}`, { act: "restore-all-tips", cls: "soft small" }) : ""}
     <details class="learned"><summary>${icon("expand-more", 18)}Ver o que o assistente aprendeu</summary>${learnedHtml()}</details>` };
-    P.recorrencias = { title: "Recorrências", icon: "repeat", sub: s.recurring.length ? Words.count(s.recurring.length, "recorrência cadastrada", "recorrências cadastradas") : "Nenhuma recorrência cadastrada", body: () => `
+    P.recorrencias = { tone: "inc", title: "Recorrências", icon: "repeat", sub: s.recurring.length ? Words.count(s.recurring.length, "recorrência cadastrada", "recorrências cadastradas") : "Nenhuma recorrência cadastrada", body: () => `
     <div class="foldTools">${btn("Nova", { act: "new-recurring", icon: "add", iconSize: 18, cls: "soft small" })}</div>
-    ${s.recurring.length ? `<div class="navList">${s.recurring.map((r) => {
+    ${s.recurring.length ? `<div class="rowList">${s.recurring.map((r) => {
       const where = r.cardId ? `Cartão ${card(s, r.cardId)?.name ?? ""}` : s.accounts.length > 1 ? account(s, r.accountId)?.name ?? "" : "";
       return navRow({
         act: "edit-recurring",
         data: { id: r.id },
         icon: catIcon(r.category),
-        tone: r.kind === "income" ? "inc" : "exp",
+        tone: r.active ? catTone(r.category) : "neutral",
         title: Words.ordinal(r.desc),
         sub: [`${money(r.value)} · dia ${r.day}`, Words.ordinal(r.category), where, r.active ? "" : "pausada"].filter(Boolean).join(" · ")
       });
     }).join("")}</div>` : '<p class="muted small">Você também pode ligar “Repetir” em Mais opções ao criar um lançamento.</p>'}` };
-    P.privacidade = { title: "Privacidade e segurança", icon: "shield", sub: (hasPin ? "Bloqueio ativo" : "Bloqueio desativado") + (s.privacy ? " · valores ocultos" : ""), body: () => `
+    P.privacidade = { tone: "inc", title: "Privacidade e segurança", icon: "shield", sub: (hasPin ? "Bloqueio ativo" : "Bloqueio desativado") + (s.privacy ? " · valores ocultos" : ""), body: () => `
     <div class="manageItem"><div><b>Bloqueio por PIN</b><small>${hasPin ? "Ativo: o PIN é pedido ao abrir o Finan+" : "Desativado. Defina um PIN de 4 a 8 números."}</small></div>
       <div class="manageActions">${btn(hasPin ? "Trocar" : "Definir PIN", { act: "pin-set", cls: hasPin ? "soft small" : "primary small" })}</div></div>
     ${check("privacy", "Ocultar valores", s.privacy, { sub: "Esconde os valores em reais na tela e nos avisos (Ctrl+H)" })}
@@ -9628,17 +9872,17 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <div class="infoBox">${icon("lock", 18)}<p>${env2.remote ? "Modo remoto: os dados ficam no celular (criptografados lá) e chegam por conexão criptografada (HTTPS). Nada financeiro é gravado neste navegador; o PIN abaixo vale só para ele." : env2.encrypted ? "Os dados ficam criptografados (AES-256-GCM) neste navegador, com uma chave que não pode ser lida nem pelo próprio site. Nada é enviado para servidores." : "Atenção: este navegador não oferece as funções de criptografia necessárias. Os dados ficam neste aparelho, mas sem criptografia."} O PIN nunca vai para o backup.</p></div>
     <p class="muted small">Navegadores não permitem bloquear capturas de tela. Ao compartilhar a tela, ligue “Ocultar valores”.</p>
     ${hasPin ? `<div class="sheetDanger">${dangerText("Remover PIN", { act: "pin-remove" })}</div>` : ""}` };
-    P.dados = { title: "Dados e backup", icon: "database", sub: "Backup, backup automático, restauração, CSV e PDF", body: () => `
+    P.dados = { tone: "goal", title: "Dados e backup", icon: "database", sub: "Backup, backup automático, restauração, CSV e PDF", body: () => `
     <div class="btnGrid">${btn("Exportar CSV", { act: "csv", icon: "table-view", iconSize: 18 })}${btn("Backup JSON", { act: "backup", icon: "download", iconSize: 18 })}
     ${btn("Restaurar", { act: "restore", icon: "upload", iconSize: 18 })}${btn("Relatório em PDF", { act: "pdf", icon: "picture-as-pdf", iconSize: 18 })}</div>
     <p class="muted small">O backup JSON é compatível com o app Android e com a versão Linux do Finan+: dá para levar os dados de um para o outro. O arquivo de backup não é criptografado; guarde-o em local seguro. Restaurar também abre as cópias criptografadas do backup automático (pede a senha).</p>
     ${autoBackupHtml()}
     ${env2.remote ? "" : `<div class="sheetDanger">${dangerText("Apagar tudo", { act: "wipe" })}</div>`}` };
-    P.recursos = { title: "Recursos do app", icon: "tune", sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, "recurso oculto", "recursos ocultos") : "Tudo visível", body: () => `
+    P.recursos = { tone: "accent", title: "Recursos do app", icon: "tune", sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, "recurso oculto", "recursos ocultos") : "Tudo visível", body: () => `
     <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
     ${Features.groups.map((g) => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter((f2) => f2.group === g).map((f2) => check(`feature:${f2.id}`, f2.title, Features.visible(s, f2.id), { sub: f2.desc })).join("")}`).join("")}` };
-    P.apoiar = { title: "Apoiar o Finan+", icon: "hand-heart", sub: "Doação por Pix, de qualquer valor", body: donateHtml };
-    P.sobre = { title: "Sobre", icon: "info", sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env2) };
+    P.apoiar = { tone: "exp", title: "Apoiar o Finan+", icon: "hand-heart", sub: "Doação por Pix, de qualquer valor", body: donateHtml };
+    P.sobre = { tone: "neutral", title: "Sobre", icon: "info", sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env2) };
     return P;
   }
   var PREF_GROUPS = [["Personalização", ["aparencia", "recursos", "avisos"]], ["Planejamento e automação", ["saldo", "assistente", "recorrencias"]], ["Segurança e dados", ["privacidade", "dados"]], ["Aplicativo", ["apoiar", "sobre"]]];
@@ -9648,20 +9892,20 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return `<details class="featMenu"><summary aria-label="Opções do card ${attr(f2.title)}">${icon("tune", 20)}</summary>
     <div class="featMenuList" role="menu">${btn(`Ocultar ${f2.title} do app`, { act: "hide-feature", data: { id }, cls: "link", icon: "close", iconSize: 18 })}${btn("Escolher recursos…", { act: "features-page", cls: "link", icon: "tune", iconSize: 18 })}</div></details>`;
   }
-  var navRow = (o) => `<button type="button" class="navRow" data-act="${o.act}"${Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("")}>
-  ${toneTile(o.icon, o.tone || "accent", 44)}<span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</span>${o.right ?? ""}${icon("chevron-right", 20)}</button>`;
+  var navRow = (o) => panelRow({ ...o, chevron: true });
   function prefsView(env2) {
     const P = prefsPages(env2), page = P[ctx.page.prefs] ? ctx.page.prefs : null;
     if (page) {
       const p = P[page];
-      return `${backLink("Ajustes", { act: "page", data: { view: "prefs", page: "" } })}<div class="pageTitle"><h2 id="prefsTitle" class="pageH" tabindex="-1">${esc(p.title)}</h2></div>
-      <section class="glass prefsPage">${p.body()}</section>`;
+      return `${backLink("Ajustes", { act: "page", data: { view: "prefs", page: "" } })}<h2 id="prefsTitle" class="pageH" tabindex="-1">${esc(p.title)}</h2>
+      <section class="panel pad prefsPage">${p.body()}</section>`;
     }
-    const head = `<div class="pageTitle"><h2 id="prefsTitle">Ajustes</h2><p class="lockLine">${icon("lock", 16, "green")}<span>${env2.remote ? "Tudo é salvo no celular, pela rede local." : env2.encrypted ? "Tudo fica criptografado neste aparelho." : "Tudo fica salvo neste aparelho."}</span></p></div>`;
-    const invite = !ctx.device.pinHash && !env2.remote ? `<div class="inviteBox"><span>Proteja o app com um PIN.</span>${btn("Ativar", { act: "pin-set", cls: "primary small" })}</div>` : "";
+    const back = ctx.cols === 1 ? backLink("Início", { act: "go", data: { view: "home" } }) : "";
+    const head = back + screenHead("prefsTitle", "Ajustes", env2.remote ? "Tudo é salvo no celular, pela rede local." : env2.encrypted ? "Tudo fica criptografado neste aparelho." : "Tudo fica salvo neste aparelho.");
+    const invite = !ctx.device.pinHash && !env2.remote ? `<div class="insetBox inviteBox">${toneTile("lock", "accent", 40)}<b>Proteja o app com um PIN.</b>${btn("Ativar", { act: "pin-set", cls: "ink" })}</div>` : "";
     const prefOff = { assistente: !Features.visible(ctx.state, "assistente"), recorrencias: !Features.visible(ctx.state, "recorrencias") };
-    const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.filter((id) => !prefOff[id]).map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub }) + (id === "privacidade" ? invite : "")).join("")}</div>`);
-    return head + (ctx.cols === 1 ? groups.join("") : cols(groups.slice(0, 2), groups.slice(2)));
+    const groups = PREF_GROUPS.map(([title, ids]) => `<div class="stack"><h3 class="groupTitle">${esc(title)}</h3><section class="panel">${ids.filter((id) => !prefOff[id]).map((id) => navRow({ act: "page", data: { view: "prefs", page: id }, icon: P[id].icon, tone: P[id].tone, title: P[id].title, sub: P[id].sub })).join("")}</section></div>`);
+    return head + `<div class="stack">${invite}${ctx.cols === 1 ? groups.join("") : cols(groups.slice(0, 2), groups.slice(2))}</div>`;
   }
   function autoBackupHtml() {
     const why2 = unavailable(), c = config();
@@ -9686,7 +9930,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const part = (k) => {
       const c = new Categorizer(s, k, ctx.dict), w = c.learnedWords();
       return `<small class="eyebrow">${k === "expense" ? "Despesas" : "Receitas"} · ${Words.count(c.trainingSize, "lançamento analisado", "lançamentos analisados")}</small>
-      ${w.length ? `<div class="manageList">${w.map(([cat, ws]) => manage(cat, ws.map(([x, n]) => `${x} (${n})`).join(", "), "")).join("")}</div>` : '<p class="muted small">Ainda não há palavras repetidas o suficiente.</p>'}`;
+      ${w.length ? `<div class="manageList">${w.map(([cat, ws]) => manage(cat, ws.map(([x, n3]) => `${x} (${n3})`).join(", "), "")).join("")}</div>` : '<p class="muted small">Ainda não há palavras repetidas o suficiente.</p>'}`;
     };
     return `<p class="muted small">O aprendizado vem dos seus próprios lançamentos (que ficam criptografados no aparelho). Não existe uma cópia separada: corrigir a categoria de um lançamento corrige o aprendizado, e apagar o lançamento apaga o que ele ensinou.</p>
     ${part("expense")}${part("income")}
@@ -9709,7 +9953,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       "Esta é a versão web (PWA): funciona no navegador do celular ou do computador, pode ser instalada como aplicativo e continua funcionando sem internet. Os dados ficam no aparelho, criptografados com AES-256-GCM e chave não extraível guardada pelo próprio navegador, sem conta, cadastro ou servidor.",
       "Inclui avisos de vencimento, bloqueio por PIN, relatório em PDF e backup em JSON compatível com o app Android e com a versão Linux.",
       "O assistente (sugestão de categoria, resumo do mês, dicas de economia e perguntas rápidas) funciona inteiro no aparelho, sem internet e sem modelo de IA externo: são regras e um classificador simples, com código aberto e explicação em cada resposta.",
-      "A interface combina conceitos do Material 3 com elementos visuais inspirados em Liquid Glass, com layout próprio para computador e notebook e os temas Gruvbox, OLED, Gruvbox OLED, Tokyo Night e Nord."
+      "A interface mostra um número grande por tela, sobre um fundo na cor do assunto, com layout próprio para computador e notebook, temas claros e OLED e efeito vidro opcional."
     ];
     return `${paras.map((p) => `<p class="muted">${esc(p)}</p>`).join("")}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
@@ -9749,7 +9993,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   var VIEW_TITLES = { home: "Início", moves: "Lançamentos", money: "Meu dinheiro", reports: "Resumo", assist: "Assistente", prefs: "Ajustes" };
   function sideNavHtml() {
     return NAV.map(([id, label, ic, icOn], i) => `<button type="button" class="${ctx.view === id ? "active" : ""}" data-act="go" data-view="${id}" aria-current="${ctx.view === id ? "page" : "false"}">
-    ${icon(ctx.view === id ? icOn : ic, 22)}<span>${label}</span><kbd>${i + 1}</kbd></button>`).join("");
+    ${icon(ctx.view === id ? icOn : ic, 22, ctx.view === id ? "fill" : "")}<span>${label}</span><kbd>${i + 1}</kbd></button>`).join("");
   }
   function sideFootHtml() {
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
@@ -9763,33 +10007,35 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   }
   function topbarHtml() {
     const s = ctx.state;
-    const title = ctx.view === "home" ? `<div><small class="eyebrow">Controle financeiro</small><h1>Finan+</h1></div>` : `<div><small class="eyebrow">Finan+</small><h1>${VIEW_TITLES[ctx.view]}</h1></div>`;
+    const title = ctx.view === "home" ? `<div><h1>${esc(MonthCalendar.dayTitle(ctx.today, ctx.today).split(", ")[0])}</h1><small>${esc(MonthCalendar.dayTitle(ctx.today, ctx.today).split(", ").slice(1).join(", "))}</small></div>` : `<div><h1>${VIEW_TITLES[ctx.view]}</h1></div>`;
     return `<div class="topTitle">${title}</div><div class="topActions">
-    ${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, cls: "soft", icon: "remove", iconSize: 18 })}
-    ${btn("Receita", { act: "new-tx", data: { kind: "income" }, cls: "primary", icon: "add", iconSize: 18 })}
+    ${btn("Despesa", { act: "new-tx", data: { kind: "expense" }, cls: "primary", icon: "arrow-downward", iconSize: 18 })}
+    ${btn("Receita", { act: "new-tx", data: { kind: "income" }, cls: "quiet", icon: "arrow-upward", iconSize: 18 })}
     ${btn("", { act: "search", cls: "icon", icon: "search", label: "Buscar lançamentos (Ctrl+F)" })}
     ${btn("", { act: "toggle-privacy", cls: "icon", icon: s.privacy ? "visibility" : "visibility-off", label: s.privacy ? "Mostrar valores (Ctrl+H)" : "Ocultar valores (Ctrl+H)" })}
     ${ctx.device.pinHash ? btn("", { act: "lock", cls: "icon", icon: "lock", label: "Bloquear agora (Ctrl+L)" }) : ""}
     <div class="menuWrap">${btn("", { act: "menu", cls: "icon", icon: "more-horiz", label: "Mais opções", id: "menuBtn" })}
-      <div class="menu glass" id="menu" role="menu" hidden>
+      <div class="menu" id="menu" role="menu" hidden>
         ${[["new-transfer", "Transferência entre contas", "transfer", ""], ["shared-list", "Despesas compartilhadas", "group", ""], ["pdf", "Relatório em PDF", "picture-as-pdf", "Ctrl+P"], ["csv", "Exportar CSV", "table-view", "Ctrl+E"], ["backup", "Salvar backup JSON", "download", "Ctrl+S"], ["restore", "Restaurar backup", "upload", "Ctrl+O"], ["shortcuts", "Atalhos de teclado", "keyboard", "Ctrl+/"], ["about", "Sobre o Finan+", "info", ""]].map(([a, l, ic, k]) => `<button type="button" role="menuitem" data-act="${a}">${icon(ic, 18)}<span>${l}</span>${k ? `<kbd>${k}</kbd>` : ""}</button>`).join("")}
       </div></div></div>`;
   }
   function mobileHeaderHtml() {
-    const s = ctx.state;
-    return `<div><h1>Finan+</h1><small class="headDate">${esc(MonthCalendar.dayTitle(ctx.today, ctx.today))}</small></div><div class="headTools">
-    <button type="button" class="privacyPill${s.privacy ? " on" : ""}" data-act="toggle-privacy" aria-label="${s.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"}">${icon("shield", 15)}<span>${s.privacy ? "Mostrar valores" : "Ocultar valores"}</span></button>
-    <button type="button" class="headGear" data-act="go" data-view="prefs" aria-label="Ajustes">${icon("settings", 20)}</button></div>`;
+    const [week, ...rest] = MonthCalendar.dayTitle(ctx.today, ctx.today).split(", ");
+    return `<div><h1>${esc(week)}</h1><small class="headDate">${esc(rest.join(", "))}</small></div>${topPill([
+      Features.visible(ctx.state, "calendario") && ["open-calendar", "calendar-month", "Calendário"],
+      eye(),
+      ["go", "settings", "Ajustes", { view: "prefs" }]
+    ])}`;
   }
   function bottomNavHtml() {
     const item = (id) => {
-      const [, label, ic, icOn] = NAV.find((n) => n[0] === id);
-      const on = ctx.view === id || id === "home" && ctx.view === "assist";
-      return `<button type="button" class="${on ? "active" : ""}" data-act="go" data-view="${id}" aria-current="${on ? "page" : "false"}">${icon(on ? icOn : ic, 22)}<span>${label}</span></button>`;
+      const [, label, ic, icOn] = NAV.find((n3) => n3[0] === id);
+      const on = ctx.view === id || id === "home" && ["assist", "prefs"].includes(ctx.view);
+      return `<button type="button" class="${on ? "active" : ""}" data-act="go" data-view="${id}" aria-label="${label}" aria-current="${ctx.view === id ? "page" : "false"}">${icon(on ? icOn : ic, 22, on ? "fill" : "")}<span>${id === "money" ? "Dinheiro" : label}</span></button>`;
     };
-    const plus = `<button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon("add", 28)}</button>`;
     const top = `<button type="button" class="navTop" data-act="scroll-top" aria-label="Voltar ao topo">${icon("arrow-upward", 22)}</button>`;
-    return `${item("home")}${item("moves")}${plus}${item("money")}${item("reports")}${top}`;
+    return `<div class="navBar">${item("home")}${item("moves")}${item("money")}${item("reports")}${top}</div>
+    <button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon("add", 28)}</button>`;
   }
   function fabHtml() {
     return "";
@@ -9870,8 +10116,8 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       return true;
     }
     async open() {
-      const n = __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state"));
-      return { status: "ok", state: n.state, dropped: n.droppedTotal };
+      const n3 = __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state"));
+      return { status: "ok", state: n3.state, dropped: n3.droppedTotal };
     }
     async reload() {
       return __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state")).state;
@@ -10030,6 +10276,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   // js/welcome.js
   var PAGES = [
     {
+      ground: "base",
       icon: "account-balance-wallet",
       eyebrow: "Bem-vindo",
       title: "Seu dinheiro, sem complicação.",
@@ -10042,6 +10289,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       ]
     },
     {
+      ground: "card",
       icon: "credit-card",
       eyebrow: "Contas e cartões",
       title: "Tudo num lugar só.",
@@ -10054,6 +10302,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       ]
     },
     {
+      ground: "goal",
       icon: "flag",
       eyebrow: "Planejamento",
       title: "Saiba para onde vai o dinheiro.",
@@ -10067,6 +10316,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       ]
     },
     {
+      ground: "green",
       icon: "shield",
       eyebrow: "Privacidade",
       title: "Seus dados ficam com você.",
@@ -10091,14 +10341,15 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     host.setAttribute("aria-labelledby", "wTitle");
     const draw = (focus) => {
       const pg = PAGES[page];
+      host.dataset.ground = pg.ground;
       host.innerHTML = `<div class="welcomeBox">
       <div class="welcomeTop"><b class="welcomeBrand">Finan+</b>${last() ? "" : '<button type="button" class="btn link" data-w="skip">Pular</button>'}</div>
       <div class="welcomePage" aria-live="polite">
-        <span class="welcomeTile" aria-hidden="true">${icon(pg.icon, 36)}</span>
+        <span class="welcomeTile" aria-hidden="true">${icon(pg.icon, 36, "fill")}</span>
         <small class="eyebrow welcomeEyebrow">${esc(pg.eyebrow)}</small>
         <h2 id="wTitle" tabindex="-1">${esc(pg.title)}</h2>
         <p class="welcomeLead">${esc(pg.lead)}</p>
-        <ul class="welcomePoints glass">${pg.points.map(([ic, t]) => `<li><span class="tile" aria-hidden="true">${icon(ic, 19)}</span><span>${esc(t)}</span></li>`).join("")}</ul>
+        <ul class="welcomePoints panel">${pg.points.map(([ic, t], i) => `<li>${toneTile(ic, ["accent", "inc", "goal", "card", "exp"][i % 5], 40)}<span>${esc(t)}</span></li>`).join("")}</ul>
         ${last() ? '<p class="muted small center">Desenvolvido de forma independente por Juscelino Be.</p>' : ""}
       </div>
       <div class="welcomeDots" aria-hidden="true">${PAGES.map((_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("")}</div>
@@ -10226,17 +10477,17 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     }
   }
   var THEME_COLORS = {
-    light: "#d9e5ff",
-    dark: "#0f1524",
-    oledGray: "#181a1f",
-    lavanda: "#f5f4fc",
-    salvia: "#f3f7f3",
-    pessego: "#fcf7f3",
-    ceu: "#f3f7fb",
-    lavandaOled: "#000000",
-    salviaOled: "#000000",
-    pessegoOled: "#000000",
-    ceuOled: "#000000"
+    light: "#b9ccff",
+    dark: "#1e3473",
+    oledGray: "#1e3473",
+    lavanda: "#bfc3f3",
+    salvia: "#b7dcc3",
+    pessego: "#f6cdb6",
+    ceu: "#bbd8ee",
+    lavandaOled: "#2b2e66",
+    salviaOled: "#1f4a31",
+    pessegoOled: "#54301e",
+    ceuOled: "#1d4058"
   };
   var darkMq = matchMedia("(prefers-color-scheme: dark)");
   function applyTheme(theme) {
@@ -10250,7 +10501,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       root.dataset.theme = eff;
       delete root.dataset.palette;
     }
-    document.querySelector("meta[name=theme-color]")?.setAttribute("content", THEME_COLORS[eff] || "#d9e5ff");
+    document.querySelector("meta[name=theme-color]")?.setAttribute("content", THEME_COLORS[eff] || "#b9ccff");
     if (ctx.device && ctx.device.themeCache !== theme) updateDevice({ themeCache: theme });
   }
   darkMq.addEventListener?.("change", () => ctx.state && applyTheme(ctx.state.theme));
@@ -10307,9 +10558,9 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       document.documentElement.classList.add("revealing", rv.open ? "revealOpen" : "revealClose");
       const t = document.startViewTransition(() => showView(view, { ...o, noReveal: true }));
       t.ready.then(() => {
-        const small = `circle(0px at ${c.x}px ${c.y}px)`, big = `circle(${c.far}px at ${c.x}px ${c.y}px)`;
+        const small = `circle(0px at ${c.x}px ${c.y}px)`, big2 = `circle(${c.far}px at ${c.x}px ${c.y}px)`;
         document.documentElement.animate(
-          { clipPath: rv.open ? [small, big] : [big, small] },
+          { clipPath: rv.open ? [small, big2] : [big2, small] },
           { duration: rv.open ? 460 : 320, easing: "cubic-bezier(.4,0,.2,1)", pseudoElement: rv.open ? "::view-transition-new(root)" : "::view-transition-old(root)" }
         );
       }).catch(() => {
@@ -10331,6 +10582,16 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     ctx.go("moves");
   };
   var applyGlass = () => document.documentElement.classList.toggle("glassy", !!ctx.device?.glass);
+  var GROUNDS = {
+    moves: "blue",
+    reports: "green",
+    money: { "": "blue", contas: "blue", limites: "blue", dividas: "red", metas: "goal", categorias: "base" },
+    prefs: { "": "base", aparencia: "card", recursos: "blue", avisos: "goal", saldo: "blue", assistente: "card", recorrencias: "green", privacidade: "green", dados: "goal", apoiar: "red", sobre: "base" }
+  };
+  function groundOf(view, page) {
+    const g = GROUNDS[view];
+    return typeof g === "string" ? g : g?.[page?.[view] || ""] ?? "base";
+  }
   function render() {
     if (!ctx.state || ctx.locked || ctx.problem) return;
     applyTheme(ctx.state.theme);
@@ -10340,6 +10601,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     const keep = act && act.dataset ? { act: act.dataset.act, id: act.dataset.id, view: act.dataset.view, el: act.id } : null;
     document.body.classList.toggle("privacy", !!ctx.state.privacy);
     document.body.dataset.view = ctx.view;
+    document.body.dataset.ground = groundOf(ctx.view, ctx.page);
     $("#sideNav").innerHTML = sideNavHtml();
     $("#sideFoot").innerHTML = sideFootHtml();
     $("#topbar").innerHTML = topbarHtml();
@@ -10395,9 +10657,9 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       $$("#prefsView input[type=checkbox][role=switch]").forEach((i) => i.onchange = () => onSwitch(i));
       const keep = $("#prefsView input[name=abKeep]");
       if (keep) keep.onchange = () => setKeep(parseInt(keep.value, 10));
-      if ($("#abPermit")) needsPermission().then((n) => {
+      if ($("#abPermit")) needsPermission().then((n3) => {
         const b = $("#abPermit");
-        if (b) b.hidden = !n;
+        if (b) b.hidden = !n3;
       }).catch(() => {
       });
       const al = $("#prefsView input[name=autoLock]");
@@ -10471,6 +10733,11 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         break;
       }
     }
+  }
+  function goSearch() {
+    ctx.moves.searchOpen = true;
+    ctx.movesView = "list";
+    ctx.go("moves", { focus: "search" });
   }
   var ACTIONS = {
     "new-tx": (el) => txEditor(el.dataset.kind || "expense", null, el.dataset.date || null, { category: el.dataset.category || void 0 }),
@@ -10662,7 +10929,24 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     "notify-now": () => checkNotifications(true),
     "rename-cat": (el) => renameCategory(el.dataset.kind, el.dataset.cat),
     "delete-cat": (el) => deleteCategory(el.dataset.kind, el.dataset.cat),
-    search: () => ctx.go("moves", { focus: "search" }),
+    search: () => goSearch(),
+    // busca recolhível no celular: o texto fica nos filtros; tocar de novo só recolhe o campo quando está vazio
+    "moves-search": () => {
+      ctx.moves.searchOpen = !ctx.moves.searchOpen;
+      render();
+      if (ctx.moves.searchOpen) $("#q")?.focus();
+    },
+    "moves-search-clear": () => {
+      ctx.moves.q = "";
+      ctx.moves.searchOpen = false;
+      ctx.moves.limit = 300;
+      render();
+      if (ctx.cols > 1) $("#q")?.focus();
+    },
+    "open-calendar": () => {
+      ctx.movesView = "calendar";
+      ctx.go("moves");
+    },
     menu: () => {
       const m3 = $("#menu");
       m3.hidden = !m3.hidden;
@@ -10823,7 +11107,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     const map = {
       n: () => txEditor(shift ? "income" : "expense"),
       m: () => goalEditor(),
-      f: () => ctx.go("moves", { focus: "search" }),
+      f: () => goSearch(),
       k: () => ctx.go("assist", { focus: "ask" }),
       h: () => ACTIONS["toggle-privacy"](),
       l: () => ctx.device.pinHash && lockNow(),
@@ -10862,12 +11146,12 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     const el = $("#lock");
     $("#shell").inert = true;
     el.hidden = false;
-    el.innerHTML = `<div class="lockBox glass" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+    el.innerHTML = `<div class="lockBox" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
     <img src="icons/icon-192.png" alt="" width="64" height="64">
-    <h2 id="lockTitle">Finan+</h2><p class="muted">Digite seu PIN para entrar.</p>
+    <h2 id="lockTitle">Finan+</h2><p>Digite seu PIN para entrar.</p>
     <form id="lockForm" novalidate><input id="pinIn" type="password" inputmode="none" autocomplete="off" maxlength="8" aria-label="PIN" placeholder="PIN">
     <div class="pinDots" aria-hidden="true">${"<i></i>".repeat(8)}</div>
-    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n3) => `<button type="button" data-k="${n3}">${n3}</button>`).join("")}
       <button type="button" data-k="back" aria-label="Apagar">${icon("backspace", 22)}</button><button type="button" data-k="0">0</button>
       <button type="submit" class="ok" aria-label="Entrar">${icon("lock-open", 22)}</button></div></form>
     <small id="pinErr" class="pinErr" role="alert"></small></div>`;
@@ -10958,7 +11242,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     $("#shell").inert = true;
     const el = $("#problem");
     el.hidden = false;
-    el.innerHTML = `<div class="lockBox glass wideBox" role="alertdialog" aria-modal="true" aria-labelledby="pbTitle">
+    el.innerHTML = `<div class="lockBox wideBox" role="alertdialog" aria-modal="true" aria-labelledby="pbTitle">
     ${icon("warning", 40, "red")}<h2 id="pbTitle">Não foi possível abrir seus dados</h2>
     <p>${esc(message)}</p><p class="muted small">Nada foi apagado nem sobrescrito. Isso pode acontecer se os dados do site foram limpos parcialmente pelo navegador.</p>
     <div class="btnCol"><button type="button" class="btn soft" id="pbSave">${icon("download", 18)}<span>Guardar os dados ilegíveis (arquivo)</span></button>
@@ -10986,15 +11270,15 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     $("#pbRestore").onclick = async () => {
       const file = await pickFile("application/json,.json");
       if (!file) return;
-      let n;
+      let n3;
       try {
-        n = await readBackupFile(file);
+        n3 = await readBackupFile(file);
       } catch {
         notice("Não foi possível restaurar", "Arquivo de backup inválido ou danificado.");
         return;
       }
-      if (!n) return;
-      await fresh2(n.state);
+      if (!n3) return;
+      await fresh2(n3.state);
       toast("Backup restaurado");
     };
   }
@@ -11054,8 +11338,8 @@ e mais ${list2.length - 5}` : "");
       ctx.moves.to = ymLast(ymOf(t));
     }
     ctx.today = t;
-    const [s, n] = Finance.generateRecurring(ctx.state, t);
-    if (n > 0) ctx.replace(s);
+    const [s, n3] = Finance.generateRecurring(ctx.state, t);
+    if (n3 > 0) ctx.replace(s);
     else render();
     checkNotifications();
     autoBackupTick();
@@ -11095,10 +11379,10 @@ e mais ${list2.length - 5}` : "");
   var started = false;
   function afterOpen(r) {
     if (r.legacyPin && !loadDevice().pinHash) updateDevice({ pinHash: r.legacyPin });
-    const [g0, n] = Finance.generateRecurring(r.state, ctx.today);
+    const [g0, n3] = Finance.generateRecurring(r.state, ctx.today);
     const g = migrated(g0);
     ctx.state = g;
-    if (n > 0 || r.status === "new" || r.migrated || g !== g0) persist();
+    if (n3 > 0 || r.status === "new" || r.migrated || g !== g0) persist();
     ctx.view = viewFromHash();
     if (ctx.device.pinHash) {
       ctx.locked = true;
@@ -11233,7 +11517,7 @@ ${r.dropped === 1 ? "1 item inválido foi ignorado." : `${r.dropped} itens invá
     return new Promise((res) => {
       const el = $("#lock");
       el.hidden = false;
-      el.innerHTML = `<div class="lockBox glass pairBox" role="alertdialog" aria-modal="true" aria-labelledby="offTitle">${icon("warning", 40, "red")}
+      el.innerHTML = `<div class="lockBox pairBox" role="alertdialog" aria-modal="true" aria-labelledby="offTitle">${icon("warning", 40, "red")}
       <h2 id="offTitle">Sem conexão com o celular</h2><p class="muted">${esc(msg2)}</p>
       <button type="button" class="btn primary" id="retryBtn">Tentar de novo</button></div>`;
       $("#retryBtn").onclick = () => {
@@ -11291,10 +11575,10 @@ ${r.dropped === 1 ? "1 item inválido foi ignorado." : `${r.dropped} itens invá
     while (pending.length) notice(...pending.shift());
   }
   function launchParams() {
-    const p = new URLSearchParams(location.search), n = p.get("novo");
-    if (!n) return;
+    const p = new URLSearchParams(location.search), n3 = p.get("novo");
+    if (!n3) return;
     history.replaceState(null, "", location.pathname + location.hash);
-    txEditor(n === "receita" ? "income" : "expense");
+    txEditor(n3 === "receita" ? "income" : "expense");
   }
   async function onPeer(m3) {
     if (m3.data?.type !== "saved" || ctx.problem || !ctx.store) return;

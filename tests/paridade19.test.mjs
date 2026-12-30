@@ -59,7 +59,7 @@ test('compartilhada: comprovante em PDF com participantes, quem deve, pagamentos
   assert.ok(t.startsWith('%PDF-1.4'));
   assert.ok(t.trimEnd().endsWith('%%EOF'));
   assert.equal(pages, 1);
-  for (const w of ['COMPROVANTE DE DESPESA COMPARTILHADA', 'Participantes', 'Quem deve e quanto', 'Pagamentos registrados', 'Pedro deve R$ 150,00 a Jo', 'Maria deve R$ 100,00 a Jo', 'Recebido: R$ 50,00', 'Pendente: R$ 250,00', 'Gerado pelo Finan+ web 1.4.0 em 03/11/2026'])
+  for (const w of ['Comprovante de despesa compartilhada', 'Participantes', 'Quem deve e quanto', 'Pagamentos registrados', 'Pedro deve a Jo', '(R$ 150,00)', 'Maria deve a Jo', '(R$ 100,00)', 'voltaram R$ 50,00 de R$ 300,00', 'Falta receber', '(R$ 250,00)', 'Parcialmente paga', 'Gerado pelo Finan+ web 1.4.0 em 03/11/2026'])
     assert.ok(t.includes(w), w);
 });
 
@@ -81,10 +81,10 @@ test('compartilhada: quebra de linha do PDF e da imagem', () => {
   assert.ok(measure(two[1]) <= 100);
 });
 
-test('compartilhada: a imagem cresce com o título e o número de pessoas (como o Android)', () => {
-  assert.equal(imageHeight(1, 3), 300 + 640 + 3 * 132 + 56 + 340);
-  assert.equal(imageHeight(2, 4) - imageHeight(1, 4), 70);
-  assert.equal(imageHeight(1, 5) - imageHeight(1, 4), 132);
+test('compartilhada: a imagem cresce com o título e o número de pessoas', () => {
+  assert.equal(imageHeight(1, 3), 794 + 71 + 83 + 3 * 156 + 218);
+  assert.equal(imageHeight(2, 4) - imageHeight(1, 4), 71);
+  assert.equal(imageHeight(1, 5) - imageHeight(1, 4), 156);
 });
 
 // ------------------------------------------------------------------ backup criptografado

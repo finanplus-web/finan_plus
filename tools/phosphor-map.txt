@@ -101,3 +101,5 @@ trending-up trend-up
 wifi wifi-high
 # novo (Android 1.13): transferência entre contas
 transfer swap
+# novo (visual "Saldo gigante"): linha digitável no topo da despesa
+barcode barcode

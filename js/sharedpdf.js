@@ -1,140 +1,131 @@
 // Finan+ — Copyright (C) 2026 Juscelino Be
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Comprovante de uma despesa compartilhada em PDF (A4 retrato), gerado no navegador, sem bibliotecas:
-// tradução de export/SharedPdf.kt do Finan+ Android, com as mesmas cores do relatório (pdf.js).
-// Dados da despesa, quem pagou, a parte de cada participante, o que cada um já devolveu, a situação
-// e os pagamentos registrados. Mostra os valores mesmo com "Ocultar valores" ligado (como o relatório).
+// Comprovante de uma despesa compartilhada em PDF (A4 retrato), gerado no navegador, sem bibliotecas.
+// Mesmo visual do relatório (pdf.js): quanto falta receber em número grande sobre fundo verde e, embaixo, quem pagou,
+// a parte de cada participante, o que cada um já devolveu, a situação e os pagamentos registrados.
+// Mostra os valores mesmo com "Ocultar valores" ligado (como o relatório).
 import { Money, brDate, pad2 } from './core.js';
 import { Shared, SPLIT, PERSON_STATE, SHARED_STATE } from './shared.js';
-import { Pen, assemble, textWidth, INK, MUTED, ACCENT, GREEN, RED, CARD, LINE } from './pdf.js';
+import { Pen, assemble, rowsPanel, tableHead, pairs, wrapText, W, H, M, CW, INK, MUTED, SOFT, ACCENT, GREEN, RED, BAR_GREEN, WHITE, WASH, TONE } from './pdf.js';
 
-const W = 595, H = 842, M = 40, CW = W - 2 * M, BOTTOM = H - 48;
-const m = c => Money.format(c);
+export { wrapText };
+const m = c => Money.format(c), R = W - M - 15, L = M + 15;
 const stamp = d => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const TONES = ['accent', 'card', 'inc', 'goal'];
 
-/** caneta do comprovante: mesma escrita do relatório, com rodapé e margens do Android */
+/** caneta do comprovante: mesma escrita do relatório, com cabeçalho e rodapé próprios */
 class SharedPen extends Pen {
-  constructor(o) { super(0, null, true); this.o = o; }
-  newPage() { this.finishPage(); this.pages++; this.ops = []; this.y = M; }
+  constructor(o, total, draw) { super(total, null, draw); this.o = o; }
+  newPage() {
+    this.finishPage(); this.pages++; this.ops = [];
+    const first = this.pages === 1, size = first ? 33 : 18;
+    if (first) this.ground('verde');
+    this.logo(M, 30, size);
+    this.text('Finan+', M + size * 1.28, first ? 52 : 43, first ? 15 : 10.5, INK, { bold: true });
+    this.text('Comprovante de despesa compartilhada', W - M, first ? 50 : 43, 10.5, SOFT, { align: 'right' });
+    this.y = first ? 78 : 62;
+  }
   finishPage() {
     if (this.pages === 0 || !this.ops) return;
-    this.text(`Gerado pelo Finan+${this.o.appVersion ? ' web ' + this.o.appVersion : ''} em ${stamp(this.o.now)} · página ${this.pages}`, M, H - 24, 8, MUTED);
+    this.text(`Gerado pelo Finan+${this.o.appVersion ? ' web ' + this.o.appVersion : ''} em ${stamp(this.o.now)}`, M, H - 24, 8.5, MUTED);
+    this.text(`Página ${this.pages} de ${this.total || this.pages}`, W - M, H - 24, 8.5, MUTED, { align: 'right' });
     this.out.push(this.ops.join('\n'));
     this.ops = null;
   }
-  /** garante [h] pontos livres na página (senão começa outra) */
-  need(h) { if (!this.ops || this.y + h > BOTTOM) this.newPage(); }
-  box(top, h, color) { this.rect(M, top, CW, h, color, 10); }
-  rule(at) { this.line(M, at, W - M, at, LINE, 0.8); }
 }
 
-/** quebra [s] em linhas de até [max] pontos (palavra maior que a linha fica sozinha) */
-export function wrapText(s, max, size, bold = false) {
-  const lines = [];
-  for (const para of String(s).split('\n')) {
-    let cur = '';
-    for (const word of para.split(' ')) {
-      const next = cur ? `${cur} ${word}` : word;
-      if (textWidth(next, size, bold) <= max || !cur) cur = next; else { lines.push(cur); cur = word; }
-    }
-    lines.push(cur);
-  }
-  return lines;
-}
+function heading(p, t, keep) { p.need(34 + keep); p.y += 10; p.text(t, M + 3, p.y + 14, 15.5, INK, { bold: true }); p.y += 24; }
 
 function layout(p, e) {
-  const st = Shared.summary(e), payer = Shared.payer(e);
+  const st = Shared.summary(e), payer = Shared.payer(e), open = st.pending > 0;
   p.newPage();
 
-  // ---- título
-  p.text('COMPROVANTE DE DESPESA COMPARTILHADA', M, p.y + 10, 9, ACCENT, { bold: true });
-  p.y += 34;
-  for (const line of wrapText(e.name, CW, 22, true)) { p.text(line, M, p.y, 22, INK, { bold: true }); p.y += 26; }
-  p.text(`Data da despesa: ${brDate(e.date)}`, M, p.y, 11, MUTED);
+  // ---- nome e data
   p.y += 22;
+  for (const line of wrapText(e.name, CW - 6, 23, true)) { p.text(line, M + 3, p.y, 23, INK, { bold: true, maxW: CW - 6 }); p.y += 26; }
+  p.y -= 8;
+  p.text(`Data da despesa: ${brDate(e.date)}`, M + 3, p.y, 11, SOFT);
 
-  // ---- dados principais
-  const top = p.y, col = CW / 3;
-  p.box(top, 92, CARD);
-  const stat = (i, label, value) => {
-    const x = M + 14 + i * col;
-    p.text(label, x, top + 24, 9, MUTED);
-    p.text(value, x, top + 44, 15, INK, { bold: true, maxW: col - 20 });
-  };
-  stat(0, 'Valor total', m(e.total));
-  stat(1, 'Pago por', payer?.name ?? '—');
-  stat(2, 'Divisão', e.split === SPLIT.EQUAL ? `Igual (${e.people.length})` : 'Personalizada');
-  p.text(`Recebido: ${m(st.received)}`, M + 14, top + 72, 11, GREEN, { bold: true, maxW: col - 20 });
-  p.text(`Pendente: ${m(st.pending)}`, M + 14 + col, top + 72, 11, st.pending > 0 ? RED : GREEN, { bold: true, maxW: col - 20 });
-  p.text(`Situação: ${SHARED_STATE[st.state]}`, M + 14 + 2 * col, top + 72, 11, INK, { bold: true, maxW: col - 20 });
-  p.y = top + 92 + 24;
+  // ---- número grande: o que falta receber (ou o total, quando está quitada)
+  p.y += 31;
+  p.text(open ? 'Falta receber' : 'Total da despesa', M + 3, p.y, 12, INK, { bold: true });
+  p.y += 56;
+  p.giant(m(open ? st.pending : e.total), M + 2, p.y, CW - 6, INK);
+  p.y += 18;
+  p.bar(M + 3, p.y, CW - 6, 7.5, st.toReceive > 0 ? st.received * 100 / st.toReceive : 100, BAR_GREEN, null);
+  p.y += 24;
+  p.text(open ? `Já voltaram ${m(st.received)} de ${m(st.toReceive)} · ${SHARED_STATE[st.state]}` : 'Quitada: todo mundo já devolveu a sua parte.', M + 3, p.y, 11, SOFT, { maxW: CW - 6 });
+  p.y += 13;
+
+  const w = (CW - 16) / 3;
+  [['Valor total', m(e.total)], ['Pago por', payer?.name ?? '—'], ['Divisão', e.split === SPLIT.EQUAL ? `Igual, ${e.people.length} pessoas` : 'Personalizada']].forEach(([l, v], i) => {
+    const x = M + i * (w + 8);
+    p.veil(x, p.y, w, 50, 17);
+    p.text(l, x + 12, p.y + 19, 9.5, SOFT);
+    p.text(v, x + 12, p.y + 37, 13, INK, { bold: true, maxW: w - 24 });
+  });
+  p.y += 54;
 
   // ---- participantes
-  p.text('Participantes', M, p.y, 13, INK, { bold: true }); p.y += 16;
-  const cols = [M, M + 200, M + 290, M + 380, W - M];
-  const header = () => {
-    p.text('Nome', cols[0], p.y, 9, MUTED, { bold: true });
-    p.text('Parte', cols[2] - 8, p.y, 9, MUTED, { bold: true, align: 'right' });
-    p.text('Devolveu', cols[3] - 8, p.y, 9, MUTED, { bold: true, align: 'right' });
-    p.text('Falta', cols[4] - 92, p.y, 9, MUTED, { bold: true, align: 'right' });
-    p.text('Situação', cols[4], p.y, 9, MUTED, { bold: true, align: 'right' });
-    p.y += 6; p.rule(p.y); p.y += 14;
-  };
-  header();
-  for (const ps of st.people) {
-    if (p.y + 20 > BOTTOM) { p.newPage(); header(); }
-    p.text(ps.person.name + (ps.isPayer ? ' (pagou)' : ''), cols[0], p.y, 10.5, INK, { bold: ps.isPayer, maxW: cols[1] - cols[0] - 8 });
-    p.text(m(ps.person.share), cols[2] - 8, p.y, 10.5, INK, { align: 'right' });
-    p.text(ps.isPayer ? '—' : m(ps.paid), cols[3] - 8, p.y, 10.5, GREEN, { align: 'right' });
-    p.text(ps.isPayer ? '—' : m(ps.remaining), cols[4] - 92, p.y, 10.5, ps.remaining > 0 ? RED : INK, { align: 'right' });
-    const c = ps.state === 'PAID' ? GREEN : ps.state === 'PENDING' ? RED : MUTED;
-    p.text(PERSON_STATE[ps.state], cols[4], p.y, 9.5, c, { bold: true, align: 'right' });
-    p.y += 6; p.rule(p.y); p.y += 14;
-  }
-  p.y += 8;
+  heading(p, 'Participantes', 80);
+  const xs = [L, M + 230, M + 314, M + 398, R];
+  rowsPanel(p, st.people.length, 27, (i, y) => {
+    const ps = st.people[i], b = y + 17.5;
+    p.text(ps.person.name, xs[0], b, 10.5, INK, { bold: true, maxW: 140 });
+    p.text(m(ps.person.share), xs[1], b, 10.5, INK, { align: 'right' });
+    p.text(ps.isPayer ? '—' : m(ps.paid), xs[2], b, 10.5, ps.paid > 0 && !ps.isPayer ? GREEN : INK, { align: 'right' });
+    p.text(ps.isPayer ? '—' : m(ps.remaining), xs[3], b, 10.5, ps.remaining > 0 ? RED : INK, { bold: ps.remaining > 0, align: 'right' });
+    const [c, wash] = ps.state === 'PAID' ? [GREEN, WASH.inc] : ps.state === 'PENDING' ? [RED, WASH.exp] : [ACCENT, WASH.accent];
+    p.chip(PERSON_STATE[ps.state], xs[4], b, 9, c, wash);
+  }, { head: tableHead(p, [['Nome', xs[0]], ['Parte', xs[1], true], ['Devolveu', xs[2], true], ['Falta', xs[3], true], ['Situação', xs[4], true]]) });
 
   // ---- quem deve a quem
   const to = payer?.name ?? 'quem pagou';
-  const debtors = st.people.filter(x => x.remaining > 0);
-  p.need(30 + 16 * Math.max(1, debtors.length));
-  p.text('Quem deve e quanto', M, p.y, 13, INK, { bold: true }); p.y += 18;
-  if (!debtors.length) { p.text('Ninguém deve nada: a despesa está quitada.', M, p.y, 10.5, GREEN); p.y += 16; }
-  for (const d of debtors) { p.need(16); p.text(`${d.person.name} deve ${m(d.remaining)} a ${to}`, M, p.y, 10.5, INK, { maxW: CW }); p.y += 16; }
-  p.y += 6;
-  p.need(20);
-  p.text(`Total a receber: ${m(st.toReceive)}   ·   Recebido: ${m(st.received)}   ·   Pendente: ${m(st.pending)}`, M, p.y, 10.5, INK, { bold: true, maxW: CW });
-  p.y += 26;
+  const debtors = st.people.map((x, i) => [x, i]).filter(([x]) => x.remaining > 0);
+  heading(p, 'Quem deve e quanto', 55);
+  if (!debtors.length) {
+    p.rect(M, p.y, CW, 40, WASH.inc, 20);
+    p.text('Ninguém deve nada: a despesa está quitada.', L, p.y + 24, 10.5, GREEN, { bold: true }); p.y += 48;
+  }
+  pairs(p, debtors, 55, ([d, i], x, y, bw) => {
+    p.rect(x, y, bw, 55, WASH.exp, 20);
+    p.rect(x + 13, y + 14, 27, 27, WHITE, 13.5);
+    p.text([...d.person.name.trim()][0]?.toUpperCase() || '?', x + 26.5, y + 32, 12, TONE[TONES[i % TONES.length]], { bold: true, align: 'center' });
+    p.text(`${d.person.name} deve a ${to}`, x + 50, y + 22, 10.5, SOFT, { maxW: bw - 62 });
+    p.text(m(d.remaining), x + 50, y + 41, 15, INK, { bold: true, maxW: bw - 62 });
+  });
 
   // ---- pagamentos registrados
   if (e.payments.length) {
-    p.need(40);
-    p.text('Pagamentos registrados', M, p.y, 13, INK, { bold: true }); p.y += 18;
+    heading(p, 'Pagamentos registrados', 70);
     const list = [...e.payments].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-    for (const pay of list) {
-      p.need(16);
-      p.text(`${brDate(pay.date)}  ·  ${Shared.person(e, pay.personId)?.name ?? 'Participante'}`, M, p.y, 10.5, INK, { maxW: CW - 110 });
-      p.text(m(pay.value), W - M, p.y, 10.5, GREEN, { bold: true, align: 'right' });
-      p.y += 16;
-    }
-    p.y += 10;
+    rowsPanel(p, list.length, 25.5, (i, y) => {
+      const pay = list[i], b = y + 16.5;
+      p.text(Shared.person(e, pay.personId)?.name ?? 'Participante', L, b, 10.5, INK, { bold: true, maxW: 185 });
+      p.text(brDate(pay.date), M + 212, b, 10.5, MUTED);
+      p.text(m(pay.value), R, b, 10.5, GREEN, { bold: true, align: 'right' });
+    }, { head: tableHead(p, [['Quem', L], ['Data', M + 212], ['Valor', R, true]]) });
   }
 
   // ---- observação
   if (String(e.note ?? '').trim()) {
     p.need(40);
-    p.text('Observação', M, p.y, 13, INK, { bold: true }); p.y += 18;
-    for (const line of wrapText(e.note, CW, 10.5)) { p.need(15); p.text(line, M, p.y, 10.5, INK); p.y += 15; }
-    p.y += 10;
+    p.y += 6;
+    p.text('Observação', M + 3, p.y + 10, 11.5, INK, { bold: true }); p.y += 25;
+    for (const line of wrapText(e.note, CW - 6, 10.5)) { p.need(15); p.text(line, M + 3, p.y, 10.5, SOFT); p.y += 15; }
+    p.y += 6;
   }
-  if (e.receipt) { p.need(16); p.text('Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.', M, p.y, 9.5, MUTED); p.y += 16; }
+  if (e.receipt) { p.need(20); p.text('Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.', M + 3, p.y + 8, 9.5, MUTED); p.y += 16; }
 }
 
 /** Gera o comprovante. opt: { now (Date), appVersion }. Devolve { bytes: Uint8Array, pages }. */
 export function renderSharedPdf(e, opt = {}) {
-  const p = new SharedPen({ now: opt.now || new Date(), appVersion: opt.appVersion || '' });
-  layout(p, e);
-  p.finishPage();
-  const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${opt.appVersion || ''}`.trim(), now: opt.now || new Date() });
+  const o = { now: opt.now || new Date(), appVersion: opt.appVersion || '' };
+  const count = new SharedPen(o, 0, false);
+  layout(count, e); count.finishPage();
+  const p = new SharedPen(o, count.pages, true);
+  layout(p, e); p.finishPage();
+  const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${o.appVersion}`.trim(), now: o.now });
   return { bytes, pages: p.pages };
 }

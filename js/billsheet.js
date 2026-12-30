@@ -31,7 +31,7 @@ function chooseStep(st) {
     ${field('Ou cole o código do boleto ou o Pix copia e cola', `<textarea name="code" rows="2" maxlength="600" autocomplete="off" spellcheck="false"></textarea>`)}
     <div class="sheetActions single">${btn('Ler código', { submit: true })}</div>
     ${privacy()}</form>`;
-  const d = openSheet({ title: 'Ler fatura ou boleto', subtitle: 'O valor e o vencimento saem do PDF ou do código. Você confere antes de salvar.', body });
+  const d = openSheet({ ground: 'gray', title: 'Ler fatura ou boleto', subtitle: 'O valor e o vencimento saem do PDF ou do código. Você confere antes de salvar.', body });
   const f = d.querySelector('#billForm');
   if (f.cardId) f.cardId.onchange = () => { st.cardId = f.cardId.value; st.vaultFailed = false; };
   d.querySelector('[data-act="pick"]').onclick = async () => {
@@ -51,7 +51,7 @@ function chooseStep(st) {
 }
 
 function busySheet() {
-  openSheet({ title: 'Ler fatura ou boleto', body: `<p class="billBusy" role="status"><span class="spinner" aria-hidden="true"></span>Lendo a fatura…</p>` });
+  openSheet({ ground: 'gray', title: 'Ler fatura ou boleto', body: `<p class="billBusy" role="status"><span class="spinner" aria-hidden="true"></span>Lendo a fatura…</p>` });
 }
 
 async function openPdf(st, password, fromVault) {
@@ -95,7 +95,7 @@ function passwordStep(st, error) {
     <p class="formError" role="alert"${error ? '' : ' hidden'}>${esc(error || '')}</p>
     ${remember ? check('remember', `Lembrar a senha para ${c.name}`, !!st.remember, { sub: 'Fica cifrada só neste aparelho e não vai para o backup. Para esquecer, desmarque aqui ou use “Esquecer senha” no cartão.' }) : ''}
     <div class="sheetActions">${btn('Voltar', { act: 'back' })}${btn('Abrir', { submit: true, cls: 'primary' })}</div></form>`;
-  const d = openSheet({ title: 'Ler fatura ou boleto', body });
+  const d = openSheet({ ground: 'gray', title: 'Ler fatura ou boleto', body });
   const f = d.querySelector('#pwForm');
   setTimeout(() => f.pw.focus(), 0);
   d.querySelector('[data-act="back"]').onclick = () => { st.bytes = null; chooseStep(st); };
@@ -134,7 +134,7 @@ function resultStep(st, info) {
       <p class="billFrom" id="pendHint"></p>
       <div class="sheetActions">${btn('Ler outra', { act: 'again' })}${btn('Salvar como conta a pagar', { submit: true, cls: 'primary', id: 'saveBill' })}</div>`}
     </form>`;
-  const d = openSheet({ title: 'Ler fatura ou boleto', subtitle: 'Confira e ajuste antes de salvar.', body });
+  const d = openSheet({ ground: 'gray', title: 'Ler fatura ou boleto', subtitle: 'Confira e ajuste antes de salvar.', body });
   const f = d.querySelector('#billRes');
 
   if (c) {

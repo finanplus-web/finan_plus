@@ -84,12 +84,13 @@ export function closeDialogs() {
 let sheetOnClose = null;
 /**
  * Abre a folha (celular: de baixo para cima; computador: janela central).
- * o: { title, subtitle, body (HTML), wide, onMount(el), onClose() }
+ * o: { title, subtitle, body (HTML), wide, ground (assunto: blue, green, red, card, goal, gray), onMount(el), onClose() }
  */
 export function openSheet(o) {
   const phantom = blocked(); // bloqueado: monta numa folha solta, que nunca aparece (o código do editor roda sem efeito)
   const d = phantom ? document.createElement('dialog') : $('#sheet');
   if (d.open) { sheetOnClose = null; d.close(); }
+  d.dataset.ground = o.ground || 'base'; // cor do fundo da folha, pelo assunto
   d.className = 'sheet' + (o.wide ? ' wide' : '') + (o.cls ? ' ' + o.cls : '');
   // o.raw: o corpo já traz o próprio cabeçalho (tela cheia do lançamento); o.back: "‹ tela anterior" no topo
   d.innerHTML = o.raw ? o.body : `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
@@ -133,7 +134,7 @@ export const why = (text) => `<details class="why"><summary>${icon('help', 16)}<
 
 // ------------------------------------------------------------------ componentes do redesign (Android 1.11; REDESIGN-COERENCIA.md)
 /** "‹ Meu dinheiro": seta + nome da tela anterior, sem fundo */
-export const backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ''}${o.id ? ` id="${o.id}"` : ''}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('') : ''} aria-label="Voltar para ${attr(label)}">${icon('chevron-left', 20)}<span>${esc(label)}</span></button>`;
+export const backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ''}${o.id ? ` id="${o.id}"` : ''}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('') : ''} aria-label="Voltar para ${attr(label)}">${icon('chevron-left', 22)}<span>${esc(label)}</span></button>`;
 
 /** 2–3 opções lado a lado (role=radiogroup); [name] fica em data-seg; o valor escolhido tem aria-checked */
 export const segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? ' ' + o.cls : ''}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ''}>${options.map(([v, l, ic]) =>
@@ -178,8 +179,54 @@ export function bindStepper(root, name, fmt, onChange) {
 /** ação destrutiva discreta: texto em vermelho (a confirmação fica com quem trata o clique) */
 export const dangerText = (label, o = {}) => `<button type="button" class="dangerText"${o.act ? ` data-act="${o.act}"` : ''}${o.id ? ` id="${o.id}"` : ''}>${esc(label)}</button>`;
 
-/** quadrado arredondado com o ícone na cor do tom: exp (vermelho), inc (verde), goal (âmbar), card (lilás), neutral, accent */
-export const toneTile = (ic, tone = 'accent', size = 42) => `<span class="toneTile t-${tone}" style="--ts:${size}px" aria-hidden="true">${icon(ic, Math.round(size * 0.5), 'duo')}</span>`;
+/** bolinha com o ícone cheio na cor do tom e fundo suave: exp (vermelho), inc (verde), goal (âmbar), card (lilás), neutral, accent */
+export const toneTile = (ic, tone = 'accent', size = 40) => `<span class="toneTile t-${tone}" style="--ts:${size}px" aria-hidden="true">${icon(ic, Math.round(size * 0.5), 'fill')}</span>`;
+
+// ------------------------------------------------------------------ visual "Saldo gigante" (docs/design/SALDO-GIGANTE.md)
+const dataAttrs = (o = {}) => Object.entries(o).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('');
+/**
+ * O número que responde à tela, solto no fundo colorido. [value] já vem formatado (money()); a letra encolhe quando o
+ * valor é longo (--len). o: { support (HTML), center, cls (cor), side (HTML à direita do rótulo) }
+ */
+export const giant = (label, value, o = {}) => `<div class="giant${o.center ? ' center' : ''}">
+  <div class="giantTop"><span class="giantLabel">${esc(label)}</span>${o.side ?? ''}</div>
+  <b class="giantNum num${o.cls ? ' ' + o.cls : ''}" style="--len:${Math.max(8, [...String(value)].length)}">${esc(value)}</b>
+  ${o.support ? `<div class="giantSup">${o.support}</div>` : ''}</div>`;
+/** bloco translúcido com ícone, rótulo e valor; com o.act vira botão */
+export const stat = (ic, tone, label, value, o = {}) => {
+  const tag = o.act ? 'button' : 'div';
+  return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ''} class="stat">${`<span class="statIc t-${tone}" aria-hidden="true">${icon(ic, 20)}</span>`}
+    <span class="statTxt"><small>${esc(label)}</small><b class="num${o.cls ? ' ' + o.cls : ''}">${esc(value)}</b></span></${tag}>`;
+};
+/** dois por linha; o que sobra ocupa a linha toda */
+export const statGrid = (cells, cls = '') => { const c = cells.filter(Boolean); return c.length ? `<div class="statGrid${cls ? ' ' + cls : ''}">${c.join('')}</div>` : ''; };
+/** anel de progresso com o ícone no meio; [pct] de 0 a 100 */
+export const ring = (pct, ic, tone, size = 52) => {
+  const p = Math.max(0, Math.min(100, pct));
+  return `<span class="ring t-${tone}" style="--ts:${size}px" aria-hidden="true"><svg viewBox="0 0 52 52" focusable="false"><circle cx="26" cy="26" r="22.5"/>${p > 0 ? `<circle class="on" cx="26" cy="26" r="22.5" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg>${icon(ic, Math.round(size * 0.4), 'fill')}</span>`;
+};
+/**
+ * Bloco colorido de um assunto. o: { icon, tone, label, value, sub, pct (0 a 100: vira anel), hide (esconde a
+ * porcentagem), over (passou: vermelho), act, data, cls, aria }
+ */
+export const tile = o => {
+  const tag = o.act ? 'button' : 'div', has = o.pct != null;
+  return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ''} class="tile2 w-${o.tone}${o.cls ? ' ' + o.cls : ''}"${o.aria ? ` aria-label="${attr(o.aria)}"` : ''}>
+    <span class="tileTop">${has ? ring(o.hide ? 0 : o.pct, o.icon, o.tone) : `<span class="tileDot t-${o.tone}" aria-hidden="true">${icon(o.icon, 20, 'fill')}</span>`}${has && !o.hide ? `<b class="tilePct num">${Math.round(o.pct)}%</b>` : ''}</span>
+    <span class="tileTxt"><small>${esc(o.label)}</small>${o.value != null ? `<b class="num${o.valueCls ? ' ' + o.valueCls : ''}">${esc(o.value)}</b>` : ''}${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span></${tag}>`;
+};
+export const tileGrid = tiles => `<div class="tileGrid">${tiles.filter(Boolean).join('')}</div>`;
+/** linha de painel: { icon, tone, title, sub, right (HTML), chevron, act, data, cls, aria } */
+export const panelRow = o => {
+  const tag = o.act ? 'button' : 'div';
+  return `<${tag}${o.act ? ` type="button" data-act="${o.act}"${dataAttrs(o.data)}` : ''} class="pRow${o.cls ? ' ' + o.cls : ''}"${o.aria ? ` aria-label="${attr(o.aria)}"` : ''}>${o.icon ? toneTile(o.icon, o.tone || 'accent', 40) : ''}
+    <span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.right ?? ''}${o.chevron ? icon('chevron-right', 18, 'chev') : ''}</${tag}>`;
+};
+export const panel = (rows, o = {}) => `<section class="panel${o.cls ? ' ' + o.cls : ''}"${o.label ? ` aria-label="${attr(o.label)}"` : ''}>${o.title ? `<div class="panelHead"><h3>${esc(o.title)}</h3>${o.action ?? ''}</div>` : ''}${Array.isArray(rows) ? rows.filter(Boolean).join('') : rows}</section>`;
+/** cabeçalho de tela: título grande, linha de apoio e a pílula com os botões de ícone */
+export const screenHead = (id, title, sub = '', pill = '') => `<div class="screenHead"><div><h2 id="${id}" class="screenTitle" tabindex="-1">${esc(title)}</h2>${sub ? `<p class="screenSub">${sub}</p>` : ''}</div>${pill}</div>`;
+/** botões de ícone numa pílula só: [[act, ícone, nome, data?, classe?]] */
+export const topPill = (items, id = '') => `<div class="topPill"${id ? ` id="${id}"` : ''}>${items.filter(Boolean).map(([act, ic, label, data, cls]) => `<button type="button" data-act="${act}"${dataAttrs(data)}${cls ? ` class="${cls}"` : ''} aria-label="${attr(label)}">${icon(ic, 22)}</button>`).join('')}</div>`;
 
 /**
  * Seletor em folha (no lugar do <select> nativo): botão com o valor e um campo escondido [name] (que recebe
@@ -235,6 +282,7 @@ export function pickOption(o) {
   if (blocked()) return Promise.resolve(null);
   closePicker();
   const d = $('#picker');
+  d.dataset.ground = $('#sheet')?.open ? $('#sheet').dataset.ground : document.body.dataset.ground || 'base';
   const withSearch = o.search ?? o.options.length > 7;
   d.innerHTML = `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
     <div class="dialogHead"><div><h3 id="pickerTitle">${esc(o.title)}</h3></div><button type="button" class="icon closeX" data-close aria-label="Fechar">${icon('close', 20)}</button></div>

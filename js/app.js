@@ -86,10 +86,11 @@ async function persist() {
 }
 
 // ================================================================== tema
+// cor da barra do sistema: o alto do fundo de cada tema
 const THEME_COLORS = {
-  light: '#d9e5ff', dark: '#0f1524', oledGray: '#181a1f',
-  lavanda: '#f5f4fc', salvia: '#f3f7f3', pessego: '#fcf7f3', ceu: '#f3f7fb',
-  lavandaOled: '#000000', salviaOled: '#000000', pessegoOled: '#000000', ceuOled: '#000000',
+  light: '#b9ccff', dark: '#1e3473', oledGray: '#1e3473',
+  lavanda: '#bfc3f3', salvia: '#b7dcc3', pessego: '#f6cdb6', ceu: '#bbd8ee',
+  lavandaOled: '#2b2e66', salviaOled: '#1f4a31', pessegoOled: '#54301e', ceuOled: '#1d4058',
 };
 const darkMq = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(theme) {
@@ -99,7 +100,7 @@ function applyTheme(theme) {
   const root = document.documentElement;
   if (PASTEL_BASE[eff]) { root.dataset.theme = PASTEL_BASE[eff]; root.dataset.palette = eff; }
   else { root.dataset.theme = eff; delete root.dataset.palette; }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEME_COLORS[eff] || '#d9e5ff');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', THEME_COLORS[eff] || '#b9ccff');
   if (ctx.device && ctx.device.themeCache !== theme) updateDevice({ themeCache: theme });
 }
 darkMq.addEventListener?.('change', () => ctx.state && applyTheme(ctx.state.theme));
@@ -188,6 +189,12 @@ ctx.openMoves = (q = '', from = '', to = '', kind = '', st = '') => {
 // ================================================================== desenho
 /** efeito vidro (Ajustes › Aparência): cartões translúcidos e brilhos suaves no fundo, em qualquer tema */
 const applyGlass = () => document.documentElement.classList.toggle('glassy', !!ctx.device?.glass);
+/** fundo de cada tela, na cor do assunto (docs/design/SALDO-GIGANTE.md) */
+const GROUNDS = {
+  moves: 'blue', reports: 'green', money: { '': 'blue', contas: 'blue', limites: 'blue', dividas: 'red', metas: 'goal', categorias: 'base' },
+  prefs: { '': 'base', aparencia: 'card', recursos: 'blue', avisos: 'goal', saldo: 'blue', assistente: 'card', recorrencias: 'green', privacidade: 'green', dados: 'goal', apoiar: 'red', sobre: 'base' },
+};
+function groundOf(view, page) { const g = GROUNDS[view]; return typeof g === 'string' ? g : g?.[page?.[view] || ''] ?? 'base'; }
 function render() {
   if (!ctx.state || ctx.locked || ctx.problem) return;
   applyTheme(ctx.state.theme);
@@ -197,6 +204,7 @@ function render() {
   const keep = act && act.dataset ? { act: act.dataset.act, id: act.dataset.id, view: act.dataset.view, el: act.id } : null;
   document.body.classList.toggle('privacy', !!ctx.state.privacy);
   document.body.dataset.view = ctx.view;
+  document.body.dataset.ground = groundOf(ctx.view, ctx.page);
   $('#sideNav').innerHTML = S.sideNavHtml();
   $('#sideFoot').innerHTML = S.sideFootHtml();
   $('#topbar').innerHTML = S.topbarHtml();
@@ -297,6 +305,8 @@ async function onSwitch(i) {
     }
   }
 }
+
+function goSearch() { ctx.moves.searchOpen = true; ctx.movesView = 'list'; ctx.go('moves', { focus: 'search' }); }
 
 // ================================================================== ações (data-act)
 const ACTIONS = {
@@ -408,7 +418,11 @@ const ACTIONS = {
   'notify-now': () => checkNotifications(true),
   'rename-cat': el => E.renameCategory(el.dataset.kind, el.dataset.cat),
   'delete-cat': el => E.deleteCategory(el.dataset.kind, el.dataset.cat),
-  search: () => ctx.go('moves', { focus: 'search' }),
+  search: () => goSearch(),
+  // busca recolhível no celular: o texto fica nos filtros; tocar de novo só recolhe o campo quando está vazio
+  'moves-search': () => { ctx.moves.searchOpen = !ctx.moves.searchOpen; render(); if (ctx.moves.searchOpen) $('#q')?.focus(); },
+  'moves-search-clear': () => { ctx.moves.q = ''; ctx.moves.searchOpen = false; ctx.moves.limit = 300; render(); if (ctx.cols > 1) $('#q')?.focus(); },
+  'open-calendar': () => { ctx.movesView = 'calendar'; ctx.go('moves'); },
   menu: () => { const m = $('#menu'); m.hidden = !m.hidden; if (!m.hidden) m.querySelector('button')?.focus(); },
   shortcuts: () => E.shortcutsDialog(),
   whatsnew: () => E.whatsNew(),
@@ -543,7 +557,7 @@ document.addEventListener('keydown', e => {
 });
 function runShortcut(k, shift, e) {
   const map = {
-    n: () => E.txEditor(shift ? 'income' : 'expense'), m: () => E.goalEditor(), f: () => ctx.go('moves', { focus: 'search' }),
+    n: () => E.txEditor(shift ? 'income' : 'expense'), m: () => E.goalEditor(), f: () => goSearch(),
     k: () => ctx.go('assist', { focus: 'ask' }), h: () => ACTIONS['toggle-privacy'](), l: () => ctx.device.pinHash && lockNow(),
     p: () => E.pdfDialog(), e: () => E.exportCsv(), s: () => E.exportBackup(), o: () => E.restoreBackup(),
     '1': () => ctx.go('home'), '2': () => ctx.go('moves'), '3': () => ctx.go('money'), '4': () => ctx.go('reports'), '5': () => ctx.go('assist'), '6': () => ctx.go('prefs'),
@@ -572,9 +586,9 @@ function showLock() {
   const el = $('#lock');
   $('#shell').inert = true;
   el.hidden = false;
-  el.innerHTML = `<div class="lockBox glass" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  el.innerHTML = `<div class="lockBox" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
     <img src="icons/icon-192.png" alt="" width="64" height="64">
-    <h2 id="lockTitle">Finan+</h2><p class="muted">Digite seu PIN para entrar.</p>
+    <h2 id="lockTitle">Finan+</h2><p>Digite seu PIN para entrar.</p>
     <form id="lockForm" novalidate><input id="pinIn" type="password" inputmode="none" autocomplete="off" maxlength="8" aria-label="PIN" placeholder="PIN">
     <div class="pinDots" aria-hidden="true">${'<i></i>'.repeat(8)}</div>
     <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join('')}
@@ -641,7 +655,7 @@ function showProblem(message) {
   $('#shell').inert = true;
   const el = $('#problem');
   el.hidden = false;
-  el.innerHTML = `<div class="lockBox glass wideBox" role="alertdialog" aria-modal="true" aria-labelledby="pbTitle">
+  el.innerHTML = `<div class="lockBox wideBox" role="alertdialog" aria-modal="true" aria-labelledby="pbTitle">
     ${icon('warning', 40, 'red')}<h2 id="pbTitle">Não foi possível abrir seus dados</h2>
     <p>${esc(message)}</p><p class="muted small">Nada foi apagado nem sobrescrito. Isso pode acontecer se os dados do site foram limpos parcialmente pelo navegador.</p>
     <div class="btnCol"><button type="button" class="btn soft" id="pbSave">${icon('download', 18)}<span>Guardar os dados ilegíveis (arquivo)</span></button>
@@ -851,7 +865,7 @@ async function openRemote(message = '') {
 function pairFlowRetry(msg) {
   return new Promise(res => {
     const el = $('#lock'); el.hidden = false;
-    el.innerHTML = `<div class="lockBox glass pairBox" role="alertdialog" aria-modal="true" aria-labelledby="offTitle">${icon('warning', 40, 'red')}
+    el.innerHTML = `<div class="lockBox pairBox" role="alertdialog" aria-modal="true" aria-labelledby="offTitle">${icon('warning', 40, 'red')}
       <h2 id="offTitle">Sem conexão com o celular</h2><p class="muted">${esc(msg)}</p>
       <button type="button" class="btn primary" id="retryBtn">Tentar de novo</button></div>`;
     $('#retryBtn').onclick = () => { el.hidden = true; el.innerHTML = ''; res(); };

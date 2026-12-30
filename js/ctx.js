@@ -74,3 +74,28 @@ export function categoryIcon(cat) {
 }
 /** ícone para mostrar (o genérico "more-horiz" quando a categoria não tem um) */
 export const catIcon = cat => categoryIcon(cat) ?? 'more-horiz';
+
+/** tom de cada categoria nas listas (o mesmo mapa do app Android, AppIcon.kt categoryTone) */
+const ICON_TONES = {
+  flag: 'goal', 'credit-card': 'card', school: 'card', spa: 'card', pets: 'card',
+  'directions-car': 'goal', 'local-gas-station': 'goal', restaurant: 'goal', work: 'goal', checkroom: 'goal',
+  favorite: 'exp', redeem: 'exp', 'account-balance': 'exp', 'receipt-long': 'exp',
+  'sports-esports': 'inc', theaters: 'inc', subscriptions: 'inc', payments: 'inc', 'trending-up': 'inc', savings: 'inc', 'fitness-center': 'inc',
+  home: 'accent', 'shopping-cart': 'accent', 'shopping-bag': 'accent', 'attach-money': 'accent', 'more-horiz': 'neutral',
+};
+const TONES = ['accent', 'inc', 'goal', 'card', 'exp'];
+const hash = t => [...t].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0);
+export const catTone = cat => { const ic = categoryIcon(cat); return ic ? ICON_TONES[ic] ?? 'accent' : TONES[Math.abs(hash(Text.fold(String(cat ?? '')))) % 5]; };
+
+/** cor da barra de cada categoria em "Para onde foi": pelo ícone; se já estiver em uso na lista, a próxima livre */
+const BAR_BY_ICON = { home: 0, 'shopping-cart': 1, restaurant: 1, school: 2, 'sports-esports': 3, theaters: 3, favorite: 4, subscriptions: 5, 'directions-car': 6 };
+export function catColors(names) {
+  const used = new Set(), out = new Map();
+  for (const n of [...names].sort()) {
+    const want = BAR_BY_ICON[categoryIcon(n)] ?? Math.abs(hash(n)) % 10;
+    let k = want;
+    for (let i = 0; i < 10 && used.has(k); i++) k = (want + i) % 10;
+    used.add(k); out.set(n, `var(--cat${k})`);
+  }
+  return out;
+}

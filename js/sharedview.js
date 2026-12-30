@@ -16,7 +16,7 @@ import { MonthCalendar } from './calendar.js';
 import { renderSharedPdf } from './sharedpdf.js';
 import { sharedImageBlob, shareText } from './sharedimage.js';
 import { icon } from './icons.js';
-import { esc, attr, openSheet, closeSheet, notice, ask, toast, field, input, moneyInput, select, btn, backLink, dangerText, selectField } from './ui.js';
+import { esc, attr, openSheet, closeSheet, notice, ask, toast, field, input, moneyInput, select, btn, dangerText, selectField, toneTile, giant } from './ui.js';
 import { ctx, money, hidden, APP_VERSION } from './ctx.js';
 
 /** "Eu" e "Você" são a própria pessoa: o texto fala com "você" (nunca "pago por Eu") */
@@ -54,7 +54,7 @@ const sheetTitle = (d, title, sub) => {
 const LF = { query: '', from: '', to: '', person: '', state: null, more: false };
 
 export function sharedListSheet() {
-  const d = openSheet({ title: 'Despesas compartilhadas', subtitle: 'Divida uma despesa e acompanhe quem já devolveu a parte dela.', body: listBody(), wide: false });
+  const d = openSheet({ title: 'Despesas compartilhadas', subtitle: 'Divida uma despesa e acompanhe quem já devolveu a parte dela.', ground: 'green', body: listBody(), wide: false });
   bindList(d);
 }
 
@@ -68,25 +68,24 @@ function listBody() {
     <div id="shMoreBox"${LF.more ? '' : ' hidden'}>
       <div class="row2">${field('De', input('shFrom', LF.from, { type: 'date' }))}${field('Até', input('shTo', LF.to, { type: 'date' }))}</div>
       ${field('Participante', select('shPerson', [['', 'Todos'], ...Shared.peopleNames(all).map(n => [n, n])], LF.person))}</div>` : '';
-  return `<div class="sharedTotals glass"><div><small>A receber</small><b class="${pending > 0 ? 'red' : ''}">${money(pending)}</b></div>
-      <div><small>Já recebido</small><b class="green">${money(received)}</b></div></div>
+  return `${giant('A receber', money(pending), { support: `${money(received)} já recebidos` })}
     ${btn('Nova despesa compartilhada', { act: 'sh-new', cls: 'primary wide', icon: 'add', iconSize: 18 })}
     ${filters}<div id="shList" class="list sharedList" aria-live="polite">${listRows()}</div>`;
 }
 
 function listRows() {
   const all = list();
-  if (!all.length) return `<div class="empty glass"><b>Nenhuma despesa compartilhada ainda</b><span>Registre o mercado, o aluguel da casa de praia ou a conta do restaurante, diga quem pagou e o Finan+ calcula quanto cada pessoa deve devolver.</span></div>`;
+  if (!all.length) return `<div class="empty panel"><b>Nenhuma despesa compartilhada ainda</b><span>Registre o mercado, o aluguel da casa de praia ou a conta do restaurante, diga quem pagou e o Finan+ calcula quanto cada pessoa deve devolver.</span></div>`;
   const rows = Shared.filter(all, { query: LF.query, from: LF.from || null, to: LF.to || null, person: LF.person, state: LF.state });
-  if (!rows.length) return '<p class="muted">Nenhuma despesa encontrada com esses filtros.</p>';
-  return rows.map(e => {
+  if (!rows.length) return '<p class="panel pad muted">Nenhuma despesa encontrada com esses filtros.</p>';
+  return `<div class="panel txPanel">${rows.map(e => {
     const st = Shared.summary(e);
     return `<button type="button" class="tx sharedRow" data-sh="${attr(e.id)}" aria-label="${attr(`${e.name}, ${money(e.total)}, ${SHARED_STATE[st.state]}`)}">
-      <span class="badge" aria-hidden="true">${icon('group', 20)}</span>
+      ${toneTile('group', st.state === 'SETTLED' ? 'inc' : 'goal', 40)}
       <span class="meta"><b>${esc(e.name)}</b><small>${esc(`${brDate(e.date)} · ${paidBy(e)} · ${e.people.length} pessoas`)}</small>
         <small class="${stateCls(st.state)} txStatus">${esc(SHARED_STATE[st.state] + (st.pending > 0 ? ` · falta ${money(st.pending)}` : ''))}</small></span>
-      <span class="amount">${money(e.total)}</span></button>`;
-  }).join('');
+      <span class="amount num">${money(e.total)}</span></button>`;
+  }).join('')}</div>`;
 }
 
 function bindList(d) {
@@ -137,7 +136,7 @@ export function sharedEditor(id = null) {
         ? 'Esta despesa tem uma nota ou comprovante anexado no Finan+ Android. Ele continua lá; no navegador não dá para abrir nem trocar o anexo.'
         : 'No Finan+ web não dá para anexar a nota fiscal ou o comprovante: o arquivo ficaria fora da criptografia dos dados. Para anexar, use o Finan+ Android.'}</span></p></div>
     <div class="sheetActions">${old ? btn('Excluir despesa', { act: 'sheet-delete', cls: 'danger' }) : ''}${btn(old ? 'Salvar alterações' : 'Salvar despesa', { submit: true, cls: 'primary' })}</div></form>`;
-  const d = openSheet({ title: old ? 'Editar despesa' : 'Nova despesa compartilhada', subtitle: 'Quem pagou, quem divide e quanto cada um deve.', body });
+  const d = openSheet({ title: old ? 'Editar despesa' : 'Nova despesa compartilhada', subtitle: 'Quem pagou, quem divide e quanto cada um deve.', ground: 'green', body });
   const f = d.querySelector('#shForm'), rowsBox = d.querySelector('#shRows'), payerBox = d.querySelector('#shPayerWrap'), hint = d.querySelector('#shHint');
 
   const equal = () => { const t = Money.parse(f.total.value); return st.split === SPLIT.EQUAL && t != null && t > 0 ? Shared.equalShares(t, st.rows.length) : []; };
@@ -216,7 +215,7 @@ async function confirmDelete(e) {
 export function sharedDetail(id) {
   const e = find(id);
   if (!e) return notice('Despesa não encontrada', 'Ela pode ter sido excluída.');
-  const d = openSheet({ title: e.name, subtitle: detailSub(e), body: detailBody(e), back: { label: 'Despesas compartilhadas', onClick: () => sharedListSheet() } });
+  const d = openSheet({ title: e.name, subtitle: detailSub(e), ground: 'green', body: detailBody(e), back: { label: 'Despesas compartilhadas', onClick: () => sharedListSheet() } });
   bindDetail(d, id);
 }
 
@@ -230,9 +229,8 @@ function detailBody(e) {
   const me = st.people.find(x => isMe(x.person.name));
   const debtors = st.people.filter(x => !x.isPayer && x.remaining > 0).length;
   const frac = st.toReceive > 0 ? Math.min(100, st.received * 100 / st.toReceive) : 0;
-  const summary = `<section class="glass sharedSum" aria-label="Resumo da despesa">
-    <div class="sharedSumTop"><div><small>${st.pending > 0 ? 'Falta receber' : 'Tudo recebido'}</small><b class="big ${st.pending > 0 ? 'warnTxt' : 'green'}">${money(st.pending)}</b></div>
-      <div class="right"><small>Total</small><b>${money(e.total)}</b></div></div>
+  const summary = `<section class="sharedSum" aria-label="Resumo da despesa">
+    ${giant(st.pending > 0 ? 'Falta receber' : 'Tudo recebido', money(st.pending), { side: `<small>Total <b class="num">${money(e.total)}</b></small>` })}
     ${st.toReceive > 0 ? `<div class="bar2 sharedBar${hidden() ? ' sensitive' : ''}" role="progressbar" aria-label="Recebido" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(frac)}"><i style="width:${frac}%"></i></div>` : ''}
     <div class="sharedSumFoot"><small>${esc(me ? `Sua parte · ${money(me.person.share)}` : SHARED_STATE[st.state])}</small><small>${esc(debtors === 0 ? 'Ninguém deve' : Words.count(debtors, 'pessoa deve', 'pessoas devem'))}</small></div></section>`;
 
@@ -250,18 +248,18 @@ function detailBody(e) {
 
   const pays = [...e.payments].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0).map(p => {
     const who = Shared.person(e, p.personId)?.name ?? 'Participante';
-    return `<div class="sharedPay"><span class="meta"><b>${esc(isMe(who) ? 'Você' : who)}</b><small>${brDate(p.date)}</small></span><b class="green">${money(p.value)}</b>
+    return `<div class="sharedPay"><span class="meta"><b>${esc(isMe(who) ? 'Você' : who)}</b><small>${brDate(p.date)}</small></span><b class="green num">${money(p.value)}</b>
       <button type="button" class="btn icon tiny" data-delpay="${attr(p.id)}" aria-label="${attr(`Excluir pagamento de ${who}`)}">${icon('delete', 20)}</button></div>`;
   }).join('');
 
-  const note = String(e.note ?? '').trim() || e.receipt ? `<section class="glass sharedBox">${String(e.note ?? '').trim() ? `<h4 class="formHead">Observação</h4><p class="pre">${esc(e.note)}</p>` : ''}
+  const note = String(e.note ?? '').trim() || e.receipt ? `<section class="panel sharedBox">${String(e.note ?? '').trim() ? `<h4 class="formHead">Observação</h4><p class="pre">${esc(e.note)}</p>` : ''}
     ${e.receipt ? `<p class="infoBox">${icon('attach-file', 18)}<span>Há uma nota ou comprovante anexado a esta despesa no Finan+ Android. O arquivo fica só no celular, criptografado.</span></p>` : ''}</section>` : '';
 
   return `${summary}
-    <h4 class="subhead">Quem participa</h4><section class="glass sharedPeople">${people}</section>
-    ${pays ? `<h4 class="subhead">Pagamentos registrados</h4><section class="glass sharedBox">${pays}</section>` : ''}
+    <h4 class="subhead">Quem participa</h4><section class="panel sharedPeople">${people}</section>
+    ${pays ? `<h4 class="subhead">Pagamentos registrados</h4><section class="panel sharedBox">${pays}</section>` : ''}
     ${note}
-    <h4 class="subhead">Cobrar</h4><section class="glass sharedBox">
+    <h4 class="subhead">Cobrar</h4><section class="panel sharedBox">
       <p class="muted small">Envie a parte de cada pessoa e o que falta. Os valores aparecem mesmo com “Ocultar valores” ligado.</p>
       <div class="btnGrid">${btn('Imagem', { id: 'shImg', icon: 'share', iconSize: 18, label: 'Compartilhar como imagem' })}${btn('PDF', { id: 'shPdf', icon: 'receipt-long', iconSize: 18, label: 'Comprovante em PDF' })}</div>
       <small class="muted">Sem a opção de compartilhar do aparelho, o arquivo é baixado na pasta de downloads do navegador.</small></section>

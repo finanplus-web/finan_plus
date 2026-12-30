@@ -6,23 +6,23 @@
 // Ver apresentação. Só apresenta: não pede dados nem permissões. Pular, Continuar, Começar e
 // "Já tenho um backup" (abre Ajustes › Dados para restaurar). Setas do teclado e deslizar trocam de página.
 import { icon } from './icons.js';
-import { esc } from './ui.js';
+import { esc, toneTile } from './ui.js';
 
 export const PAGES = [
-  { icon: 'account-balance-wallet', eyebrow: 'Bem-vindo', title: 'Seu dinheiro, sem complicação.',
+  { ground: 'base', icon: 'account-balance-wallet', eyebrow: 'Bem-vindo', title: 'Seu dinheiro, sem complicação.',
     lead: 'O Finan+ mostra quanto você tem, quanto vai pagar e quanto vai sobrar no mês.',
     points: [['add', 'Registre receitas e despesas em poucos toques'], ['bar-chart', 'Veja o saldo de hoje e o previsto até o fim do mês'],
       ['calendar-month', 'Acompanhe vencimentos na lista ou no calendário'], ['tune', 'Veja cada mês isolado ou com o saldo acumulado dos meses anteriores']] },
-  { icon: 'credit-card', eyebrow: 'Contas e cartões', title: 'Tudo num lugar só.',
+  { ground: 'card', icon: 'credit-card', eyebrow: 'Contas e cartões', title: 'Tudo num lugar só.',
     lead: 'Contas, dinheiro e cartões de crédito juntos, com as faturas organizadas.',
     points: [['account-balance', 'Várias contas, cada uma com seu saldo'], ['credit-card', 'Cartões com fatura, limite, parcelas e vencimento'],
       ['receipt-long', 'Leia uma fatura ou boleto em PDF para preencher o lançamento'], ['repeat', 'Salário, aluguel e assinaturas como recorrências']] },
-  { icon: 'flag', eyebrow: 'Planejamento', title: 'Saiba para onde vai o dinheiro.',
+  { ground: 'goal', icon: 'flag', eyebrow: 'Planejamento', title: 'Saiba para onde vai o dinheiro.',
     lead: 'Resumos claros e ferramentas para decidir com calma.',
     points: [['pie-chart', 'Resumo do mês por categoria, com relatório em PDF'], ['track-changes', 'Limites por categoria, com aviso antes de passar'],
       ['flag', 'Metas para guardar dinheiro com prazo'], ['group', 'Despesas compartilhadas: divida com amigos e família e veja quem já pagou'],
       ['auto-awesome', 'Assistente e simulador "E se…?", sem enviar nada para fora']] },
-  { icon: 'shield', eyebrow: 'Privacidade', title: 'Seus dados ficam com você.',
+  { ground: 'green', icon: 'shield', eyebrow: 'Privacidade', title: 'Seus dados ficam com você.',
     lead: 'Sem cadastro, sem anúncios e sem servidor. Código aberto (GPL-3.0).',
     points: [['shield', 'Tudo criptografado neste navegador'], ['lock', 'Bloqueio com PIN e "Ocultar valores"'],
       ['palette', 'Temas claros e escuros, com efeito vidro opcional'], ['sync', 'Backup automático criptografado numa pasta sua (no Chrome e no Edge do computador)'],
@@ -46,14 +46,15 @@ export function showWelcome(host, onDone) {
   host.setAttribute('aria-labelledby', 'wTitle');
   const draw = (focus) => {
     const pg = PAGES[page];
+    host.dataset.ground = pg.ground;
     host.innerHTML = `<div class="welcomeBox">
       <div class="welcomeTop"><b class="welcomeBrand">Finan+</b>${last() ? '' : '<button type="button" class="btn link" data-w="skip">Pular</button>'}</div>
       <div class="welcomePage" aria-live="polite">
-        <span class="welcomeTile" aria-hidden="true">${icon(pg.icon, 36)}</span>
+        <span class="welcomeTile" aria-hidden="true">${icon(pg.icon, 36, 'fill')}</span>
         <small class="eyebrow welcomeEyebrow">${esc(pg.eyebrow)}</small>
         <h2 id="wTitle" tabindex="-1">${esc(pg.title)}</h2>
         <p class="welcomeLead">${esc(pg.lead)}</p>
-        <ul class="welcomePoints glass">${pg.points.map(([ic, t]) => `<li><span class="tile" aria-hidden="true">${icon(ic, 19)}</span><span>${esc(t)}</span></li>`).join('')}</ul>
+        <ul class="welcomePoints panel">${pg.points.map(([ic, t], i) => `<li>${toneTile(ic, ['accent', 'inc', 'goal', 'card', 'exp'][i % 5], 40)}<span>${esc(t)}</span></li>`).join('')}</ul>
         ${last() ? '<p class="muted small center">Desenvolvido de forma independente por Juscelino Be.</p>' : ''}
       </div>
       <div class="welcomeDots" aria-hidden="true">${PAGES.map((_, i) => `<i class="${i === page ? 'on' : ''}"></i>`).join('')}</div>

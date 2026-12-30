@@ -3,22 +3,30 @@
 //
 // Relatório financeiro em PDF (A4 retrato), gerado no próprio navegador: sem bibliotecas e sem
 // internet. Escreve o arquivo PDF diretamente (fontes padrão Helvetica, codificação WinAnsi).
-// Layout idêntico ao do app Android (export/PdfReport.kt) e da versão Linux (pdf_render.c).
+// Visual "Saldo gigante" (docs/design/SALDO-GIGANTE.md): resultado do período em número grande sobre o fundo do
+// Início e o resto em blocos arredondados. Usa sempre as cores do tema Claro.
 // Os números vêm de buildReport() (report.js, testado). O layout roda duas vezes: a primeira só
 // conta as páginas (para o rodapé "Página n de N"), a segunda desenha.
-import { Money, MONTHS, brDate, brMonthYear, ymMonth, ymYear, pad2, isFlow, isCard, isGoal, isTransfer, isRefund, account, card, addDays } from './core.js';
+import { Money, MONTHS, brDate, brMonthYear, ymMonth, ymYear, ymOf, pad2, isFlow, isCard, isGoal, isTransfer, isRefund, account, card, addDays } from './core.js';
 import { Words } from './words.js';
 import { compact, niceStep, TOP, MAX_CHART_MONTHS } from './report.js';
+import { catIcon, catTone, catColors } from './ctx.js';
+import { ICONS, FILL } from './icons.js';
+import { svgToPdf, groundMesh, GROUND_PDF } from './pdf-art.js';
+import { LOGO_JPEG, LOGO_SIZE } from './pdf-logo.js';
 import { HELVETICA, HELVETICA_BOLD } from './pdf-metrics.js';
 
-const W = 595, H = 842, M = 36, CW = W - 2 * M, FOOTER = 28;
+export const W = 595, H = 842, M = 36, CW = W - 2 * M;
+const BOTTOM = H - 48, IN = 15; // IN = margem de dentro dos blocos
 const hex = n => [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-export const INK = hex(0x182238), MUTED = hex(0x5B6579), ACCENT = hex(0x3A5FC8), GREEN = hex(0x1B7351), RED = hex(0xB03A4F),
-  CARD = hex(0xF3F6FD), LINE = hex(0xDDE3EE), TRACK = hex(0xE6EBF5), WHITE = hex(0xFFFFFF), ZEBRA = hex(0xF8FAFE);
-const SERIES = [0x3A5FC8, 0xE07A2F, 0x1B9E77, 0xB03A4F, 0x7B61C9, 0x2A9DB5, 0xC49A1A, 0x8A8F99].map(hex);
-export const PDF_SERIES = [0x3A5FC8, 0xE07A2F, 0x1B9E77, 0xB03A4F, 0x7B61C9, 0x2A9DB5, 0xC49A1A, 0x8A8F99].map(n => '#' + n.toString(16).toUpperCase().padStart(6, '0'));
-/** branco com transparência sobre o azul do cabeçalho (o PDF fica sem transparência) */
-const over = (a, fg, bg) => fg.map((c, i) => Math.round(c * a + bg[i] * (1 - a)));
+/** cores claras do visual "Saldo gigante" (o PDF usa sempre estas, em qualquer tema) */
+export const INK = hex(0x182238), MUTED = hex(0x56607A), SOFT = hex(0x434C66), ACCENT = hex(0x3A5FC8), GREEN = hex(0x125A3E), RED = hex(0x96243A),
+  PANEL = hex(0xF4F6FC), LINE = hex(0xDCE1EB), TRACK = hex(0xDFE5F1), WHITE = hex(0xFFFFFF);
+export const BAR_GREEN = hex(0x1B7351), BAR_RED = hex(0xAD374C), AMBER = hex(0xA44F08);
+export const WASH = { accent: hex(0xDBE5FE), inc: hex(0xD6EFE2), exp: hex(0xFBE1E5), card: hex(0xE6DCFB), goal: hex(0xF9E7CA), neutral: hex(0xE4E9F3) };
+export const TONE = { accent: ACCENT, inc: BAR_GREEN, exp: BAR_RED, card: hex(0x7446D0), goal: AMBER, neutral: MUTED };
+/** as mesmas cores de barra do tema Claro (--cat0 a --cat9 e --catOthers, em style.css) */
+const BARS = [0x5B7BE0, 0x3E9E74, 0x8B62D8, 0xD4893B, 0xD0627A, 0x3D94A8, 0xB88518, 0xB05FB8, 0x6F9A3C, 0xC4683F].map(hex);
 
 // ------------------------------------------------------------------ texto em WinAnsi
 const CP1252 = { 0x20AC: 0x80, 0x201A: 0x82, 0x0192: 0x83, 0x201E: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02C6: 0x88, 0x2030: 0x89,
@@ -46,6 +54,7 @@ export function textWidth(s, size, bold = false) {
 const pdfStr = codes => '(' + codes.map(c => c === 40 || c === 41 || c === 92 ? '\\' + String.fromCharCode(c)
   : c < 32 || c > 126 ? '\\' + c.toString(8).padStart(3, '0') : String.fromCharCode(c)).join('') + ')';
 const n2 = v => { const r = Math.round(v * 100) / 100; return Object.is(r, -0) ? '0' : String(r); };
+const n4 = v => String(Math.round(v * 1e5) / 1e5);
 const rgb = (c, op) => `${n2(c[0] / 255)} ${n2(c[1] / 255)} ${n2(c[2] / 255)} ${op}`;
 
 // ------------------------------------------------------------------ "caneta" com paginação
@@ -56,23 +65,23 @@ export class Pen {
     this.finishPage();
     this.pages++;
     this.ops = [];
-    if (this.pages === 1) this.y = 0;
-    else {
-      this.text(`Finan+ · Relatório financeiro · ${brDate(this.r.from)} a ${brDate(this.r.to)}`, M, M + 4, 8, MUTED);
-      this.line(M, M + 12, W - M, M + 12);
-      this.y = M + 26;
-    }
+    if (this.pages === 1) { this.y = 30; return; }
+    this.logo(M, 30, 18);
+    this.text('Finan+', M + 24, 43, 10.5, INK, { bold: true });
+    this.text('Relatório financeiro', M + 63, 43, 10.5, MUTED);
+    this.text(`${brDate(this.r.from)} a ${brDate(this.r.to)}`, W - M, 43, 10.5, MUTED, { align: 'right' });
+    this.y = 62;
   }
   finishPage() {
     if (this.pages === 0 || !this.ops) return;
-    this.text('Gerado no navegador pelo Finan+ · os dados não saem do aparelho', M, H - 18, 7.5, MUTED);
-    this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W - M, H - 18, 7.5, MUTED, { align: 'right' });
+    this.text('Gerado no navegador pelo Finan+ · os dados não saem do aparelho', M, H - 24, 8.5, MUTED);
+    this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W - M, H - 24, 8.5, MUTED, { align: 'right' });
     this.out.push(this.ops.join('\n'));
     this.ops = null;
   }
   finish() { this.finishPage(); }
   /** garante espaço vertical h; senão, nova página */
-  need(h) { if (this.pages === 0 || this.y + h > H - M - FOOTER) this.newPage(); }
+  need(h) { if (this.pages === 0 || this.y + h > BOTTOM) this.newPage(); }
   font(size, bold) { this.size = size; this.bold = bold; }
   measure(t) { return textWidth(t, this.size, this.bold); }
   fit(t, maxW) {
@@ -86,25 +95,62 @@ export class Pen {
     const s = o.maxW > 0 ? this.fit(t, o.maxW) : t;
     if (!this.draw) return;
     const w = this.measure(s), xx = o.align === 'right' ? x - w : o.align === 'center' ? x - w / 2 : x;
-    this.ops.push(`BT ${rgb(color, 'rg')} /${o.bold ? 'F2' : 'F1'} ${n2(size)} Tf ${n2(xx)} ${n2(H - base)} Td ${pdfStr(winAnsi(s))} Tj ET`);
+    this.ops.push(`BT ${rgb(color, 'rg')} /${o.bold ? 'F2' : 'F1'} ${n2(size)} Tf ${o.track ? n2(o.track) + ' Tc ' : ''}${n2(xx)} ${n2(H - base)} Td ${pdfStr(winAnsi(s))} Tj ${o.track ? '0 Tc ' : ''}ET`);
+  }
+  /** número gigante: a letra diminui quando o valor é longo. Devolve o tamanho usado. */
+  giant(t, x, base, max, color, size = 57) {
+    this.font(size, true);
+    const w = this.measure(t) - 0.03 * size * [...t].length, z = w > max ? size * max / w : size;
+    this.text(t, x, base, z, color, { bold: true, track: -0.03 * z });
+    return z;
+  }
+  /** retângulo branco (ou escuro, no trilho) translúcido sobre o fundo colorido */
+  veil(x, y0, w, h, radius, dark = false) {
+    if (!this.draw) return;
+    this.ops.push(`q /${dark ? 'A12' : 'A66'} gs`); this.rect(x, y0, w, h, dark ? INK : WHITE, radius); this.ops.push('Q');
+  }
+  /** fundo na cor do assunto, no topo da página: 'inicio' ou 'verde' */
+  ground(name) { if (this.draw) this.ops.push(`/${GROUND_PDF[name].id} sh`); }
+  logo(x, y0, size) {
+    if (!this.draw) return;
+    this.ops.push(`q ${this.path(x, y0, size, size, size * 0.24)} W n ${n2(size)} 0 0 ${n2(size)} ${n2(x)} ${n2(H - y0 - size)} cm /Logo Do Q`);
+  }
+  icon(name, x, y0, size, color, fill = true) {
+    if (!this.draw) return;
+    const svg = (fill ? FILL[name] : null) ?? ICONS[name] ?? ICONS['more-horiz'];
+    this.ops.push(`q ${rgb(color, 'rg')} ${n4(size / 256)} 0 0 ${n4(-size / 256)} ${n2(x)} ${n2(H - y0)} cm ${svgToPdf(svg)} f Q`);
+  }
+  /** bolinha com o ícone cheio no meio */
+  dot(name, x, y0, d, color, wash) { this.rect(x, y0, d, d, wash, d / 2); this.icon(name, x + d * 0.24, y0 + d * 0.24, d * 0.52, color); }
+  bar(x, y0, w, h, pct, color, track = TRACK) {
+    if (track) this.rect(x, y0, w, h, track, h / 2); else this.veil(x, y0, w, h, h / 2, true);
+    if (pct > 0) this.rect(x, y0, Math.max(h, w * Math.min(100, pct) / 100), h, color, h / 2);
+  }
+  chip(t, right, base, size, color, wash) {
+    this.font(size, true);
+    const w = this.measure(t) + size * 1.6;
+    this.rect(right - w, base - size * 1.12, w, size * 1.6, wash, size * 0.8);
+    this.text(t, right - w / 2, base, size, color, { bold: true, align: 'center' });
   }
   rect(x, y0, w, h, color, radius = 0) {
     if (!this.draw || w <= 0 || h <= 0) return;
-    const r = Math.min(radius, w / 2, h / 2);
-    const X = x, Y = H - y0 - h; // canto inferior esquerdo no sistema do PDF
-    if (r <= 0) { this.ops.push(`${rgb(color, 'rg')} ${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re f`); return; }
+    this.ops.push(`${rgb(color, 'rg')} ${this.path(x, y0, w, h, radius)} f`);
+  }
+  path(x, y0, w, h, radius = 0) {
+    const r = Math.min(radius, w / 2, h / 2), X = x, Y = H - y0 - h; // canto inferior esquerdo no sistema do PDF
+    if (r <= 0) return `${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re`;
     const k = r * 0.5523;
-    this.ops.push(`${rgb(color, 'rg')} ${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l `
+    return `${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l `
       + `${n2(X + w - r + k)} ${n2(Y)} ${n2(X + w)} ${n2(Y + r - k)} ${n2(X + w)} ${n2(Y + r)} c ${n2(X + w)} ${n2(Y + h - r)} l `
       + `${n2(X + w)} ${n2(Y + h - r + k)} ${n2(X + w - r + k)} ${n2(Y + h)} ${n2(X + w - r)} ${n2(Y + h)} c ${n2(X + r)} ${n2(Y + h)} l `
       + `${n2(X + r - k)} ${n2(Y + h)} ${n2(X)} ${n2(Y + h - r + k)} ${n2(X)} ${n2(Y + h - r)} c ${n2(X)} ${n2(Y + r)} l `
-      + `${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c f`);
+      + `${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c h`;
   }
   line(x0, y0, x1, y1, color = LINE, w = 0.7) {
     if (!this.draw) return;
     this.ops.push(`${rgb(color, 'RG')} ${n2(w)} w ${n2(x0)} ${n2(H - y0)} m ${n2(x1)} ${n2(H - y1)} l S`);
   }
-  /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso */
+  /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso e pontas redondas */
   arc(cx, cy, rad, start, sweep, color, width) {
     if (!this.draw || sweep <= 0) return;
     const segs = Math.ceil(sweep / 90), step = sweep / segs, P = (deg) => { const a = deg * Math.PI / 180; return [cx + rad * Math.cos(a), cy + rad * Math.sin(a)]; };
@@ -119,299 +165,303 @@ export class Pen {
       const c2 = [e[0] + k * Math.sin(a1), e[1] - k * Math.cos(a1)];
       parts.push(`${n2(c1[0])} ${n2(H - c1[1])} ${n2(c2[0])} ${n2(H - c2[1])} ${n2(e[0])} ${n2(H - e[1])} c`);
     }
-    this.ops.push(`${rgb(color, 'RG')} ${n2(width)} w 0 J ${parts.join(' ')} S`);
+    this.ops.push(`${rgb(color, 'RG')} ${n2(width)} w 1 J ${parts.join(' ')} S 0 J`);
+  }
+  ring(x, y0, d, width, pct, color, track) {
+    const r = (d - width) / 2, c = d / 2;
+    this.arc(x + c, y0 + c, r, 0, 360, track, width);
+    if (pct > 0) this.arc(x + c, y0 + c, r, -90, 360 * Math.min(100, pct) / 100, color, width);
   }
 }
 
 // ------------------------------------------------------------------ conteúdo
 const money = c => Money.format(c);
 const pct = v => String(Math.round(v * 10) / 10).replace('.', ',') + '%';
-const changeText = (v, label) => v == null ? 'sem base no período anterior' : (v >= 0 ? '+' : '−') + pct(Math.abs(v)) + ` vs. ${label}`;
-const chg = (cur, prev) => prev > 0 ? (cur - prev) * 100 / prev : null;
+const changeText = (cur, prev) => {
+  if (!(prev > 0)) return 'Sem base no período anterior';
+  const v = (cur - prev) * 100 / prev;
+  return Math.round(Math.abs(v) * 10) === 0 ? 'Igual ao período anterior' : `${pct(Math.abs(v))} a ${v > 0 ? 'mais' : 'menos'} que no período anterior`;
+};
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const count = n => Words.count(n, 'lançamento', 'lançamentos');
 
 function layout(pen, r, s, opt) {
   pen.newPage();
-  header(pen, r, opt.now);
-  kpis(pen, r);
-  section(pen, 'Despesas por categoria', 'Valores realizados. Média mensal comparada com o limite mensal definido em Meu dinheiro.', 160);
-  if (!r.expenseByCategory.length) note(pen, 'Sem despesas realizadas no período.');
-  else { donut(pen, r.expenseByCategory, r.expense); categoryTable(pen, r.expenseByCategory, true); }
+  cover(pen, r, opt.now);
 
-  section(pen, 'Evolução mensal', r.months.length > 1 ? 'Receitas e despesas realizadas por mês.' : 'Receitas e despesas realizadas no mês.', r.months.length > 1 ? 200 : 60);
+  section(pen, 'Para onde foi', 'Despesas pagas no período, por categoria.');
+  if (!r.expenseByCategory.length) note(pen, 'Sem despesas realizadas no período.'); else categories(pen, r.expenseByCategory, false);
+
+  section(pen, 'Mês a mês', r.months.length > 1 ? 'Receitas recebidas e despesas pagas em cada mês.' : 'Receitas recebidas e despesas pagas no mês.', r.months.length > 1 ? 240 : 60);
   if (r.months.length > 1) monthChart(pen, r);
   monthTable(pen, r);
 
-  section(pen, 'Receitas por categoria', 'Valores recebidos no período.');
-  if (!r.incomeByCategory.length) note(pen, 'Sem receitas recebidas no período.'); else categoryTable(pen, r.incomeByCategory, false);
+  section(pen, 'De onde veio', 'Receitas recebidas no período, por categoria.');
+  if (!r.incomeByCategory.length) note(pen, 'Sem receitas recebidas no período.'); else categories(pen, r.incomeByCategory, true);
 
-  section(pen, 'Maiores despesas', `As ${TOP} maiores despesas realizadas do período.`);
+  section(pen, 'Maiores despesas', `As ${TOP} maiores despesas pagas do período.`, 100);
   if (!r.topExpenses.length) note(pen, 'Sem despesas realizadas no período.'); else topTable(pen, r.topExpenses);
 
-  section(pen, 'Contas e metas', 'Saldos e metas na data de hoje (não dependem do período).');
+  section(pen, 'Contas e metas', 'Saldos de hoje. Não dependem do período.');
   accountsAndGoals(pen, r);
 
   if (opt.includeTransactions) {
-    section(pen, 'Lançamentos do período', `${Words.count(r.txs.length, 'lançamento', 'lançamentos')}, incluindo pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`);
-    if (!r.txs.length) note(pen, 'Nenhum lançamento no período.'); else txTable(pen, r, s);
+    section(pen, 'Lançamentos', `${count(r.txs.length)}, incluindo os pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`, 90);
+    if (!r.txs.length) note(pen, 'Nenhum lançamento no período.'); else txTables(pen, r, s);
   }
-  section(pen, 'Como ler este relatório', '', 40);
-  for (const l of [
+  howTo(pen, [
     'Receitas e despesas consideram só o que foi pago ou recebido. O que está pendente aparece em “A receber” e “A pagar”.',
     'Compras no cartão contam na data da compra; o pagamento da fatura não é uma despesa nova.',
     `A comparação usa o período anterior com o mesmo número de dias (${brDate(r.prevFrom)} a ${brDate(r.prevTo)}).`,
-    'Média mensal = valor da categoria ÷ meses do período (meses incompletos contam pela fração de dias).',
-  ]) para(pen, `• ${l}`);
+    'Média por mês é o valor da categoria dividido pelos meses do período. Meses incompletos contam pela fração de dias.',
+  ]);
 }
 
-function header(pen, r, now) {
-  pen.rect(0, 0, W, 112, ACCENT);
-  pen.text('FINAN+', M, 40, 10, over(0.8, WHITE, ACCENT), { bold: true });
-  pen.text('Relatório financeiro', M, 68, 24, WHITE, { bold: true });
-  pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, 'dia', 'dias')}`, M, 92, 12, WHITE);
+/** primeira página: o resultado do período em número gigante */
+function cover(pen, r, now) {
+  pen.ground('inicio');
   const d = now || new Date();
   const ds = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W - M, 40, 9, over(0.87, WHITE, ACCENT), { align: 'right' });
-  pen.y = 132;
-}
-
-function kpis(pen, r) {
-  pen.need(150);
-  const gap = 10, w3 = (CW - 2 * gap) / 3;
-  const big = [
-    ['Receitas', r.income, GREEN, changeText(chg(r.income, r.prevIncome), 'período anterior')],
-    ['Despesas', r.expense, RED, changeText(chg(r.expense, r.prevExpense), 'período anterior')],
-    ['Saldo do período', r.balance, r.balance < 0 ? RED : ACCENT, r.savingsRate != null ? `${pct(r.savingsRate)} das receitas` : 'sem receitas no período'],
-  ];
-  big.forEach(([t, v, c, sub], i) => {
-    const x = M + i * (w3 + gap);
-    pen.rect(x, pen.y, w3, 72, CARD, 12);
-    pen.text(t, x + 12, pen.y + 20, 9, MUTED);
-    pen.text(money(v), x + 12, pen.y + 44, 16, c, { bold: true, maxW: w3 - 24 });
-    pen.text(sub, x + 12, pen.y + 61, 7.5, MUTED, { maxW: w3 - 24 });
+  pen.logo(M, 30, 33);
+  pen.text('Finan+', M + 42, 52, 15, INK, { bold: true });
+  pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W - M, 50, 9.5, SOFT, { align: 'right' });
+  pen.text('Relatório financeiro', M + 3, 101, 23, INK, { bold: true });
+  pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, 'dia', 'dias')}`, M + 3, 120, 11, SOFT);
+  pen.text('Saldo do período', M + 3, 152, 12, INK, { bold: true });
+  pen.giant(money(r.balance), M + 2, 209, CW - 6, r.balance < 0 ? RED : INK);
+  const rate = r.savingsRate;
+  pen.text(rate == null ? 'Sem receitas no período.' : r.balance < 0 ? 'As despesas passaram das receitas.' : `Sobraram ${pct(rate)} do que entrou.`, M + 3, 233, 12, SOFT);
+  pen.y = 251;
+  const gap = 8, w2 = (CW - gap) / 2, w4 = (CW - 3 * gap) / 4;
+  [['Receitas', r.income, changeText(r.income, r.prevIncome), 'arrow-upward', GREEN], ['Despesas', r.expense, changeText(r.expense, r.prevExpense), 'arrow-downward', RED]].forEach(([l, v, sub, ic, c], i) => {
+    const x = M + i * (w2 + gap);
+    pen.veil(x, pen.y, w2, 72, 17);
+    pen.icon(ic, x + 12, pen.y + 10, 14, c, false);
+    pen.text(l, x + 31, pen.y + 21, 10.5, SOFT);
+    pen.text(money(v), x + 12, pen.y + 43, 18, INK, { bold: true, maxW: w2 - 24 });
+    pen.text(sub, x + 12, pen.y + 60, 9.5, SOFT, { maxW: w2 - 24 });
   });
-  pen.y += 82;
+  pen.y += 72 + gap;
   // saldo acumulado (opção ligada): o que vem dos meses anteriores e o saldo das contas ao fim do período
   if (r.carried != null && r.accumulated != null) {
-    pen.need(70);
-    const w2 = (CW - gap) / 2;
-    [['Saldo anterior (meses anteriores)', r.carried, `Saldo das contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
-      ['Saldo acumulado', r.accumulated, `Saldo das contas em ${brDate(r.to)}, somando os meses anteriores`]].forEach(([l, v, sub], i) => {
+    [['Saldo anterior', r.carried, `Contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
+      ['Saldo acumulado', r.accumulated, `Contas em ${brDate(r.to)}, somando os meses anteriores`]].forEach(([l, v, sub], i) => {
       const x = M + i * (w2 + gap);
-      pen.rect(x, pen.y, w2, 58, CARD, 12);
-      pen.text(l, x + 12, pen.y + 18, 9, MUTED, { maxW: w2 - 24 });
-      pen.text(money(v), x + 12, pen.y + 38, 14, v < 0 ? RED : ACCENT, { bold: true, maxW: w2 - 24 });
-      pen.text(sub, x + 12, pen.y + 51, 7.5, MUTED, { maxW: w2 - 24 });
+      pen.veil(x, pen.y, w2, 64, 17);
+      pen.text(l, x + 12, pen.y + 18, 9.5, SOFT);
+      pen.text(money(v), x + 12, pen.y + 37, 15, v < 0 ? RED : INK, { bold: true, maxW: w2 - 24 });
+      pen.text(sub, x + 12, pen.y + 53, 9, SOFT, { maxW: w2 - 24 });
     });
-    pen.y += 68;
+    pen.y += 64 + gap;
   }
-  const w4 = (CW - 3 * gap) / 4;
-  [['A receber (pendente)', money(r.pendingIncome)], ['A pagar (pendente)', money(r.pendingExpense)],
-    ['Média diária de gastos', money(r.dailyAverage)], ['Lançamentos', String(r.txs.length)]].forEach(([l, v], i) => {
+  [['A receber', money(r.pendingIncome)], ['A pagar', money(r.pendingExpense)], ['Média por dia', money(r.dailyAverage)], ['Lançamentos', String(r.txs.length)]].forEach(([l, v], i) => {
     const x = M + i * (w4 + gap);
-    pen.rect(x, pen.y, w4, 48, CARD, 10);
-    pen.text(l, x + 10, pen.y + 17, 8, MUTED, { maxW: w4 - 20 });
-    pen.text(v, x + 10, pen.y + 36, 12, INK, { bold: true, maxW: w4 - 20 });
+    pen.veil(x, pen.y, w4, 50, 17);
+    pen.text(l, x + 12, pen.y + 19, 9.5, SOFT);
+    pen.text(v, x + 12, pen.y + 37, 13, INK, { bold: true, maxW: w4 - 20 });
   });
-  pen.y += 60;
+  pen.y += 54;
 }
 
 /** título de seção; keep = altura mínima do conteúdo que precisa caber junto */
 function section(pen, title, sub, keep = 60) {
-  pen.need(56 + keep);
-  pen.y += 12;
-  pen.text(title, M, pen.y + 14, 14, INK, { bold: true });
+  pen.need(52 + keep);
+  pen.y += 14;
+  pen.text(title, M + 3, pen.y + 16, 15.5, INK, { bold: true });
   pen.y += 22;
-  if (sub) para(pen, sub);
-  pen.y += 2;
+  if (sub) { pen.text(sub, M + 3, pen.y + 10, 9.5, MUTED, { maxW: CW - 6 }); pen.y += 15; }
+  pen.y += 7;
 }
-function note(pen, t) { pen.need(20); pen.text(t, M, pen.y + 12, 9.5, MUTED); pen.y += 22; }
-function para(pen, t) {
-  pen.font(8.5, false);
-  let line = '';
-  const flush = () => { pen.need(13); pen.text(line, M, pen.y + 10, 8.5, MUTED); pen.y += 13; };
-  for (const w of t.split(' ')) {
-    const cand = line ? `${line} ${w}` : w;
-    pen.font(8.5, false);
-    if (pen.measure(cand) > CW) { flush(); line = w; } else line = cand;
-  }
-  if (line) flush();
-  pen.y += 3;
-}
+function note(pen, t) { pen.need(44); pen.rect(M, pen.y, CW, 40, PANEL, 20); pen.text(t, M + IN, pen.y + 24, 10.5, MUTED); pen.y += 48; }
 
-/** rosca com as 7 maiores categorias + "Outras", e legenda ao lado */
-function donut(pen, rows, total) {
-  pen.need(160);
-  const rest = rows.slice(7);
-  const slices = rows.slice(0, 7).map(x => [x.name, x.value]);
-  if (rest.length) slices.push([`Outras (${rest.length})`, rest.reduce((n, x) => n + x.value, 0)]);
-  const d = 130, cx = M + d / 2 + 6, cy = pen.y + d / 2 + 6, rad = d / 2 - 11;
-  let start = -90;
-  slices.forEach(([, v], i) => {
-    const sweep = total > 0 ? 360 * v / total : 0;
-    if (sweep > 0) pen.arc(cx, cy, rad, start, Math.max(sweep - 0.8, 0.5), SERIES[i % SERIES.length], 22);
-    start += sweep;
-  });
-  pen.text('Total', cx, cy - 4, 8, MUTED, { align: 'center' });
-  pen.text(compact(total), cx, cy + 11, 11, INK, { bold: true, align: 'center' });
-  const lx = M + d + 30;
-  let ly = pen.y + 14;
-  slices.forEach(([name, v], i) => {
-    pen.rect(lx, ly - 8, 9, 9, SERIES[i % SERIES.length], 2);
-    pen.text(name, lx + 16, ly, 9.5, INK, { maxW: 200 });
-    pen.text(money(v), W - M - 52, ly, 9.5, INK, { bold: true, align: 'right' });
-    pen.text(pct(total > 0 ? v * 100 / total : 0), W - M, ly, 9, MUTED, { align: 'right' });
-    ly += 16;
-  });
-  pen.y += Math.max(d + 16, ly - pen.y + 4);
-}
-
-function tableHeader(pen, cols, rightFrom) {
-  pen.need(40);
-  pen.rect(M, pen.y, CW, 18, CARD, 4);
-  let x = M + 6;
-  cols.forEach(([t, w], i) => {
-    if (i >= rightFrom) pen.text(t, x + w - 8, pen.y + 12.5, 8, MUTED, { bold: true, align: 'right' });
-    else pen.text(t, x, pen.y + 12.5, 8, MUTED, { bold: true });
-    x += w;
-  });
-  pen.y += 22;
-}
-const rowBreak = (pen, h, cols, right) => { if (pen.y + h > H - M - FOOTER) { pen.newPage(); tableHeader(pen, cols, right); } };
-
-function categoryTable(pen, rows, withLimit) {
-  const cols = withLimit ? [['Categoria', 128], ['', 92], ['%', 46], ['Lanç.', 38], ['Média/mês', 74], ['Limite/mês', 70], ['Valor', CW - 448]]
-    : [['Categoria', 150], ['', 150], ['%', 50], ['Lanç.', 50], ['Valor', CW - 400]];
-  tableHeader(pen, cols, 2);
-  rows.forEach((row, i) => {
-    rowBreak(pen, 18, cols, 2);
-    const base = pen.y + 11, color = SERIES[Math.min(i, 7) % SERIES.length];
-    let x = M + 6;
-    pen.text(row.name, x, base, 9, INK, { maxW: cols[0][1] - 8 }); x += cols[0][1];
-    pen.rect(x, pen.y + 5, cols[1][1] - 10, 6, TRACK, 3);
-    pen.rect(x, pen.y + 5, Math.max(2, (cols[1][1] - 10) * row.percent / 100), 6, color, 3); x += cols[1][1];
-    pen.text(pct(row.percent), x + cols[2][1] - 8, base, 8.5, MUTED, { align: 'right' }); x += cols[2][1];
-    pen.text(String(row.count), x + cols[3][1] - 8, base, 8.5, MUTED, { align: 'right' }); x += cols[3][1];
-    if (withLimit) {
-      pen.text(money(row.monthlyAverage), x + cols[4][1] - 8, base, 8.5, row.overLimit ? RED : INK, { align: 'right' }); x += cols[4][1];
-      pen.text(row.monthlyLimit != null ? money(row.monthlyLimit) + (row.overLimit ? ' · acima' : '') : '—', x + cols[5][1] - 8, base, 8,
-        row.overLimit ? RED : MUTED, { align: 'right', maxW: cols[5][1] - 6 }); x += cols[5][1];
+/**
+ * Bloco com [n] linhas de altura [rowH]. Quando não cabe, continua em outro bloco na página seguinte, com a mesma
+ * cabeça. head = { h, draw(y, more) }; row(i, y) desenha a linha i.
+ */
+export function rowsPanel(pen, n, rowH, row, o = {}) {
+  const pad = o.pad ?? 6, headH = o.head?.h ?? 0;
+  for (let i = 0; i < n;) {
+    pen.need(2 * pad + headH + rowH * Math.min(2, n - i));
+    const bottom = o.bottom ?? BOTTOM, k = Math.max(1, Math.min(n - i, Math.floor((bottom - pen.y - 2 * pad - headH) / rowH)));
+    const y = pen.y;
+    pen.rect(M, y, CW, 2 * pad + headH + k * rowH, PANEL, Math.min(20, (2 * pad + headH + k * rowH) / 2));
+    if (headH) o.head.draw(y + pad, i > 0);
+    for (let j = 0; j < k; j++) {
+      const ry = y + pad + headH + j * rowH;
+      if (j || headH) pen.line(M + IN, ry, W - M - IN, ry);
+      row(i + j, ry);
     }
-    pen.text(money(row.value), x + cols.at(-1)[1] - 8, base, 9, INK, { bold: true, align: 'right' });
-    pen.line(M, pen.y + 17, W - M, pen.y + 17);
-    pen.y += 18;
+    i += k;
+    pen.y = y + 2 * pad + headH + k * rowH + 9;
+    if (i < n) pen.newPage();
+  }
+}
+/** cabeça de tabela: cols = [título, x, à direita?] */
+export const tableHead = (pen, cols) => ({ h: 19, draw: y => cols.forEach(([t, x, right]) => pen.text(t, x, y + 13, 8.8, MUTED, { bold: true, align: right ? 'right' : 'left' })) });
+
+function categories(pen, rows, income) {
+  const colors = catColors(rows.map(x => x.name)), max = rows[0].value;
+  const right = W - M - IN, x = M + IN + 41;
+  rowsPanel(pen, rows.length, 52, (i, y) => {
+    const c = rows[i], tone = income ? 'inc' : catTone(c.name);
+    pen.dot(catIcon(c.name), M + IN, y + 11, 30, TONE[tone], WASH[tone]);
+    pen.text(c.name, x, y + 18, 11, INK, { bold: true, maxW: 220 });
+    pen.text(money(c.value), right, y + 18, 11, INK, { bold: true, align: 'right' });
+    pen.text(pct(c.percent), right - 88, y + 18, 9.5, MUTED, { align: 'right' });
+    pen.bar(x, y + 25, right - x, 6, c.value * 100 / max, income ? BAR_GREEN : BARS[+/\d+/.exec(colors.get(c.name))[0]]);
+    const sub = `${count(c.count)} · média de ${money(c.monthlyAverage)} por mês`;
+    pen.text(sub, x, y + 43, 9, MUTED);
+    if (c.monthlyLimit != null) { pen.font(9, false); pen.text(` · limite de ${money(c.monthlyLimit)}${c.overLimit ? ', acima' : ''}`, x + pen.measure(sub), y + 43, 9, c.overLimit ? RED : MUTED, { bold: true }); }
   });
-  pen.y += 6;
 }
 
-const monthLabel = ym => MONTHS[ymMonth(ym) - 1].slice(0, 3) + '/' + pad2(ymYear(ym) % 100);
+const shortMonth = ym => MONTHS[ymMonth(ym) - 1].slice(0, 3) + '/' + pad2(ymYear(ym) % 100);
 
 function monthChart(pen, r) {
-  const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150;
-  pen.need(ch + 40);
+  const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150, few = months.length <= 3, cut = r.months.length > months.length;
+  const h = ch + (cut ? 84 : 72);
+  pen.need(h);
   const max = Math.max(...months.map(m => Math.max(m.income, m.expense)));
   const step = niceStep(max), top = Math.max(step, Math.ceil(max / step) * step);
-  const left = M + 52, right = W - M, y0 = pen.y + 6, y1 = y0 + ch;
+  pen.rect(M, pen.y, CW, h, PANEL, 20);
+  const left = M + IN, right = W - M - IN, y0 = pen.y + 24, y1 = y0 + ch;
   for (let v = 0; v <= top; v += step) {
     const yy = y1 - ch * v / top;
     pen.line(left, yy, right, yy);
-    pen.text(compact(v), left - 6, yy + 3, 7.5, MUTED, { align: 'right' });
+    pen.text(compact(v), left, yy - 4, 8.5, MUTED);
   }
-  const slot = (right - left) / months.length, bw = Math.min(14, slot * 0.32);
+  const x0 = left + 56, slot = (right - x0) / months.length, bw = Math.min(33, slot * 0.34), gap = few ? 22 : Math.min(4, slot * 0.08);
+  const column = (x, v, color, text) => {
+    const bh = ch * v / top;
+    if (bh <= 0) return;
+    pen.rect(x, y1 - bh, bw, bh, color, Math.min(10, bw * 0.3));
+    const foot = Math.min(10, bw * 0.3, bh / 2);
+    pen.rect(x, y1 - foot, bw, foot, color); // só o topo é arredondado
+    if (few) pen.text(money(v), x + bw / 2, y1 - bh - 5, 8.5, text, { bold: true, align: 'center' });
+  };
   months.forEach((m, i) => {
-    const x = left + i * slot + slot / 2, hi = ch * m.income / top, he = ch * m.expense / top;
-    if (hi > 0) pen.rect(x - bw - 1, y1 - hi, bw, hi, GREEN, 2);
-    if (he > 0) pen.rect(x + 1, y1 - he, bw, he, RED, 2);
-    if (months.length <= 12 || i % 2 === 0) pen.text(monthLabel(m.ym), x, y1 + 12, 7.5, MUTED, { align: 'center' });
+    const x = x0 + i * slot + slot / 2;
+    column(x - bw - gap / 2, m.income, BAR_GREEN, GREEN);
+    column(x + gap / 2, m.expense, BAR_RED, RED);
+    if (months.length <= 12 || i % 2 === 0) pen.text(months.length <= 6 ? cap(MONTHS[ymMonth(m.ym) - 1]) : shortMonth(m.ym), x, y1 + 16, months.length <= 6 ? 10 : 7.5, INK, { align: 'center' });
   });
-  pen.y = y1 + 22;
-  pen.rect(left, pen.y - 7, 8, 8, GREEN, 2); pen.text('Receitas', left + 12, pen.y, 8, MUTED);
-  pen.rect(left + 70, pen.y - 7, 8, 8, RED, 2); pen.text('Despesas', left + 82, pen.y, 8, MUTED);
-  if (r.months.length > months.length) pen.text(`Gráfico com os últimos ${months.length} meses do período; a tabela abaixo traz todos.`, right, pen.y, 7.5, MUTED, { align: 'right' });
-  pen.y += 14;
+  const ly = y1 + 36;
+  pen.rect(left, ly - 7, 8, 8, BAR_GREEN, 4); pen.text('Receitas', left + 12, ly, 9.5, MUTED);
+  pen.rect(left + 70, ly - 7, 8, 8, BAR_RED, 4); pen.text('Despesas', left + 82, ly, 9.5, MUTED);
+  if (cut) pen.text(`O gráfico mostra os últimos ${months.length} meses. A tabela traz todos.`, left, ly + 13, 8.5, MUTED);
+  pen.y += h + 9;
 }
 
 function monthTable(pen, r) {
-  const acc = r.months.some(m => m.accumulated != null);
-  const cols = acc ? [['Mês', 130], ['Receitas', 100], ['Despesas', 100], ['Saldo', 95], ['Acumulado', CW - 425]]
-    : [['Mês', 160], ['Receitas', 120], ['Despesas', 120], ['Saldo', CW - 400]];
-  tableHeader(pen, cols, 1);
-  for (const m of r.months) {
-    rowBreak(pen, 18, cols, 1);
-    const base = pen.y + 11;
-    let x = M + 6;
-    pen.text(cap(brMonthYear(m.ym)), x, base, 9, INK); x += cols[0][1];
-    pen.text(money(m.income), x + cols[1][1] - 8, base, 9, GREEN, { align: 'right' }); x += cols[1][1];
-    pen.text(money(m.expense), x + cols[2][1] - 8, base, 9, RED, { align: 'right' }); x += cols[2][1];
-    pen.text(money(m.balance), x + cols[3][1] - 8, base, 9, m.balance < 0 ? RED : INK, { bold: true, align: 'right' });
-    if (acc && m.accumulated != null) { x += cols[3][1]; pen.text(money(m.accumulated), x + cols[4][1] - 8, base, 9, m.accumulated < 0 ? RED : ACCENT, { bold: true, align: 'right' }); }
-    pen.line(M, pen.y + 17, W - M, pen.y + 17);
-    pen.y += 18;
-  }
-  pen.y += 6;
+  const acc = r.months.some(m => m.accumulated != null), R = W - M - IN, many = r.months.length > 1;
+  const xs = acc ? [R - 294, R - 196, R - 98, R] : [R - 220, R - 110, R];
+  const cols = [['Mês', M + IN], ['Receitas', xs[0], true], ['Despesas', xs[1], true], ['Saldo', xs[2], true], ...(acc ? [['Acumulado', xs[3], true]] : [])];
+  const rows = r.months.map(m => ({ name: cap(brMonthYear(m.ym)), ...m }));
+  if (many) rows.push({ name: 'Total', income: r.income, expense: r.expense, balance: r.balance, accumulated: null, total: true });
+  rowsPanel(pen, rows.length, 27, (i, y) => {
+    const m = rows[i], b = y + 17.5, bold = !!m.total;
+    pen.text(m.name, M + IN, b, 10.5, INK, { bold: true });
+    pen.text(money(m.income), xs[0], b, 10.5, GREEN, { bold, align: 'right' });
+    pen.text(money(m.expense), xs[1], b, 10.5, RED, { bold, align: 'right' });
+    pen.text(money(m.balance), xs[2], b, 10.5, m.balance < 0 ? RED : INK, { bold: true, align: 'right' });
+    if (acc && m.accumulated != null) pen.text(money(m.accumulated), xs[3], b, 10.5, m.accumulated < 0 ? RED : INK, { bold: true, align: 'right' });
+  }, { head: tableHead(pen, cols) });
 }
 
 function topTable(pen, list) {
-  const cols = [['Data', 70], ['Descrição', 230], ['Categoria', 120], ['Valor', CW - 420]];
-  tableHeader(pen, cols, 3);
-  for (const t of list) {
-    rowBreak(pen, 18, cols, 3);
-    const base = pen.y + 11;
-    let x = M + 6;
-    pen.text(brDate(t.date), x, base, 8.5, MUTED); x += cols[0][1];
-    pen.text(t.desc, x, base, 9, INK, { maxW: cols[1][1] - 8 }); x += cols[1][1];
-    pen.text(t.category, x, base, 8.5, MUTED, { maxW: cols[2][1] - 8 }); x += cols[2][1];
-    pen.text(money(t.value), x + cols[3][1] - 8, base, 9, RED, { bold: true, align: 'right' });
-    pen.line(M, pen.y + 17, W - M, pen.y + 17);
-    pen.y += 18;
+  const x = [M + IN, M + 222, M + 325, W - M - IN];
+  rowsPanel(pen, list.length, 29, (i, y) => {
+    const t = list[i], b = y + 18.5;
+    pen.text(t.desc, x[0], b, 10.5, INK, { bold: true, maxW: 200 });
+    pen.text(t.category, x[1], b, 10.5, MUTED, { maxW: 97 });
+    pen.text(brDate(t.date), x[2], b, 10.5, MUTED);
+    pen.text(money(t.value), x[3], b, 10.5, INK, { bold: true, align: 'right' });
+  }, { head: tableHead(pen, [['Descrição', x[0]], ['Categoria', x[1]], ['Data', x[2]], ['Valor', x[3], true]]) });
+}
+
+/** dois blocos por linha: draw(item, x, y, largura) */
+export function pairs(pen, items, h, draw) {
+  const gap = 8, w = (CW - gap) / 2;
+  for (let i = 0; i < items.length; i += 2) {
+    pen.need(h);
+    items.slice(i, i + 2).forEach((it, j) => draw(it, M + j * (w + gap), pen.y, w));
+    pen.y += h + gap;
   }
-  pen.y += 6;
 }
 
 function accountsAndGoals(pen, r) {
-  const cols = [['Conta', 300], ['Saldo atual', CW - 300]];
-  tableHeader(pen, cols, 1);
-  for (const [name, bal] of r.accounts) {
-    rowBreak(pen, 18, cols, 1);
-    pen.text(name, M + 6, pen.y + 11, 9, INK, { maxW: 290 });
-    pen.text(money(bal), W - M - 8, pen.y + 11, 9, bal < 0 ? RED : INK, { bold: true, align: 'right' });
-    pen.line(M, pen.y + 17, W - M, pen.y + 17);
-    pen.y += 18;
-  }
-  pen.y += 8;
+  pairs(pen, r.accounts, 58, ([name, bal], x, y, w) => {
+    pen.rect(x, y, w, 58, WASH.accent, 20);
+    pen.dot('account-balance', x + 13, y + 13, 32, ACCENT, WHITE);
+    pen.text(name, x + 56, y + 23, 10.5, SOFT, { maxW: w - 68 });
+    pen.text(money(bal), x + 56, y + 42, 15, bal < 0 ? RED : INK, { bold: true, maxW: w - 68 });
+  });
   if (!r.goals.length) { note(pen, 'Nenhuma meta cadastrada.'); return; }
-  for (const g of r.goals) {
-    pen.need(34);
-    pen.text(g.name, M, pen.y + 11, 9.5, INK, { bold: true, maxW: 260 });
-    pen.text(`${money(g.saved)} de ${money(g.target)} · ${pct(g.percent)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ''), W - M, pen.y + 11, 8.5, MUTED, { align: 'right', maxW: 260 });
-    pen.rect(M, pen.y + 17, CW, 7, TRACK, 3.5);
-    pen.rect(M, pen.y + 17, Math.max(3, CW * g.percent / 100), 7, ACCENT, 3.5);
-    pen.y += 32;
+  pairs(pen, r.goals, 71, (g, x, y, w) => {
+    pen.rect(x, y, w, 71, WASH.goal, 20);
+    pen.ring(x + 13, y + 13, 45, 5, g.percent, AMBER, hex(0xDFCFB8));
+    pen.text(`${g.percent < 100 ? Math.min(99, Math.round(g.percent)) : 100}%`, x + 35.5, y + 39, 9.5, INK, { bold: true, align: 'center' });
+    pen.text(g.name, x + 69, y + 22, 10.5, SOFT, { maxW: w - 81 });
+    pen.text(money(g.saved), x + 69, y + 41, 15, INK, { bold: true, maxW: w - 81 });
+    pen.text(`de ${money(g.target)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ''), x + 69, y + 57, 9.5, SOFT, { maxW: w - 81 });
+  });
+}
+
+/** lançamentos, um bloco por mês */
+function txTables(pen, r, s) {
+  const byMonth = new Map();
+  for (const t of r.txs) { const k = ymOf(t.date); if (byMonth.has(k)) byMonth.get(k).push(t); else byMonth.set(k, [t]); }
+  const x = [M + 14, M + 53, M + 196, M + 291, M + 371, W - M - 14];
+  for (const [ym, list] of byMonth) {
+    const balance = r.months.find(m => m.ym === ym)?.balance ?? 0, cols = tableHead(pen, [['Data', x[0]], ['Descrição', x[1]], ['Categoria', x[2]], ['Conta ou cartão', x[3]], ['Situação', x[4]], ['Valor', x[5], true]]);
+    const head = { h: 36, draw: (y, more) => {
+      pen.text(cap(brMonthYear(ym)) + (more ? ', continuação' : ''), x[0], y + 13, 11, INK, { bold: true });
+      pen.text(`${count(list.length)} · saldo de ${money(balance)}`, x[5], y + 13, 9, MUTED, { align: 'right' });
+      cols.draw(y + 18);
+    } };
+    rowsPanel(pen, list.length, 16.5, (i, y) => {
+      const t = list[i], b = y + 11.5, payment = !isFlow(t);
+      const where = isCard(t) ? card(s, t.cardId)?.name ?? '' : account(s, t.accountId)?.name ?? '';
+      const status = isGoal(t) ? (t.kind === 'expense' ? 'Meta' : 'Da meta') : isTransfer(t) ? 'Transf.' : isRefund(t) ? 'Estorno' : payment ? 'Pag. fatura' : isCard(t) ? 'Cartão' : t.paid ? (t.kind === 'income' ? 'Recebido' : 'Pago') : (t.kind === 'income' ? 'A receber' : 'A pagar');
+      pen.text(brDate(t.date).slice(0, 5), x[0], b, 9, MUTED);
+      pen.text(t.desc, x[1], b, 9, payment ? MUTED : INK, { bold: !payment, maxW: 138 });
+      pen.text(t.category, x[2], b, 9, MUTED, { maxW: 90 });
+      pen.text(where, x[3], b, 9, MUTED, { maxW: 75 });
+      if (!t.paid && !payment) { pen.font(8.2, true); pen.chip(status, x[4] + pen.measure(status) + 8.2 * 1.6 - 5, b, 8.2, ACCENT, WASH.accent); }
+      else pen.text(status, x[4], b, 9, MUTED, { maxW: 58 });
+      const plus = t.kind === 'income' || isRefund(t);
+      // estorno no cartão: valor devolvido na fatura, com "+" (o dado é negativo)
+      pen.text((plus ? '+ ' : '− ') + money(Math.abs(t.value)), x[5], b, 9, payment ? MUTED : plus ? GREEN : INK, { bold: !payment, align: 'right' });
+    }, { head });
   }
 }
 
-function txTable(pen, r, s) {
-  const cols = [['Data', 58], ['Descrição', 150], ['Categoria', 90], ['Conta / cartão', 86], ['Situação', 62], ['Valor', CW - 446]];
-  tableHeader(pen, cols, 5);
-  r.txs.forEach((t, i) => {
-    rowBreak(pen, 17, cols, 5);
-    if (i % 2 === 1) pen.rect(M, pen.y, CW, 17, ZEBRA);
-    const base = pen.y + 11.5, payment = !isFlow(t);
-    let x = M + 6;
-    const where = isCard(t) ? 'Cartão ' + (card(s, t.cardId)?.name ?? '') : account(s, t.accountId)?.name ?? '';
-    const status = isGoal(t) ? (t.kind === 'expense' ? 'Meta' : 'Da meta') : isTransfer(t) ? 'Transf.' : isRefund(t) ? 'Estorno' : payment ? 'Pag. fatura' : isCard(t) ? 'Cartão' : t.paid ? (t.kind === 'income' ? 'Recebido' : 'Pago') : (t.kind === 'income' ? 'A receber' : 'A pagar');
-    pen.text(brDate(t.date), x, base, 8, MUTED); x += cols[0][1];
-    pen.text(t.desc, x, base, 8.5, payment ? MUTED : INK, { maxW: cols[1][1] - 8 }); x += cols[1][1];
-    pen.text(t.category, x, base, 8, MUTED, { maxW: cols[2][1] - 8 }); x += cols[2][1];
-    pen.text(where, x, base, 8, MUTED, { maxW: cols[3][1] - 8 }); x += cols[3][1];
-    pen.text(status, x, base, 8, !t.paid && !payment ? ACCENT : MUTED, { maxW: cols[4][1] - 6 }); x += cols[4][1];
-    const color = payment ? MUTED : t.kind === 'income' || isRefund(t) ? GREEN : RED;
-    // estorno no cartão: valor devolvido na fatura, com "+" (o dado é negativo)
-    pen.text((t.kind === 'income' || isRefund(t) ? '+ ' : '− ') + money(Math.abs(t.value)), x + cols[5][1] - 8, base, 8.5, color, { bold: !payment, align: 'right' });
-    pen.y += 17;
-  });
-  pen.line(M, pen.y, W - M, pen.y);
+/** quebra [s] em linhas de até [max] pontos (palavra maior que a linha fica sozinha) */
+export function wrapText(s, max, size, bold = false) {
+  const lines = [];
+  for (const para of String(s).split('\n')) {
+    let cur = '';
+    for (const word of para.split(' ')) {
+      const next = cur ? `${cur} ${word}` : word;
+      if (textWidth(next, size, bold) <= max || !cur) cur = next; else { lines.push(cur); cur = word; }
+    }
+    lines.push(cur);
+  }
+  return lines;
+}
+
+function howTo(pen, items) {
+  const all = items.map(t => wrapText(t, CW - 2 * IN - 12, 9.5)), h = 40 + all.reduce((n, l) => n + l.length * 14, 0);
+  pen.need(h + 8);
   pen.y += 8;
+  pen.rect(M, pen.y, CW, h, WASH.accent, 20);
+  pen.text('Como ler este relatório', M + IN, pen.y + 22, 12, INK, { bold: true });
+  let y = pen.y + 40;
+  for (const lines of all) {
+    pen.text('•', M + IN, y, 9.5, SOFT);
+    for (const l of lines) { pen.text(l, M + IN + 12, y, 9.5, SOFT); y += 14; }
+  }
+  pen.y += h;
 }
 
 // ------------------------------------------------------------------ arquivo PDF
@@ -423,11 +473,18 @@ export function assemble(pages, info) {
   const catalog = add(null), pagesId = add(null);
   const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  // blocos translúcidos, fundos e ícone: só entram no arquivo os que as páginas usam
+  const uses = k => pages.some(p => p.includes(k));
+  const a66 = add('<< /Type /ExtGState /ca 0.66 >>'), a12 = add('<< /Type /ExtGState /ca 0.12 >>');
+  const shades = Object.values(GROUND_PDF).filter(g => uses(`/${g.id} sh`)).map(g => { const m = groundMesh(g, W, H); return `/${g.id} ${add(`<< ${m.dict} /Length ${m.data.length} >>\nstream\n${m.data}\nendstream`)} 0 R`; });
+  const jpeg = atob(LOGO_JPEG);
+  const logo = add(`<< /Type /XObject /Subtype /Image /Width ${LOGO_SIZE} /Height ${LOGO_SIZE} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n${jpeg}\nendstream`);
+  const res = `<< /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> /ExtGState << /A66 ${a66} 0 R /A12 ${a12} 0 R >> /XObject << /Logo ${logo} 0 R >>${shades.length ? ` /Shading << ${shades.join(' ')} >>` : ''} >>`;
   const kids = [];
   for (const content of pages) {
     const bytes = content.length; // só ASCII (texto já escapado em octal)
     const c = add(`<< /Length ${bytes} >>\nstream\n${content}\nendstream`);
-    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`));
+    kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W} ${H}] /Resources ${res} /Contents ${c} 0 R >>`));
   }
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map(k => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;

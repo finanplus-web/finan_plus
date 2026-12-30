@@ -9,7 +9,7 @@ import { buildReport, preset, PRESETS, reportFileName } from './report.js';
 import { renderPdf } from './pdf.js';
 import { hashPin, verifyPin, pinValidFormat } from './store.js';
 import { icon } from './icons.js';
-import { esc, attr, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText } from './ui.js';
+import { esc, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText, toneTile } from './ui.js';
 import { ctx, money, APP_VERSION, catIcon } from './ctx.js';
 import { billImportSheet, cardHasBillPassword, forgetBillPassword } from './billsheet.js';
 export { billImportSheet };
@@ -46,17 +46,16 @@ const onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEve
 // ------------------------------------------------------------------ adicionar (botão +)
 /** Despesa, Receita ou Nova recorrência (o + do celular, como no app Android) */
 export function addChoiceSheet() {
-  const row = (act, data, ic, cls, title, sub) => `<button type="button" class="choiceRow glass" data-choice="${act}"${data ? ` data-kind="${data}"` : ''}>
-    <span class="tile ${cls}" aria-hidden="true">${icon(ic, 22)}</span><span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 20)}</button>`;
   const firstCard = Features.visible(ctx.state, 'cartoes') ? ctx.state.cards[0] : null; // Cartões oculto: sem estorno
-  const d = openSheet({ title: 'Adicionar movimentação', subtitle: 'Escolha o que deseja registrar. Dica: segure o + para lançar uma despesa direto.', body: `<div class="choiceList">
-    ${row('tx', 'expense', 'arrow-downward', 'out', 'Despesa', 'Dinheiro que saiu')}
-    ${row('tx', 'income', 'arrow-upward', 'in', 'Receita', 'Dinheiro que entrou')}
-    ${firstCard ? row('refund', '', 'north-east', '', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
-    ${row('bill', '', 'receipt-long', '', 'Ler boleto ou fatura', 'PDF, linha digitável ou Pix')}
-    ${Features.visible(ctx.state, 'recorrencias') ? row('recurring', '', 'repeat', '', 'Nova recorrência', 'Configure uma movimentação que se repete') : ''}
-    ${row('transfer', '', 'transfer', '', 'Transferência entre contas', 'Mova dinheiro de uma conta para outra')}
-    ${Features.visible(ctx.state, 'compartilhadas') ? row('shared', '', 'group', '', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou') : ''}</div>` });
+  const attrs = (act, kind) => `data-choice="${act}"${kind ? ` data-kind="${kind}"` : ''}`;
+  const block = (act, kind, ic, tone, title, sub) => `<button type="button" class="tile2 w-${tone}" ${attrs(act, kind)}><span class="tileTop"><span class="tileDot t-${tone}" aria-hidden="true">${icon(ic, 20, 'fill')}</span></span><span class="tileTxt"><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+  const row = (act, ic, tone, title, sub) => `<button type="button" class="pRow" ${attrs(act)}>${toneTile(ic, tone, 40)}<span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 18, 'chev')}</button>`;
+  const d = openSheet({ title: 'Adicionar', subtitle: 'Dica: segure o + para lançar uma despesa direto.', body: `<div class="stack"><div class="tileGrid">
+    ${block('tx', 'expense', 'arrow-downward', 'exp', 'Despesa', 'Dinheiro que saiu')}${block('tx', 'income', 'arrow-upward', 'inc', 'Receita', 'Dinheiro que entrou')}
+    ${block('transfer', '', 'transfer', 'accent', 'Transferência', 'De uma conta para outra')}${block('bill', '', 'barcode', 'neutral', 'Ler boleto ou fatura', 'PDF, linha digitável ou Pix')}</div>
+    <section class="panel">${firstCard ? row('refund', 'north-east', 'card', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
+    ${Features.visible(ctx.state, 'recorrencias') ? row('recurring', 'repeat', 'accent', 'Nova recorrência', 'Configure uma movimentação que se repete') : ''}
+    ${Features.visible(ctx.state, 'compartilhadas') ? row('shared', 'group', 'inc', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou') : ''}</section></div>` });
   d.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => {
     const c = b.dataset.choice;
     if (c === 'recurring') recurringEditor(); else if (c === 'shared') sharedEditor(); else if (c === 'transfer') transferEditor();
@@ -112,7 +111,7 @@ export function txEditor(kind = 'expense', id = null, date = null, o = {}) {
         ${check('recurring', 'Repetir mensalmente', false, { sub: 'Cria uma recorrência a partir desta data' })}</div>`}
     </div>
     <div class="sheetActions">${t ? btn('Excluir lançamento', { act: 'sheet-delete', cls: 'danger' }) : ''}${btn('', { submit: true, cls: 'primary', id: 'saveBtn' })}</div></form>`;
-  const d = openSheet({ title: titleOf(), subtitle: subOf(), body });
+  const d = openSheet({ ground: isPayment ? 'card' : 'blue', title: titleOf(), subtitle: subOf(), body });
   const f = d.querySelector('#txForm');
   const more = d.querySelector('#moreBox'), moreBtn = d.querySelector('#moreBtn');
   const setMore = open => { more.hidden = !open; moreBtn.setAttribute('aria-expanded', open); moreBtn.querySelector('span').textContent = open ? 'Menos opções' : 'Mais opções'; };
@@ -194,7 +193,7 @@ export function movesFiltersSheet() {
     <div class="presetRow">${btn('Este mês', { act: 'moves-preset', data: { p: 'month' } })}${btn('30 dias', { act: 'moves-preset', data: { p: '30' } })}${btn('Tudo', { act: 'moves-preset', data: { p: 'all' } })}</div>
     <h4 class="fLabel">Situação</h4>${segmented('st', [['', 'Todos'], ['paid', 'Realizados'], ['pending', 'Pendentes']], f.st || '', { label: 'Situação' })}
     <div class="sheetActions">${btn('Pronto', { submit: true, cls: 'primary' })}</div></form>`;
-  const d = openSheet({ title: 'Período e filtros', subtitle: 'O período também vale para o Resumo.', body });
+  const d = openSheet({ ground: 'blue', title: 'Período e filtros', subtitle: 'O período também vale para o Resumo.', body });
   const form = d.querySelector('#f');
   const sync = () => { form.from.value = f.from || ''; form.to.value = f.to || ''; };
   form.from.onchange = () => { f.from = form.from.value || null; f.all = !f.from && !f.to; f.limit = 300; ctx.render(); };
@@ -228,7 +227,7 @@ export function goalEditor(id = null, pre = null) {
     ${field('Prazo (opcional)', input('deadline', g?.deadline ?? '', { type: 'date' }))}
     ${field('Contribuição mensal planejada (opcional)', moneyInput('monthly', g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ''))}
     ${actions('Salvar', g ? 'Excluir meta' : null)}</form>`;
-  const d = openSheet({ title: g ? 'Editar meta' : 'Nova meta', subtitle: g ? `Guardado até agora: ${money(g.saved)}` : 'Dê um nome e um valor ao seu objetivo.', body });
+  const d = openSheet({ ground: 'goal', title: g ? 'Editar meta' : 'Nova meta', subtitle: g ? `Guardado até agora: ${money(g.saved)}` : 'Dê um nome e um valor ao seu objetivo.', body });
   const f = d.querySelector('#f');
   const sync = () => {
     if (!g) return;
@@ -268,7 +267,7 @@ export function goalMoveView(t) {
       <p class="muted small">${saved ? 'Este valor saiu do saldo da conta para a meta. Não conta como despesa, nem nos limites ou no assistente.' : 'Este valor voltou da meta para o saldo da conta. Não conta como receita.'}</p></div>
     <p class="muted small">Para mudar o valor, guarde ou retire pela própria meta.</p>
     <div class="sheetActions">${btn('Excluir lançamento', { act: 'sheet-delete', cls: 'danger' })}${goal ? btn('Abrir a meta', { id: 'openGoal', cls: 'primary', icon: 'flag', iconSize: 18 }) : ''}</div></div>`;
-  const d = openSheet({ title: saved ? 'Guardado na meta' : 'Retirado da meta', subtitle: goal?.name ?? 'Meta excluída', body });
+  const d = openSheet({ ground: 'goal', title: saved ? 'Guardado na meta' : 'Retirado da meta', subtitle: goal?.name ?? 'Meta excluída', body });
   d.querySelector('#openGoal')?.addEventListener('click', () => goalEditor(goal.id));
   onDelete(d, async () => {
     const what = !goal ? 'O saldo da conta volta ao que era antes deste lançamento.'
@@ -300,7 +299,7 @@ export function transferEditor(transferId = null, o = {}) {
       ${field('Descrição (opcional)', input('desc', desc, { max: 200, placeholder: 'Transferência' }))}</div>
     <p class="infoBox">${icon('info', 18)}<span>O valor sai de uma conta e entra na outra. Não conta como receita nem despesa, nem nos limites, relatórios ou no assistente.</span></p>
     ${actions(l ? 'Salvar' : 'Transferir', l ? 'Excluir transferência' : null)}</form>`;
-  const d = openSheet({ title: l ? 'Editar transferência' : 'Transferência entre contas', subtitle: l ? Transfers.route(s, l) : 'Mova dinheiro entre as suas contas.', body });
+  const d = openSheet({ ground: 'blue', title: l ? 'Editar transferência' : 'Transferência entre contas', subtitle: l ? Transfers.route(s, l) : 'Mova dinheiro entre as suas contas.', body });
   d.querySelector('#trSwap').onclick = () => {
     const f = d.querySelector('input[name="fromId"]').value, t = d.querySelector('input[name="toId"]').value;
     setSelectValue(d, 'fromId', t, false); setSelectValue(d, 'toId', f, false);
@@ -317,7 +316,7 @@ export function accountEditor(id = null) {
   const s = ctx.state, a = id ? account(s, id) : null;
   const body = `<form id="f" novalidate>${field('Nome', input('name', a?.name ?? '', { max: 40 }))}
     ${field('Saldo inicial (R$)', moneyInput('initial', a ? Money.input(a.initial) : '0,00'))}${actions('Salvar', a && s.accounts.length > 1 ? 'Excluir conta' : null)}</form>`;
-  const d = openSheet({ title: a ? 'Editar conta' : 'Nova conta', subtitle: 'O saldo inicial entra no saldo atual.', body });
+  const d = openSheet({ ground: 'blue', title: a ? 'Editar conta' : 'Nova conta', subtitle: 'O saldo inicial entra no saldo atual.', body });
   guard(d.querySelector('#f'), v => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial), 'Conta salva'));
   onDelete(d, async () => {
     const o = Ops.deleteAccount(ctx.state, a.id);
@@ -335,7 +334,7 @@ export function cardEditor(id = null) {
     ${c ? `<div class="billShortcut">${btn('Ler a fatura deste cartão (PDF)', { act: 'bill', icon: 'receipt-long' })}</div>
       <p class="hint billPw" hidden><span>Senha do PDF da fatura lembrada neste aparelho.</span>${btn('Esquecer senha', { act: 'forget-pw', cls: 'danger small' })}</p>` : ''}
     ${actions('Salvar', c ? 'Excluir cartão' : null)}</form>`;
-  const d = openSheet({ title: c ? 'Editar cartão' : 'Novo cartão', subtitle: 'Compras feitas após o dia de fechamento entram na fatura seguinte.', body });
+  const d = openSheet({ ground: 'card', title: c ? 'Editar cartão' : 'Novo cartão', subtitle: 'Compras feitas após o dia de fechamento entram na fatura seguinte.', body });
   guard(d.querySelector('#f'), v => apply(Ops.saveCard(ctx.state, c?.id ?? null, v.name, v.limit, v.close, v.due), 'Cartão salvo'));
   if (c) {
     d.querySelector('[data-act="bill"]').onclick = () => billImportSheet({ cardId: c.id });
@@ -355,10 +354,10 @@ export function cardEditor(id = null) {
 export function payInvoiceEditor(cardId) {
   const s = ctx.state, c = card(s, cardId), cur = c && Finance.cardStatus(s, c, today()).current;
   if (!c || !cur) return notice('Fatura', 'Não há fatura em aberto neste cartão.');
-  const body = `<form id="f" novalidate>${field('Valor pago (R$)', moneyInput('value', Money.input(cur.open)))}
+  const body = `<form id="f" novalidate><div class="formCard valueCard">${field('Valor pago (R$)', moneyInput('value', Money.input(cur.open)))}</div>
     ${selectField('accountId', 'Pago com a conta', accOpts(s), s.accounts[0].id)}
     ${field('Data do pagamento', input('date', today(), { type: 'date' }))}${actions('Registrar pagamento')}</form>`;
-  const d = openSheet({ title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
+  const d = openSheet({ ground: 'card', title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
   guard(d.querySelector('#f'), v => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date), 'Pagamento registrado'));
 }
 
@@ -376,7 +375,7 @@ export function recurringEditor(id = null) {
     <div id="recCard">${s.cards.length ? selectField('cardId', 'Cartão (opcional)', [['', 'Nenhum (debita da conta)', 'account-balance'], ...cardOpts(s)], r?.cardId ?? '') : ''}</div>
     ${r ? check('active', 'Ativa', r.active, { sub: 'Pausada não gera novos lançamentos' }) : field('Começa em', input('start', today(), { type: 'date' }))}
     ${actions('Salvar', r ? 'Excluir recorrência' : null)}</form>`;
-  const d = openSheet({ title: r ? 'Editar recorrência' : 'Nova recorrência', subtitle: 'Cria um lançamento pendente por mês, a partir da data de início.', body });
+  const d = openSheet({ ground: 'blue', title: r ? 'Editar recorrência' : 'Nova recorrência', subtitle: 'Cria um lançamento pendente por mês, a partir da data de início.', body });
   const f = d.querySelector('#f');
   const sync = () => { const w = d.querySelector('#recCard'); if (w) w.hidden = k !== 'expense'; };
   bindSegmented(f, 'kind', v => { k = v; setSelectOptions(f, 'category', catOpts(cats(k)), f.category.value); sync(); });
@@ -391,7 +390,7 @@ export function limitEditor(current = null) {
   const cats = current != null && !s.cats.expense.includes(current) ? [...s.cats.expense, current] : s.cats.expense; // limite de categoria que não está mais na lista
   const body = `<form id="f" novalidate>${selectField('category', 'Categoria', catOpts(cats), current ?? s.cats.expense[0])}
     ${field('Valor mensal (R$)', moneyInput('value', current != null && s.limits.has(current) ? Money.input(s.limits.get(current)) : ''))}${actions('Salvar', current != null ? 'Excluir limite' : null)}</form>`;
-  const d = openSheet({ title: current == null ? 'Novo limite' : 'Editar limite', subtitle: 'Valor máximo mensal da categoria. Despesas pendentes do mês também contam.', body });
+  const d = openSheet({ ground: 'blue', title: current == null ? 'Novo limite' : 'Editar limite', subtitle: 'Valor máximo mensal da categoria. Despesas pendentes do mês também contam.', body });
   guard(d.querySelector('#f'), v => apply(Ops.saveLimit(ctx.state, current, v.category, v.value), 'Limite salvo'));
   onDelete(d, async () => { if (await ask('Excluir limite', `Excluir o limite de “${current}”?`, { ok: 'Excluir', danger: true })) { ctx.replace(Ops.deleteLimit(ctx.state, current)); closeSheet(); } });
 }
@@ -474,7 +473,7 @@ export function pdfDialog() {
     <p class="muted small" id="pdfPreview"></p>
     <p class="infoBox warnBox">${icon('warning', 18)}<span>O PDF mostra os valores mesmo com “Ocultar valores” ligado e não é criptografado: guarde em local seguro e cuidado ao compartilhar.</span></p>
     ${actions('Gerar PDF')}</form>`;
-  const d = openSheet({ title: 'Relatório em PDF', body });
+  const d = openSheet({ ground: 'green', title: 'Relatório em PDF', body });
   const f = d.querySelector('#f');
   const upd = () => {
     const a = f.from.value, b = f.to.value, p = d.querySelector('#pdfPreview');
