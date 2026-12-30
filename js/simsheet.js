@@ -6,7 +6,7 @@
 import { Money, Finance } from './core.js';
 import { Simulator } from './simulator.js';
 import { icon } from './icons.js';
-import { esc, attr, openSheet, closeSheet, field, moneyInput, input, btn, stepper, bindStepper, backLink } from './ui.js';
+import { esc, attr, openSheet, closeSheet, field, moneyInput, input, btn, stepper, bindStepper, giant, stat, statGrid } from './ui.js';
 import { ctx, hidden } from './ctx.js';
 import { goalEditor } from './editors.js';
 
@@ -25,9 +25,11 @@ const fresh = () => ({ inc: '', exp: '', adjust: null, save: { per: '200,00', mo
 const m = c => hidden() ? 'R$ ••••' : Money.format(c);
 const plural = (n, one, many) => n === 1 ? `1 ${one}` : `${n} ${many}`;
 const line = (l, v, cls = '') => `<div class="simLine"><span>${esc(l)}</span><b class="${cls}">${esc(v)}</b></div>`;
-const result = (big, sentence, cls = 'accent') => `<small class="eyebrow">Resultado</small><div class="simBig ${cls}">${esc(big)}</div>${sentence ? `<p class="simSentence">${esc(sentence)}</p>` : ''}`;
+const big = (label, value, sentence, cls = '') => giant(label, value, { cls: cls === 'accent' || cls === 'muted' ? '' : cls, support: sentence ? esc(sentence) : '' });
+const result = (value, sentence, cls = '') => big('Resultado', value, sentence, cls);
 const whyText = t => `<p class="simWhy">${esc(t)}</p>`;
 const msg = t => `<p class="muted">${esc(t)}</p>`;
+const TONE = { save: 'inc', buy: 'accent', income: 'goal', debt: 'exp' }, GROUND = { save: 'green', buy: 'card', income: 'red', debt: 'green' };
 const safe = `<div class="simSafe">${icon('shield', 16)}<span>Simulação: seus dados não mudam</span></div>`;
 
 function base() {
@@ -41,8 +43,8 @@ export function simulatorSheet(scen = null, reset = true) {
   if (reset || !st) st = fresh();
   const cur = SCEN.find(x => x[0] === scen);
   const body = `<div class="simWrap">${cur ? '' : '<p class="muted">Teste decisões antes de tomá-las.</p>'}${safe}
-    ${cur ? `<form class="simForm" novalidate>${formFor(scen)}</form><div class="simBox" id="simOut" aria-live="polite"></div><div id="simGoal"></div>` : homeBody()}</div>`;
-  const d = openSheet({ title: cur ? TITLES[scen] : 'E se…?', body, back: cur ? { label: 'E se…?', onClick: () => simulatorSheet(null, false) } : null });
+    ${cur ? `<div id="simOut" class="simOut" aria-live="polite"></div><form class="simForm panel pad" novalidate>${formFor(scen)}</form><div id="simGoal"></div>` : homeBody()}</div>`;
+  const d = openSheet({ title: cur ? TITLES[scen] : 'E se…?', ground: cur ? GROUND[scen] : 'card', body, back: cur ? { label: 'E se…?', onClick: () => simulatorSheet(null, false) } : null });
   const inner = d.querySelector('.sheetInner') || d;
   inner.addEventListener('click', e => {
     const b = e.target.closest('[data-sim]');
@@ -79,21 +81,21 @@ const adjustOpen = () => st.adjust ?? Simulator.base(ctx.state, ctx.today).month
 function baseCard() {
   const { auto, base: b } = base();
   const mo = n => n === 1 ? 'mês' : 'meses';
-  return `<small class="eyebrow">${auto.months > 1 ? `Sua base · média dos últimos ${auto.months} meses` : auto.months === 1 ? 'Sua base · média do último mês' : 'Sua base'}</small>
+  return `${giant('Sobra por mês', m(b.left), { cls: b.left < 0 ? 'negative' : '', support: esc(auto.months > 1 ? `Sua base: média dos últimos ${auto.months} meses` : auto.months === 1 ? 'Sua base: média do último mês' : 'Sua base') })}
     ${auto.months === 0 && b.income === 0 && b.expense === 0 ? '<p class="muted small">Ainda não há meses completos com valores realizados. Informe abaixo quanto entra e sai num mês típico.</p>' : ''}
-    <div class="simBase"><div><small>Entra</small><b class="green">${esc(m(b.income))}</b></div><div><small>Sai</small><b class="red">${esc(m(b.expense))}</b></div><div><small>Sobra</small><b class="${b.left < 0 ? 'red' : 'accent'}">${esc(m(b.left))}</b></div></div>
+    ${statGrid([stat('arrow-upward', 'inc', 'Entra', m(b.income)), stat('arrow-downward', 'exp', 'Sai', m(b.expense))])}
     ${auto.months >= 1 && auto.months <= 2 ? `<small class="muted">Pouco histórico: a média usa só ${auto.months} ${mo(auto.months)}. Os resultados são aproximados.</small>` : ''}`;
 }
 function refreshBase(inner) { const el = inner.querySelector('#simBase'); if (el) el.innerHTML = baseCard(); }
 
 function homeBody() {
   const { auto } = base(), open = adjustOpen();
-  return `<div class="simBox" id="simBase">${baseCard()}</div>
+  return `<div class="stack" id="simBase">${baseCard()}</div>
     <button type="button" class="btn link simAdjust" data-sim="adjust" aria-expanded="${open}">${open ? 'Ocultar ajuste da base' : 'Ajustar a base'}</button>
-    ${open ? `<div class="row2">${field('Entra por mês', input('inc', st.inc, { inputmode: 'decimal', placeholder: Money.input(auto.income), max: 20 }))}${field('Sai por mês', input('exp', st.exp, { inputmode: 'decimal', placeholder: Money.input(auto.expense), max: 20 }))}</div>
+    ${open ? `<div class="row2 panel pad">${field('Entra por mês', input('inc', st.inc, { inputmode: 'decimal', placeholder: Money.input(auto.income), max: 20 }))}${field('Sai por mês', input('exp', st.exp, { inputmode: 'decimal', placeholder: Money.input(auto.expense), max: 20 }))}</div>
       <small class="muted">Vazio = usa a média. Vale só para esta simulação.</small>` : ''}
-    <h4 class="simH">Escolha uma pergunta</h4>
-    ${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="simScen" data-sim="go" data-s="${k}"><span class="simIco">${icon(ic, 22)}</span><span class="simTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 20)}</button>`).join('')}`;
+    <h4 class="groupTitle">Escolha uma pergunta</h4>
+    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE[k]}">${icon(ic, 20, 'fill')}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('')}</div>`;
 }
 
 // ------------------------------------------------------------------ formulários
@@ -128,9 +130,9 @@ function update(inner, scen) {
     else {
       const r = Simulator.save(b, v, n);
       over = r.overLeft;
-      html = `<small class="eyebrow">${esc(`Em ${plural(n, 'mês', 'meses')} você juntaria`)}</small><div class="simBig goalTxt num">${esc(m(r.total))}</div>`
+      html = big(`Em ${plural(n, 'mês', 'meses')} você juntaria`, m(r.total)) + '<div class="simLines">'
         + [6, 12, 24].filter(k => k !== n).map(k => line(`Em ${k} meses`, m(v * k))).join('')
-        + line('Sobra por mês guardando', m(r.newLeft), r.newLeft < 0 ? 'red' : '')
+        + line('Sobra por mês guardando', m(r.newLeft), r.newLeft < 0 ? 'red' : '') + '</div>'
         + (r.overLeft ? `<div class="simAlert" role="note">${icon('warning', 20)}<p>${esc((b.left < 0 ? 'Hoje já sai mais do que entra. ' : 'Esse valor é maior do que sobra por mês. ') + `Para guardar ${m(v)}, seria preciso reduzir ${m(v - b.left)} nas saídas do mês.`)}</p></div>` : '')
         + whyText('Não considera rendimento do dinheiro guardado.');
     }

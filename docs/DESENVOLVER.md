@@ -11,7 +11,7 @@ npm test           # 95 testes (node --test)
 ```
 
 ```
-index.html, style.css     estrutura e visual (Liquid Glass, 6 temas, layout de computador)
+index.html, style.css     estrutura e visual (visual "Saldo gigante", 11 opções de tema, layout de computador)
 js/core.js                núcleo sem interface (testado): modelo, dinheiro, finanças, operações, backup
 js/assist.js              assistente: texto, dicionário, categorias, resumo, dicas, perguntas
 js/report.js, js/pdf.js   números do relatório e gerador de PDF próprio

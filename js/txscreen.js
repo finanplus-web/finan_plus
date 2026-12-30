@@ -6,15 +6,15 @@
 // destaque com formatação pt-BR enquanto digita, categorias e data em chips, descrição com sugestões e "Mais opções"
 // recolhido com resumo. Salva pelo mesmo Ops.saveTx de antes (nenhum campo novo) e avisa com "Desfazer".
 // Reserva para meta e pagamento de fatura continuam nos editores de antes (editors.js).
-import { Ops, Money, Finance, addDays, brDate, isFlow, isRefund, NOTE_MAX, Features, ymYear, ymMonth, MONTHS_SHORT, card as cardOf } from './core.js';
+import { Ops, Finance, addDays, brDate, isFlow, isRefund, NOTE_MAX, Features, ymYear, ymMonth, MONTHS_SHORT, card as cardOf } from './core.js';
 import { Categorizer } from './assist.js';
 import { AmountInput, TxForm } from './txform.js';
 import { Words } from './words.js';
 import { ScreenRules } from './screenrules.js';
 import { icon } from './icons.js';
-import { esc, attr, openSheet, closeSheet, notice, ask, confirmDlg, toast, why, segmented, bindSegmented, stepper, bindStepper,
+import { toneTile, esc, attr, openSheet, closeSheet, notice, ask, confirmDlg, toast, why, segmented, bindSegmented, stepper, bindStepper,
   selectField, setSelectValue, dangerText, pickOption, CREATE_PREFIX, btn } from './ui.js';
-import { ctx, catIcon } from './ctx.js';
+import { ctx, catIcon, catTone } from './ctx.js';
 import { billImportSheet } from './billsheet.js';
 
 /**
@@ -66,17 +66,17 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
 
   const body = `<div class="txScreen">
     <header class="txTop">
-      <button type="button" class="txClose" data-close aria-label="Fechar">${icon('close', 24)}</button>
       <h2 id="sheetTitle" class="txTitle">${esc(title())}</h2>
-      ${t ? '' : `<button type="button" class="txBill" id="txBill">${icon('receipt-long', 18)}<span>Ler boleto</span></button>`}
+      <div class="topPill">${t ? '' : `<button type="button" class="txBill" id="txBill" aria-label="Ler boleto">${icon('barcode', 22)}</button>`}<button type="button" class="txClose" data-close aria-label="Fechar">${icon('close', 22)}</button></div>
     </header>
     <form id="txForm" class="txBody" novalidate>
       ${segmented('kind', [['expense', 'Despesa', 'arrow-downward'], ['income', 'Receita', 'arrow-upward']], st.kind, { label: 'Tipo do lançamento', cls: 'txKind' })}
-      <label class="amountBox" for="txAmount"><span class="fLabel">Valor</span>
+      <label class="amountBox" for="txAmount"><span class="fLabel" id="txAsk">Quanto foi?</span>
         <span class="amountRow"><span class="cur" aria-hidden="true">R$</span><input id="txAmount" name="amount" inputmode="decimal" autocomplete="off" placeholder="0,00" maxlength="22" value="${attr(st.amount)}" aria-label="Valor em reais" aria-describedby="txAmtErr"></span>
         <small class="amtErr" id="txAmtErr" role="alert"></small></label>
-      <h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
-      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small>
+      <section class="panel pad txCard"><h3 class="fLabel" id="txCatLabel">Categoria</h3><div class="catTiles" id="txCats" role="group" aria-labelledby="txCatLabel"></div>
+      <small class="muted catTip">Não achou a categoria? Toque em Todas para buscar ou criar uma nova.</small></section>
+      <section class="panel pad txCard">
       <h3 class="fLabel" id="txDateLabel">Data</h3><div class="chipRow" id="txDates" role="group" aria-labelledby="txDateLabel"></div>
       <input type="date" id="txDate" class="txDateInput" value="${attr(st.date)}" aria-label="Escolher a data" hidden>
       <label class="fLabel" for="txDesc">Descrição (opcional)</label>
@@ -85,9 +85,9 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
       <div id="catHint"></div>
       <label class="fLabel" for="txNote">Anotações (opcional)</label>
       <textarea id="txNote" name="note" class="txDesc txNote" rows="2" maxlength="${NOTE_MAX}" placeholder="Ex.: troca combinada com a loja até 20/12" aria-describedby="txNoteCount">${esc(st.note)}</textarea>
-      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small>
-      <section class="moreCard glass">
-        <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore"><span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon('expand-more', 22)}</button>
+      <small class="muted small txNoteCount" id="txNoteCount" aria-live="polite"></small></section>
+      <section class="moreCard panel">
+        <button type="button" class="moreHead" id="txMoreBtn" aria-expanded="false" aria-controls="txMore">${toneTile('tune', 'neutral', 40)}<span><b>Mais opções</b><small id="txMoreSum"></small></span>${icon('expand-more', 22)}</button>
         <div class="moreBody" id="txMore"${refundCard ? '' : ' hidden'}>
           <div id="txPayWrap"></div>
           <label class="switchRow" id="txRefundRow"><span><b>Estorno no cartão</b><small class="muted">Valor devolvido na fatura (ex.: produto com defeito). Abate a fatura e o gasto da categoria.</small></span><input type="checkbox" role="switch" name="refund"${init.refund ? ' checked' : ''}></label>
@@ -103,7 +103,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     </form>
     <footer class="txFoot"><button type="submit" form="txForm" class="btn primary txSave" id="txSave"></button></footer>
   </div>`;
-  const d = openSheet({ raw: true, cls: 'txSheet', body, canClose, focus: t ? '.txClose' : '#txAmount' });
+  const d = openSheet({ raw: true, cls: 'txSheet', ground: refundCard ? 'card' : init.kind === 'income' ? 'green' : 'red', body, canClose, focus: t ? '.txClose' : '#txAmount' });
   const f = d.querySelector('#txForm'), amt = d.querySelector('#txAmount'), descEl = d.querySelector('#txDesc');
   // fechar e Esc perguntam antes de descartar (openSheet liga o [data-close] e o Esc com canClose)
 
@@ -112,8 +112,8 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     const all = choicesOf(st.kind), cur = TxForm.displayCategory(st.category);
     const list = [...new Set([cur, ...TxForm.recentCategories(s.txs, st.kind, all, 4), ...all].filter(c => String(c ?? '').trim()))].slice(0, 4);
     // quadradinhos com ícone e nome embaixo (REDESENHO.md do app Android): as 4 mais usadas e "Todas"
-    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="catTile${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc">${icon(catIcon(c), 24)}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join('')
-      + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc">${icon('chevron-right', 24)}</span><span class="catTileName">Todas</span></button>`;
+    d.querySelector('#txCats').innerHTML = list.map(c => `<button type="button" class="catTile${c === cur ? ' on' : ''}" data-cat="${attr(c)}" aria-pressed="${c === cur}"><span class="catTileIc t-${catTone(c)}">${icon(catIcon(c), 24, 'fill')}</span><span class="catTileName">${esc(Words.ordinal(c))}</span></button>`).join('')
+      + `<button type="button" class="catTile" id="txAllCats" aria-haspopup="dialog"><span class="catTileIc t-neutral">${icon('more-horiz', 24)}</span><span class="catTileName">Todas</span></button>`;
   };
   const drawDates = () => {
     const y = addDays(today, -1), other = st.date !== today && st.date !== y;
@@ -157,6 +157,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
     d.querySelector('#txSave').textContent = refund() ? 'Salvar estorno' : isExp() ? 'Salvar despesa' : 'Salvar receita';
     d.querySelector('#txAmtErr').textContent = AmountInput.isZeroTyped(st.amount) ? 'Informe um valor maior que zero.' : '';
     d.querySelector('.amountBox').classList.toggle('inc', !isExp() || refund());
+    d.dataset.ground = refund() ? 'card' : isExp() ? 'red' : 'green'; // o fundo diz se entrou ou saiu
     d.querySelector('#sheetTitle').textContent = title();
     const bill = d.querySelector('#txBill');
     if (bill) bill.hidden = !isExp() || refund();

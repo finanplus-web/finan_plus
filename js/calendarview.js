@@ -9,7 +9,7 @@ import { Totals } from './totals.js';
 import { ScreenRules } from './screenrules.js';
 import { MonthCalendar } from './calendar.js';
 import { icon } from './icons.js';
-import { esc, attr, btn, eyebrow, toneTile } from './ui.js';
+import { esc, attr, btn, toneTile, giant, stat, statGrid } from './ui.js';
 import { ctx, money, hidden } from './ctx.js';
 import { txRow } from './screens.js';
 
@@ -22,17 +22,17 @@ export function calendarView() {
   calDefaults();
   const s = ctx.state, today = ctx.today, ym = ctx.cal.ym;
   const days = MonthCalendar.build(s, ym, today);
-  const grid = calCard(days, ym, today);
-  const totals = monthTotals(Totals.month(s, ym, today));
+  const T = Totals.month(s, ym, today), grid = calCard(days, ym, today);
+  const totals = monthTotals(T);
   const sel = ctx.cal.day && ymOf(ctx.cal.day) === ym ? ctx.cal.day : null;
   const day = sel ? dayBox(sel, days.get(sel), today)
-    : `<div class="empty glass"><span>Toque num dia para ver os lançamentos dele.</span></div>`;
-  return ctx.cols === 1 ? grid + totals + day : `<div class="calLayout"><div>${grid}${totals}</div><div>${day}</div></div>`;
+    : `<div class="empty panel"><span>Toque num dia para ver os lançamentos dele.</span></div>`;
+  return ctx.cols === 1 ? `<div class="stack">${totals}${grid}${day}</div>` : `<div class="calLayout"><div class="stack">${totals}${grid}</div><div>${day}</div></div>`;
 }
 
 function calCard(days, ym, today) {
   const cells = MonthCalendar.cells(ym).map(d => d ? dayCell(d, days.get(d), today) : '<span class="calEmpty" aria-hidden="true"></span>').join('');
-  return `<section class="calCard glass" aria-label="Calendário de ${attr(MonthCalendar.monthTitle(ym))}">
+  return `<section class="calCard panel" aria-label="Calendário de ${attr(MonthCalendar.monthTitle(ym))}">
     <div class="calHead">
       ${roundBtn('chevron-left', 'Mês anterior', 'cal-shift', { d: -1 })}
       <div class="calTitle"><h3 aria-live="polite">${esc(MonthCalendar.monthTitle(ym))}</h3>
@@ -61,14 +61,12 @@ function dayCell(d, day, today) {
     ${day?.overdue ? `<span class="warn">${icon('warning', 11)}</span>` : ''}<span class="n">${+d.slice(8, 10)}</span>${val}${dots}</button>`;
 }
 
-/** os mesmos totais da lista (glossário único): A receber | A pagar (+ metas) | Previsto; mês passado: Entrou | Saiu | Saldo final */
+/** os mesmos totais da lista (glossário único): o previsto do mês e, embaixo, o que falta receber e pagar (+ metas) */
 function monthTotals(t) {
   const past = t.whenIs === Totals.WHEN.PAST;
-  const cell = (l, v, cls) => `<div><small>${esc(l)}</small><b class="num ${cls}">${money(v)}</b></div>`;
-  const cells = past ? cell('Entrou', t.realizedIn, 'green') + cell('Saiu', t.realizedOut + t.goalsSaved, 'red') + cell('Saldo final', t.closing, t.closing < 0 ? 'red' : 'accent')
-    : cell('A receber', t.toReceive, 'green') + cell(t.goalsPlanned > 0 ? 'A pagar + metas' : 'A pagar', t.toPay + t.goalsPlanned, 'red') + cell('Previsto', t.closing, t.closing < 0 ? 'red' : 'accent');
-  return `<section class="calTotals glass" aria-label="Totais do mês">${cells}</section>
-    <p class="muted small calNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p>`;
+  const cells = past ? [stat('arrow-upward', 'inc', 'Entrou', money(t.realizedIn)), stat('arrow-downward', 'exp', 'Saiu da conta', money(t.realizedOut + t.goalsSaved))]
+    : [stat('arrow-upward', 'inc', 'Falta receber', money(t.toReceive)), stat('arrow-downward', 'exp', t.goalsPlanned > 0 ? 'Falta pagar + metas' : 'Falta pagar', money(t.toPay + t.goalsPlanned))];
+  return `<section class="stack" aria-label="Totais do mês">${giant(past ? 'Saldo no fim do mês' : 'Previsto no fim do mês', money(t.closing), { center: true, cls: t.closing < 0 ? 'negative' : '' })}${statGrid(cells)}</section>`;
 }
 
 function dayBox(d, day, today) {
@@ -79,21 +77,20 @@ function dayBox(d, day, today) {
   const goalsTxt = hidden() || !day?.goals ? '' : `<small class="dayGoals ${day.goals > 0 ? 'goalTxt' : 'green'}">${icon('flag', 14)}${esc(day.goals > 0 ? `${Money.format(day.goals)} em metas` : `${Money.format(-day.goals)} retirados de metas`)}</small>`;
   const forecast = d >= today ? (() => {
     const f = Totals.forecastAt(ctx.state, d, today);
-    return `<div class="forecastRow glass"><span>Saldo previsto ao fim do dia</span><b class="${f < 0 ? 'negative' : ''}">${money(f)}</b></div>`;
+    return `<div class="forecastRow"><span>Saldo previsto ao fim do dia</span><b class="num${f < 0 ? ' negative' : ''}">${money(f)}</b></div>`;
   })() : '';
-  const rows = day && n ? day.txs.map(t => txRow(t, { noDate: true })).join('') + day.invoices.map(invoiceRow).join('')
-    : `<div class="empty glass"><b>Nada neste dia</b><span>Use Receita ou Despesa para lançar algo com esta data.</span></div>`;
-  return `<section class="section calDayBox" aria-label="Lançamentos do dia">
-    <div class="sectionHead"><div>${eyebrow(d === today ? 'Hoje' : d < today ? 'Dia escolhido' : 'Previsto')}<h3>${esc(MonthCalendar.dayTitle(d, today))}</h3>
-      <small class="muted">${esc(count + netTxt)}</small>${goalsTxt}</div></div>
-    <div class="dayBtns">${btn('Receita', { act: 'new-tx', data: { kind: 'income', date: d }, icon: 'add', iconSize: 18 })}${btn('Despesa', { act: 'new-tx', data: { kind: 'expense', date: d }, icon: 'remove', iconSize: 18 })}</div>
-    ${forecast}<div class="list">${rows}</div></section>`;
+  const rows = day && n ? day.txs.map(t => txRow(t, { noDate: true })).join('') + day.invoices.map(invoiceRow).join('') : '';
+  return `<section class="calDayBox stack" aria-label="Lançamentos do dia"><div class="dayBlock w-accent">
+    <h3>${esc(d === today ? 'Hoje, ' + MonthCalendar.dayTitle(d, today).toLowerCase() : MonthCalendar.dayTitle(d, today))}</h3><small>${esc(n ? count + netTxt : 'Nada neste dia. Use Receita ou Despesa para lançar algo com esta data.')}</small>${goalsTxt}${forecast}
+    <div class="dayBtns">${btn('Receita', { act: 'new-tx', data: { kind: 'income', date: d }, icon: 'arrow-upward', iconSize: 18, cls: 'ink' })}${btn('Despesa', { act: 'new-tx', data: { kind: 'expense', date: d }, icon: 'arrow-downward', iconSize: 18, cls: 'ink' })}</div></div>
+    ${rows ? `<div class="panel txPanel">${rows}</div>` : ''}
+    <p class="msNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p></section>`;
 }
 
 /** fatura em aberto que vence no dia; toque abre "Pagar fatura" */
 function invoiceRow(i) {
   return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}">
-    ${toneTile('credit-card', 'card', 42)}
+    ${toneTile('credit-card', 'card', 40)}
     <span class="meta"><b>Fatura ${esc(i.cardName)}</b><small>${i.overdue ? '<span class="red">Vencida · em aberto</span>' : 'Vence neste dia · toque para pagar'}</small></span>
-    <span class="amount num red">− ${money(i.amount)}</span></button>`;
+    <span class="amount num">− ${money(i.amount)}</span></button>`;
 }

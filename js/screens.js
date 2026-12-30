@@ -4,17 +4,13 @@
 // Telas do Finan+ web: Início, Lançamentos, Meu dinheiro, Resumo (relatórios), Assistente e Ajustes.
 // Cada tela só gera HTML; os cliques passam por data-act (tratados em app.js).
 // No computador as telas se dividem em 2 ou 3 colunas (ctx.cols); no celular, uma.
-import {
-  Finance, isCard, isFlow, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, ymLen, addDays, brDate, brDayMonth, brMonthLabel, brMonthYear, fullDate,
-  MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES,
-} from './core.js';
+import { Finance, isCard, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, addDays, brDate, brMonthYear, MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES } from './core.js';
 import { qrSvg } from './donation.js';
 import { Insights, Ask, ASK_EXAMPLES, Categorizer, Text, INSIGHT_LABELS } from './assist.js';
-import { compact } from './report.js';
-import { PDF_SERIES } from './pdf.js';
 import { icon } from './icons.js';
-import { esc, attr, btn, eyebrow, pageTitle, why, check, openSheet, closeSheet, toneTile, backLink, selectField, dangerText } from './ui.js';
-import { ctx, money, hidden, categoryIcon, catIcon, APP_VERSION } from './ctx.js';
+import { esc, attr, btn, eyebrow, why, check, openSheet, closeSheet, toneTile, backLink, selectField, dangerText, giant, stat, statGrid, tile, tileGrid, panel, panelRow, screenHead, topPill } from './ui.js';
+import { ctx, money, hidden, catIcon, catTone, catColors, APP_VERSION } from './ctx.js';
+import { MoneyView } from './moneyview.js';
 import { Totals } from './totals.js';
 import { HomeAdvice } from './homeadvice.js';
 import { SummaryView } from './summaryview.js';
@@ -24,19 +20,10 @@ import { Words } from './words.js';
 import { MonthCalendar, Period } from './calendar.js';
 import { PeriodCompare } from './simulator.js';
 import { calendarView, roundBtn } from './calendarview.js';
-import { sharedCardSubtitle } from './sharedview.js';
 import * as AutoBackup from './autobackup.js';
 
-const pct1 = v => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
-const pct0 = v => String(Math.round(v));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-const sumOf = l => l.reduce((n, t) => n + t.value, 0);
 const cols = (...c) => ctx.cols === 1 ? c.flat().join('') : `<div class="cols cols${c.length}">${c.map(x => `<div class="col">${x.join('')}</div>`).join('')}</div>`;
-const sectionHead = (eb, title, action = '') => `<div class="sectionHead"><div>${eb ? eyebrow(eb) : ''}<h3>${esc(title)}</h3></div>${action}</div>`;
-const glyph = cat => {
-  const ic = categoryIcon(cat);
-  return `<span class="badge" aria-hidden="true">${ic ? icon(ic, 20) : esc([...String(cat).trim()][0]?.toUpperCase() || '•')}</span>`;
-};
 export const assistOn = () => ctx.device.assistTips || ctx.device.assistAsk;
 const visibleTips = (all) => all.filter(t => !ctx.device.dismissedTips.includes(t.id));
 
@@ -50,105 +37,124 @@ function prevMonthEnd(s, ym) {
   const first = ymFirst(ym);
   return s.txs.some(t => t.date < first) ? Finance.balanceAt(s, ymLast(ym - 1)) : null;
 }
-/** tipo do lançamento → tom do ícone: exp (vermelho), inc (verde), goal (âmbar), card (lilás), neutral */
-export const txTone = (t, neutral = false) => neutral || isTransfer(t) ? 'neutral' : isGoal(t) ? 'goal' : isCard(t) || t.cardPayment ? 'card' : t.kind === 'income' ? 'inc' : 'exp';
+/** tom do ícone de um lançamento: o da categoria; meta em âmbar, cartão em lilás, previsto e transferência neutros */
+export const txTone = (t, neutral = false) => neutral ? 'neutral' : isTransfer(t) ? 'accent' : isGoal(t) ? 'goal' : t.cardPayment ? 'card' : catTone(TxForm.displayCategory(t.category));
 const txIcon = t => isGoal(t) ? 'flag' : isTransfer(t) ? 'transfer' : t.cardPayment ? 'credit-card' : catIcon(TxForm.displayCategory(t.category));
+const eye = () => ['toggle-privacy', ctx.state.privacy ? 'visibility-off' : 'visibility', ctx.state.privacy ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'];
 
+/**
+ * Início ("Saldo gigante"): o saldo solto no fundo colorido com o previsto embaixo, recebidos e gastos do mês, a conta
+ * mais urgente com o botão que resolve, um bloco por assunto (fatura, limite e metas), os vencimentos e o Assistente.
+ */
 export function homeView() {
   const s = ctx.state, today = ctx.today, ym = ymOf(today);
-  const t = Totals.month(s, ym, today);
-  const bal = t.opening, fut = t.closing;
-  const fl = Finance.monthFlow(s, ym);
-  const used = fl.income > 0 ? fl.expense * 100 / fl.income : 0;
-  const saved = fl.income > 0 ? Math.max(0, (fl.income - fl.expense) * 100 / fl.income) : 0;
-  const prevEnd = prevMonthEnd(s, ym);
-  // o chip some no primeiro mês e com "Ocultar valores"
-  const chip = hidden() || prevEnd === null ? '' : `<span class="compareChip ${fut - prevEnd >= 0 ? 'up' : 'down'}">${esc(signedMoney(fut - prevEnd))} vs. ${MONTHS[(ym - 1) % 12]}</span>`;
-  const hero = `<section class="hero glass" aria-label="Saldo">
-    ${ctx.cols > 1 ? `<div class="heroTop"><span class="todayLabel" id="todayLabel">${esc(MonthCalendar.dayTitle(today, today))}</span><span class="statusPill">${icon('shield', 14)}Privado</span></div>` : ''}
-    <div class="balanceMain">${toneTile('account-balance-wallet', 'accent', 46)}<span>Saldo atual</span></div>
-    <b class="balanceBig num${bal < 0 ? ' negative' : ''}">${money(bal)}</b>
-    <div class="heroDiv" role="presentation"></div>
-    <div class="forecastLine"><div class="fcMain"><span class="fcLabel">Previsto em ${dm(ymLast(ym))}
-      <button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon('info', 20)}</button></span>
-      <b class="fcValue num${fut < 0 ? ' negative' : ''}">${money(fut)}</b></div>${chip}</div>
-    ${fl.income > 0 ? `<div class="progress${hidden() ? ' sensitive' : ''}" role="progressbar" aria-label="Despesas sobre as receitas" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, used))}"><i style="width:${Math.min(100, used)}%"${used > 100 ? ' class="over"' : ''}></i></div>
-    <div class="monthProgressText"><small>${esc(hidden() ? 'Valores ocultos.' : `Despesas equivalem a ${pct1(used)}% das receitas recebidas.`)}</small>${hidden() ? '' : `<b class="savedPill">${pct0(saved)}% economizado</b>`}</div>` : ''}
-  </section>`;
-  const frac = fl.income > 0 && t.toReceive > 0 ? fl.income * 100 / (fl.income + t.toReceive) : 0;
-  const recvFoot = `${frac > 0 ? `<span class="flowBar${hidden() ? ' sensitive' : ''}" aria-hidden="true"><i style="width:${frac}%"></i></span><small class="flowPct">${hidden() ? 'Progresso oculto' : `${pct0(frac)}% recebido`}</small>` : ''}
-    <small class="flowPct">${esc(ScreenRules.receiveNote(s, today, hidden()))}</small>`;
-  const month = { from: ymFirst(ym), to: ymLast(ym), st: 'pending' };
-  const flow = `<div class="flowGrid">
-    <button type="button" class="flowCard in" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="income" data-st="pending" aria-label="Falta receber ${attr(money(t.toReceive))}. Abrir os valores a receber deste mês em Lançamentos">
-      <span class="flowTop">${toneTile('arrow-upward', 'inc', 36)}<span class="flowLabel">Falta receber</span></span><b class="num">${money(t.toReceive)}</b><span class="flowFill"></span>${recvFoot}</button>
-    <button type="button" class="flowCard out" data-act="open-moves" data-from="${month.from}" data-to="${month.to}" data-kind="expense" data-st="pending" aria-label="Falta pagar ${attr(money(t.toPay))}. Abrir as contas a pagar deste mês em Lançamentos">
-      <span class="flowTop">${toneTile('arrow-downward', 'exp', 36)}<span class="flowLabel">Falta pagar</span></span><b class="num">${money(t.toPay)}</b><span class="flowFill"></span><small class="flowPct">${esc(ScreenRules.payNote(s, today))}</small></button>
-  </div>`;
-  // atalhos redondos: as mesmas telas do menu do + (REDESENHO.md do app Android)
-  const sc = (attrs, ic, tone, label) => `<button type="button" class="shortcut" ${attrs}><span class="shortcutIc t-${tone}" aria-hidden="true">${icon(ic, 24)}</span><span>${esc(label)}</span></button>`;
-  const shortcuts = `<nav class="shortcuts" aria-label="Atalhos">
-    ${sc('data-act="new-tx" data-kind="expense"', 'arrow-downward', 'exp', 'Despesa')}${sc('data-act="new-tx" data-kind="income"', 'arrow-upward', 'inc', 'Receita')}
-    ${sc('data-act="new-transfer"', 'transfer', 'accent', 'Transferir')}${sc('data-act="bill-import"', 'receipt-long', 'accent', 'Ler boleto')}</nav>`;
-  const top = hero + shortcuts + flow, due = dueCard(), assist = homeAssistCard();
-  const body = ctx.cols >= 3 ? cols([top], [assist], [due]) : ctx.cols === 2 ? cols([top, assist], [due]) : top + assist + due;
-  return `<h2 id="homeTitle" class="srOnly">Início</h2>${body}`;
+  const t = Totals.month(s, ym, today), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
+  const firstDay = !s.txs.length;
+  const forecast = `<span class="fcLine">Previsto em ${dm(ymLast(ym))}: <b class="num${fut < 0 ? ' negative' : ''}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon('info', 18)}</button></span>`;
+  const hero = `<section class="stack" aria-label="Saldo">${giant('Saldo atual', money(bal), { cls: bal < 0 ? 'negative' : '', support: firstDay ? 'Lance o que entrou ou saiu e o Finan+ faz as contas.' : forecast })}
+    ${firstDay ? '' : statGrid([stat('arrow-upward', 'inc', 'Recebidos', money(fl.income)), stat('arrow-downward', 'exp', 'Gastos', money(fl.expense))])}</section>`;
+  const start = firstDay ? panel([
+    panelRow({ act: 'new-tx', data: { kind: 'income' }, icon: 'arrow-upward', tone: 'inc', title: 'Lançar uma receita', sub: 'Por exemplo, o salário', chevron: true }),
+    panelRow({ act: 'new-tx', data: { kind: 'expense' }, icon: 'arrow-downward', tone: 'exp', title: 'Lançar uma despesa', sub: 'Por exemplo, o mercado', chevron: true }),
+    !s.cards.length && Features.visible(s, 'cartoes') && panelRow({ act: 'new-card', icon: 'credit-card', tone: 'card', title: 'Cadastrar um cartão', sub: 'Para acompanhar a fatura', chevron: true }),
+  ]) : '';
+  const groups = HomeAdvice.upcoming(s, today, 4);
+  const attention = groups.length ? attentionBlock(groups[0]) : '';
+  const tiles = homeTiles(), due = dueCard(groups, t.goalsPlanned), assist = homeAssistCard();
+  const body = ctx.cols === 1 ? hero + attention + start + tiles + due + assist : cols([hero, attention, start, tiles], [due, assist]);
+  return `<h2 id="homeTitle" class="srOnly">Início</h2><div class="stack">${body}</div>`;
+}
+
+/** quando vence, em palavras: "Venceu em 6 de dezembro", "Vence hoje" */
+const dayName = d => `${dom(d)} de ${MONTHS[(ymOf(d)) % 12]}`;
+/** a conta mais urgente, com o botão que resolve ("Já paguei" ou "Pagar fatura") */
+function attentionBlock(g) {
+  const r = g.items[0], today = ctx.today, tx = r.invoice ? null : ctx.state.txs.find(x => x.id === r.refId);
+  const when = g.date < today ? `Venceu em ${dayName(g.date)}` : g.date === today ? 'Vence hoje' : g.date === addDays(today, 1) ? 'Vence amanhã' : `Vence em ${dayName(g.date)}`;
+  const pay = r.invoice ? btn('Pagar fatura', { act: 'pay-invoice', data: { id: r.refId }, cls: 'ink' })
+    : tx ? btn('Já paguei', { act: 'toggle-paid', data: { id: tx.id }, cls: 'ink', label: `Já paguei: ${Words.ordinal(r.title)}` }) : '';
+  return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? 'pay-invoice' : 'edit-tx'}" data-id="${attr(r.refId)}">
+    <small class="${g.date <= today ? 'red' : ''}">${esc(when)}</small><b>${esc(Words.ordinal(r.title))}</b><span class="num">${money(r.amount)}</span></button>${pay}</section>`;
+}
+
+/** fatura, limite mais apertado e metas: um bloco por assunto, que passam para o lado */
+function homeTiles() {
+  const s = ctx.state, today = ctx.today, h = hidden(), on = id => Features.visible(s, id), out = [];
+  const inv = on('cartoes') ? MoneyView.cards(s, today).find(r => r.invoice) : null;
+  if (inv) {
+    const d = inv.daysToDue;
+    out.push(tile({ act: 'card-detail', data: { id: inv.card.id }, icon: 'credit-card', tone: 'card', label: `Fatura ${inv.card.name}`, value: money(inv.open), hide: h, pct: inv.card.limit > 0 ? inv.pct : null,
+      sub: d < 0 ? 'vencida' : d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : `vence em ${d} dias` }));
+  }
+  if (on('limites') && s.limits.size) {
+    const usage = Finance.budgetUsage(s, ymOf(today));
+    const [cat, lim] = [...s.limits].filter(([, l]) => l > 0).sort((a, b) => (usage.get(b[0]) || 0) / b[1] - (usage.get(a[0]) || 0) / a[1])[0] ?? [];
+    if (cat != null) {
+      const u = usage.get(cat) || 0, left = lim - u;
+      out.push(tile({ act: 'page', data: { view: 'money', page: 'limites' }, icon: 'speed', tone: left < 0 ? 'exp' : 'accent', label: 'Limite', value: Words.ordinal(cat), hide: h, pct: Math.max(0, u * 100 / lim), sub: left < 0 ? `passou ${money(-left)}` : `${money(left)} livres` }));
+    }
+  }
+  if (on('metas')) for (const g of s.goals) {
+    const left = Math.max(0, g.target - g.saved);
+    out.push(tile({ act: 'edit-goal', data: { id: g.id }, icon: 'flag', tone: 'goal', label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? 'meta completa' : 'para completar' }));
+  }
+  return out.length ? `<div class="carousel n${Math.min(3, out.length)}" role="group" aria-label="Fatura, limite e metas">${out.join('')}</div>` : '';
 }
 
 /** folha do botão "info" do previsto: o valor, a explicação e a conta (só quando fecha com os números da tela) */
 export function forecastInfo() {
   const s = ctx.state, today = ctx.today, ym = ymOf(today), t = Totals.month(s, ym, today);
   const math = hidden() ? null : ScreenRules.forecastMath(t);
-  openSheet({ title: `Saldo previsto em ${dm(ymLast(ym))}`, body: `<b class="infoBig num${t.closing < 0 ? ' negative' : ' accent'}">${money(t.closing)}</b>
+  const prev = prevMonthEnd(s, ym), diff = t.closing - (prev ?? 0);
+  const row = (l, v, sign = '', cls = '') => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${sign}${money(v)}</b></div>`;
+  openSheet({ title: `Previsto em ${dm(ymLast(ym))}`, subtitle: 'A conta, passo a passo.', body: `${giant('Previsto', money(t.closing), { cls: t.closing < 0 ? 'negative' : '', support: prev === null || hidden() ? '' : esc(`${signedMoney(diff)} comparado ao fim de ${MONTHS[(ym - 1) % 12]}`) })}
+    ${math ? `<section class="panel pad">${row('Saldo de hoje', t.opening)}${row('A receber', t.toReceive, '+ ', 'green')}${row('A pagar', t.toPay, '− ', 'red')}${t.goalsPlanned > 0 ? row('Para as metas', t.goalsPlanned, '− ', 'goalTxt') : ''}
+      <div class="msLine total"><span>Previsto</span><b class="num${t.closing < 0 ? ' red' : ''}">${money(t.closing)}</b></div></section>` : ''}
     <p class="muted">Considera valores pendentes (inclusive atrasados), faturas, recorrências e os aportes planejados nas metas que ainda faltam neste mês. O que você já guardou numa meta já saiu do saldo e não é descontado de novo.</p>
-    ${math ? `<h4 class="subhead">Como chegamos a esse valor</h4><p class="mathLine num">${esc(math)}</p>` : ''}
     <div class="sheetActions">${btn('Entendi', { cls: 'primary', id: 'infoOk' })}</div>`,
   onMount: d => { d.querySelector('#infoOk').onclick = () => closeSheet(); } });
 }
 
-/** Próximos vencimentos: um cartão, grupos por data, linha inteira abre o pagamento (HomeAdvice.upcoming) */
-function dueCard() {
-  const s = ctx.state, today = ctx.today, ym = ymOf(today), groups = HomeAdvice.upcoming(s, today, 4);
-  const more = `<button type="button" class="btn link seeAll" data-act="open-moves" data-from="${ymFirst(ym)}" data-to="${ymLast(ym)}">Ver todos${icon('chevron-right', 18)}</button>`;
-  const rows = groups.map(g => `<h4 class="dueGroup${g.overdue ? ' red' : ''}">${esc(ScreenRules.dueGroupLabel(g, today))}</h4>${g.items.map(r => {
-    const tone = g.nextMonth ? 'neutral' : 'exp';
-    const sub = r.invoice ? 'Fatura do cartão' : Words.ordinal(TxForm.displayCategory(r.category));
-    return `<button type="button" class="dueRow" data-act="${r.invoice ? 'pay-invoice' : 'edit-tx'}" data-id="${attr(r.refId)}" aria-label="${attr(`${Words.ordinal(r.title)}, ${money(r.amount)}, ${brDate(r.date)}. Abrir o pagamento`)}">
-      ${toneTile(r.invoice ? 'credit-card' : catIcon(TxForm.displayCategory(r.category)), tone, 44)}
-      <span class="meta"><b>${esc(Words.ordinal(r.title))}</b><small>${esc(sub)}</small></span>
-      <span class="amount num ${g.nextMonth ? 'muted' : 'red'}">${money(r.amount)}</span>${icon('chevron-right', 18)}</button>`;
-  }).join('')}`).join('');
-  return `<section class="section">${sectionHead(null, 'Próximos vencimentos', groups.length ? more : '')}
-    <div class="dueCard glass">${rows || `<div class="dueEmpty">${toneTile('check', 'inc', 40)}<span class="meta"><b>Nenhum pagamento pendente</b><small>Quando houver uma conta ou fatura, ela aparecerá aqui.</small></span></div>`}</div></section>`;
+/** Próximos vencimentos num painel só: a conta mais urgente já está no bloco de cima; aqui ficam as seguintes */
+/** "PRÓXIMO MÊS · 12 DE JANEIRO DE 2027" → "12 de janeiro de 2027"; os outros só perdem as maiúsculas */
+const dueSub = label => { const t = label.toLowerCase().replace(/^próximo mês · /, ''); return t[0].toUpperCase() + t.slice(1); };
+
+function dueCard(groups, goalsPlanned) {
+  const s = ctx.state, today = ctx.today, ym = ymOf(today), planned = Features.visible(s, 'metas') ? goalsPlanned : 0;
+  const rest = groups.flatMap(g => g.items.map(r => [r, g])).slice(1);
+  if (!groups.length && !planned) return `<section class="panel pad emptyDue"><p class="okLine">${icon('check', 20, 'green')}<b>Nenhum pagamento pendente</b></p><p class="muted">Quando houver uma conta ou fatura, ela aparecerá aqui.</p></section>`;
+  if (!rest.length && !planned) return '';
+  const row = ([r, g]) => panelRow({ act: r.invoice ? 'pay-invoice' : 'edit-tx', data: { id: r.refId }, icon: r.invoice ? 'credit-card' : catIcon(TxForm.displayCategory(r.category)),
+    tone: r.invoice ? 'card' : g.overdue ? 'exp' : catTone(TxForm.displayCategory(r.category)), title: Words.ordinal(r.title), sub: dueSub(ScreenRules.dueGroupLabel(g, today)),
+    right: `<b class="amount num${g.overdue ? ' red' : ''}">${money(r.amount)}</b>`, aria: `${Words.ordinal(r.title)}, ${money(r.amount)}, ${brDate(r.date)}. Abrir o pagamento` });
+  const goals = planned ? panelRow({ act: 'page', data: { view: 'money', page: 'metas' }, icon: 'flag', tone: 'goal', title: 'Guardar nas metas', sub: MonthCalendar.dayTitle(ymLast(ym), today), right: `<b class="amount num">${money(planned)}</b>` }) : '';
+  const more = `<button type="button" class="btn link" data-act="open-moves" data-from="${ymFirst(ym)}" data-to="${ymLast(ym)}">Ver todos</button>`;
+  return panel([...rest.filter(x => !x[1].nextMonth).map(row), goals, ...rest.filter(x => x[1].nextMonth).map(row)], { title: 'Próximos vencimentos', action: more });
 }
 
-/** Assistente no Início: um aviso só (HomeAdvice.risk), senão a frase mais útil que não repete os cartões, senão a dica principal */
+/** Assistente no Início: um aviso só (HomeAdvice.risk), senão a frase mais útil que não repete os blocos, senão a dica principal */
 function homeAssistCard() {
   if (!Features.visible(ctx.state, 'assistente')) return ''; // Assistente oculto (Ajustes › Recursos do app)
   const d = ctx.device;
   if (!assistOn()) return '';
   const s = ctx.state, today = ctx.today;
-  let inner = '';
+  let txt = 'Pergunte sobre seus gastos.', tone = 'accent';
   if (d.assistTips) {
     const risk = HomeAdvice.risk(s, today);
-    if (risk) {
-      const txt = ScreenRules.riskParts(risk, hidden()).map(p => p.tone ? `<b class="${p.tone === 'neg' ? 'red' : 'green'}">${esc(p.text)}</b>` : esc(p.text)).join('');
-      inner = `<div class="adviceBox" role="note" aria-label="Atenção ao dia ${+risk.day.slice(8, 10)}">${toneTile('warning', 'exp', 40)}<p>${txt}</p></div>`;
-    } else {
-      const rep = Insights.report(s, today, money);
-      const line = [...rep.highlights, ...rep.lines].find(l => !HomeAdvice.repeatsCards(l));
-      const tips = visibleTips(Insights.tips(s, today, money));
-      inner = line ? `<div class="adviceBox">${toneTile('receipt-long', 'accent', 40)}<p>${esc(line)}</p></div>` : tips[0] ? tipItem(tips[0]) : '';
+    if (risk) { tone = 'exp'; txt = ScreenRules.riskParts(risk, hidden()).map(p => p.tone ? `<b class="${p.tone === 'neg' ? 'red' : 'green'}">${esc(p.text)}</b>` : esc(p.text)).join(''); }
+    else {
+      const rep = Insights.report(s, today, money), line = [...rep.highlights, ...rep.lines].find(l => !HomeAdvice.repeatsCards(l));
+      const tip = visibleTips(Insights.tips(s, today, money))[0];
+      txt = esc(line ?? (tip ? `${tip.title}: ${tip.text}` : 'Veja o resumo do mês e as dicas.'));
     }
-  } else inner = '<p class="assistAskTxt">Pergunte sobre seus gastos.</p>';
-  return `<section class="glass assistCard" aria-label="Assistente">
-    <div class="assistHead">${icon('auto-awesome', 22)}<h3 class="assistTitle">Assistente</h3>${featureMenu('assistente')}</div>${inner}
-    <button type="button" class="btn link moreLink" data-act="go" data-view="assist"${d.assistTips ? '' : ' data-focus="ask"'}><span>${d.assistTips ? 'Abrir assistente' : 'Perguntar'}</span>${icon('chevron-right', 18)}</button></section>`;
+  }
+  return `<section class="panel assistRow" aria-label="Assistente"><button type="button" class="pRow" data-act="go" data-view="assist"${d.assistTips ? '' : ' data-focus="ask"'}>
+    ${toneTile(tone === 'exp' ? 'warning' : 'auto-awesome', tone, 40)}<span class="meta"><b>Assistente</b><small>${txt}</small></span></button>${featureMenu('assistente')}</section>`;
 }
 
 export function tipItem(t, o = {}) {
   const canOpen = t.query != null || t.from != null;
-  return `<article class="tip${o.dismissed ? ' dismissed' : ''}">
+  return `<article class="tip w-goal${o.dismissed ? ' dismissed' : ''}">
     <div class="tipHead"><span class="tipType">${esc(INSIGHT_LABELS[t.type])}</span>
       ${o.dismissed ? btn('Mostrar de novo', { act: 'restore-tip', data: { id: t.id }, cls: 'link small' }) : btn('', { act: 'dismiss-tip', data: { id: t.id }, cls: 'icon tiny', icon: 'close', iconSize: 16, label: 'Dispensar dica' })}</div>
     <b>${esc(t.title)}</b><p>${esc(t.text)}</p>
@@ -173,22 +179,16 @@ export function filteredTxs() {
     .sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 }
 
-/** chave Lista | Calendário: uma pílula com os dois ícones, ao lado do título (a ativa na cor do tema) */
+/** chave Lista | Calendário numa pílula branca (a ativa na cor do texto) */
 function viewSwitch() {
   const v = ctx.movesView;
-  const b = (id, label, ic) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="${label}" class="${v === id ? 'selected' : ''}">${icon(ic, 19)}</button>`;
-  return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b('list', 'Lista', 'view-list')}${b('calendar', 'Calendário', 'calendar-month')}</div>`;
+  const b = (id, label) => `<button type="button" role="tab" data-act="moves-view" data-v="${id}" aria-selected="${v === id}" aria-label="Visualização em ${label.toLowerCase()}" class="${v === id ? 'selected' : ''}">${label}</button>`;
+  return `<div class="viewSwitch" role="tablist" aria-label="Modo de exibição">${b('list', 'Lista')}${b('calendar', 'Calendário')}</div>`;
 }
 
-/** ‹ Outubro de 2026 › numa pílula larga, com as setas dentro, e a pílula "Filtros" (período livre e situação;
- *  destacada quando há algo fora do mês inteiro) */
-function periodBar() {
-  const f = ctx.moves, custom = Period.fullMonth(f.from, f.to) == null || f.st === 'paid';
-  return `<div class="periodBar"><div class="monthPill">${roundBtn('chevron-left', 'Mês anterior', 'moves-shift', { d: -1 })}
-    <h3 class="periodLabel" aria-live="polite">${esc(Period.label(f.from, f.to))}</h3>
-    ${roundBtn('chevron-right', 'Próximo mês', 'moves-shift', { d: 1 })}</div>
-    <button type="button" class="filterPill${custom ? ' on' : ''}" data-act="moves-filters" aria-label="Período e filtros"${custom ? ' aria-pressed="true"' : ''}>${icon('tune', 18)}<span>Filtros</span></button></div>`;
-}
+/** ‹ Outubro de 2026 › (as setas andam um mês inteiro) */
+const monthArrows = (label, act = 'moves-shift') => `<div class="monthArrows">${roundBtn('chevron-left', 'Mês anterior', act, { d: -1 })}
+  <h3 class="periodLabel" aria-live="polite">${esc(label)}</h3>${roundBtn('chevron-right', 'Próximo mês', act, { d: 1 })}</div>`;
 
 /** filtros de um toque: Receitas/Despesas combinam com Pendentes; "Realizados" fica em Período e filtros */
 function filterChips() {
@@ -201,14 +201,17 @@ export function movesView() {
   movesDefaults();
   const f = ctx.moves;
   // Calendário oculto (Ajustes › Recursos do app): só a lista, sem o seletor
-  const calOn = Features.visible(ctx.state, 'calendario');
-  const title = `<div class="pageTitle movesHead"><h2 id="movesTitle">Lançamentos</h2>${calOn ? viewSwitch() : ''}</div>`;
-  if (calOn && ctx.movesView === 'calendar') return title + calendarView();
-  const panel = `${periodBar()}
-    <div class="searchField">${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60"></div>
-    ${filterChips()}<div id="movesTotals"></div>`;
-  const list = `<section class="section listSection" aria-label="Lançamentos do período"><div id="periodTransactions" class="list"></div></section>`;
-  return title + (ctx.cols === 1 ? panel + list : `<div class="movesGrid"><aside class="movesAside">${panel}</aside><div>${list}</div></div>`);
+  const calOn = Features.visible(ctx.state, 'calendario'), cal = calOn && ctx.movesView === 'calendar';
+  // destacado quando há período livre ou "Realizados" (o que os botões rápidos não mostram)
+  const custom = Period.fullMonth(f.from, f.to) == null || f.st === 'paid';
+  const tools = cal ? '' : topPill([ctx.cols === 1 && ['moves-search', 'search', 'Buscar', {}, f.searchOpen || f.q ? 'on' : ''], ['moves-filters', 'tune', custom ? 'Período e filtros (filtro ativo)' : 'Período e filtros', {}, custom ? 'on' : '']]);
+  const title = `<div class="movesHead"><h2 id="movesTitle" class="${calOn ? 'srOnly' : 'screenTitle'}">Lançamentos</h2>${calOn ? viewSwitch() : ''}${tools}</div>`;
+  if (cal) return title + calendarView();
+  const search = `<div class="searchField" id="movesSearch"${ctx.cols === 1 && !f.searchOpen && !f.q ? ' hidden' : ''}>${icon('search', 20)}<input id="q" type="search" placeholder="Buscar descrição, categoria ou anotação" aria-label="Buscar lançamentos (descrição, categoria ou anotação)" value="${attr(f.q)}" maxlength="60">
+    <button type="button" class="searchX" data-act="moves-search-clear" aria-label="Limpar a busca">${icon('close', 20)}</button></div>`;
+  const head = `${ctx.cols === 1 ? search : ''}${monthArrows(Period.label(f.from, f.to))}<div id="movesTotals"></div>${ctx.cols === 1 ? '' : search}${filterChips()}`;
+  const list = `<section class="listSection" aria-label="Lançamentos do período"><div id="periodTransactions"></div></section>`;
+  return title + (ctx.cols === 1 ? head + list : `<div class="movesGrid"><aside class="movesAside">${head}</aside><div>${list}</div></div>`);
 }
 
 export function movesData() {
@@ -220,13 +223,15 @@ export function movesData() {
   // lista agrupada por dia (mais recentes primeiro), com o total de cada dia pela mesma regra do calendário
   const shown = all.slice(0, f.limit), groups = [];
   for (const t of shown) { const g = groups.at(-1); if (g && g.date === t.date) g.txs.push(t); else groups.push({ date: t.date, txs: [t] }); }
-  const rows = groups.map(g => `<h4 class="dayHead"><span>${esc((g.date === today ? 'Hoje · ' : '') + MonthCalendar.dayTitle(g.date, today))}</span>${dayTotalHtml(Period.dayTotal(g.txs))}</h4>${g.txs.map(t => txRow(t, { noDate: true })).join('')}`).join('');
+  const lead = d => { const t = MonthCalendar.dayTitle(d, today), w = d === today ? 'Hoje' : d === addDays(today, -1) ? 'Ontem' : d === addDays(today, 1) ? 'Amanhã' : ''; return w ? `${w}, ${t.charAt(0).toLowerCase()}${t.slice(1)}` : t; };
+  const rows = groups.map(g => `<h4 class="dayHead"><span>${esc(lead(g.date))}</span>${dayTotalHtml(Period.dayTotal(g.txs))}</h4>${g.txs.map(t => txRow(t, { noDate: true })).join('')}`).join('');
   return {
     totals, count: all.length,
-    list: rows ? rows + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: 'moves-more', cls: 'soft wide' }) : '')
-      : String(f.q || '').trim() ? `<div class="empty glass"><b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>`
-        : `<div class="empty glass"><b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
-        <div class="btnGrid">${btn('Despesa', { act: 'new-tx', data: { kind: 'expense' }, icon: 'arrow-downward', iconSize: 18 })}${btn('Receita', { act: 'new-tx', data: { kind: 'income' }, icon: 'arrow-upward', iconSize: 18 })}</div></div>`,
+    list: rows ? `<div class="panel txPanel">${rows}</div>` + (all.length > shown.length ? btn(`Mostrar mais (${all.length - shown.length} restantes)`, { act: 'moves-more', cls: 'soft wide' }) : '')
+      : String(f.q || '').trim() ? `<div class="empty panel">${toneTile('search', 'accent', 60)}<b>Nenhum lançamento encontrado</b><span>Tente outra palavra ou troque o mês. A busca procura na descrição, na categoria e nas anotações.</span></div>`
+        : f.st === 'pending' ? `<div class="empty panel">${toneTile('check', 'inc', 60)}<b>Nada pendente neste período</b><span>Tudo o que está lançado já foi pago ou recebido.</span></div>`
+        : `<div class="empty panel">${toneTile('view-list', 'accent', 60)}<b>Nenhum lançamento neste período</b><span>Troque o mês ou ajuste os filtros. Você também pode começar por aqui:</span>
+        <div class="btnGrid">${btn('Receita', { act: 'new-tx', data: { kind: 'income' }, icon: 'arrow-upward', iconSize: 18, cls: 'ink' })}${btn('Despesa', { act: 'new-tx', data: { kind: 'expense' }, icon: 'arrow-downward', iconSize: 18, cls: 'ink' })}</div></div>`,
   };
 }
 
@@ -237,29 +242,24 @@ export function movesData() {
 export function monthSummaryHtml(t, accumulate) {
   const past = t.whenIs === Totals.WHEN.PAST;
   const [title, main] = accumulate && past ? ['Saldo no fim do mês', t.closing] : accumulate ? ['Previsto no fim do mês', t.closing]
-    : past ? ['Resultado do mês', t.result] : ['Resultado previsto do mês', t.resultForecast];
-  const line = (label, v, sign, cls) => `<div class="msLine"><span>${esc(label)}</span><b class="num ${cls}">${sign ? sign + ' ' : ''}${money(v)}</b></div>`;
-  let lines = '';
-  if (accumulate) lines += line(t.whenIs === 'CURRENT' ? 'Saldo atual' : t.whenIs === 'FUTURE' ? 'Previsto no início do mês' : 'Saldo no início do mês', t.opening, '', t.opening < 0 ? 'red' : '');
+    : past ? ['Resultado do mês', t.result] : [t.resultForecast < 0 ? 'Deve faltar no mês' : 'Deve sobrar no mês', t.resultForecast];
+  // as partes que somam até o número de cima; o que é zero não ocupa lugar
+  const cells = [];
+  if (accumulate) cells.push(stat('account-balance', 'accent', t.whenIs === 'CURRENT' ? 'Saldo atual' : t.whenIs === 'FUTURE' ? 'Previsto no início do mês' : 'Saldo no início do mês', money(t.opening), { cls: t.opening < 0 ? 'red' : '' }));
   if (past || !accumulate) {
-    lines += line('Entrou', t.realizedIn, '+', 'green') + line('Saiu', t.realizedOut, '−', 'red');
-    if (t.goalsSaved !== 0) lines += line('Guardado em metas', t.goalsSaved, '−', 'goalTxt');
+    cells.push(stat('arrow-upward', 'inc', 'Entrou', money(t.realizedIn)), stat('arrow-downward', 'exp', 'Saiu da conta', money(t.realizedOut)));
+    if (t.goalsSaved !== 0) cells.push(stat('flag', 'goal', 'Guardado em metas', money(t.goalsSaved)));
   }
-  if (!past) {
-    lines += line('A receber', t.toReceive, '+', 'green') + line('A pagar', t.toPay, '−', 'red');
-    if (t.goalsPlanned > 0) lines += line('Reservado para metas', t.goalsPlanned, '−', 'goalTxt');
-  } else {
-    if (t.toReceive > 0) lines += line('Ficou a receber', t.toReceive, '', 'muted');
-    if (t.toPay > 0) lines += line('Ficou a pagar', t.toPay, '', 'muted');
-  }
+  if (t.toReceive > 0) cells.push(stat('payments', past ? 'neutral' : 'inc', past ? 'Ficou a receber' : 'Falta receber', money(t.toReceive)));
+  if (t.toPay > 0) cells.push(stat('receipt-long', past ? 'neutral' : 'exp', past ? 'Ficou a pagar' : 'Falta pagar', money(t.toPay)));
+  if (!past && t.goalsPlanned > 0) cells.push(stat('flag', 'goal', 'Para as metas', money(t.goalsPlanned)));
   // frase informativa, sem julgamento
   const F = Money.format;
-  const note = !hidden() && !past && (t.realizedOut > 0 || t.goalsSaved > 0)
+  const note = accumulate && !hidden() && !past && (t.realizedOut > 0 || t.goalsSaved > 0)
     ? (t.realizedOut > 0 && t.goalsSaved > 0 ? `Já saíram ${F(t.realizedOut)} este mês e ${F(t.goalsSaved)} foram para metas.`
       : t.realizedOut > 0 ? `Já saíram ${F(t.realizedOut)} este mês.` : `${F(t.goalsSaved)} foram para metas este mês.`) + ' As compras no cartão contam pela fatura.' : '';
   const once = accumulate && !past && t.goalsPlanned === 0 && t.goalsSaved > 0 ? 'O que já foi guardado em metas já está fora do saldo atual.' : '';
-  return `<section class="monthSummary glass" aria-label="Resumo do mês"><small class="msTitle">${esc(title)}</small>
-    <b class="msMain num${main < 0 ? ' negative' : ''}">${money(main)}</b>${lines}
+  return `<section class="stack" aria-label="Resumo do mês">${giant(title, money(main), { center: true, cls: main < 0 ? 'negative' : '' })}${statGrid(cells)}
     ${note || once ? `<p class="msNote">${esc(note)}${note && once ? '<br>' : ''}${esc(once)}</p>` : ''}</section>`;
 }
 
@@ -269,13 +269,12 @@ function periodSummaryHtml(all) {
   const acc = movesAccumulated();
   const bal = acc ? acc.balance : fl.income - fl.expense;
   const forecast = acc ? acc.forecast : bal + pend.toReceive - pend.toPay, hasPend = acc ? forecast !== bal : pend.toReceive > 0 || pend.toPay > 0;
-  const col = (label, v, cls, subL, sv, scls, show) => `<div><small>${label}</small><b class="num ${cls}">${money(v)}</b>${show ? `<small class="statSub">${subL} <b class="num ${scls}">${money(sv)}</b></small>` : ''}</div>`;
-  return `<section class="periodSummary glass" aria-label="Resumo do período"><div class="sumGrid">
-      ${col('Receitas', fl.income, 'green', 'a receber', pend.toReceive, 'green', pend.toReceive > 0)}
-      ${col('Despesas', fl.expense, 'red', 'a pagar', pend.toPay, 'red', pend.toPay > 0)}
-      ${col('Saldo', bal, bal < 0 ? 'negative' : '', 'previsto', forecast, forecast < 0 ? 'negative' : 'accent', hasPend)}</div>
-    ${acc ? '<small class="muted sumNote">Saldo acumulado: inclui o saldo das contas que vem dos meses anteriores.</small>'
-      : ctx.device.accumulateBalance ? '<small class="muted sumNote">Com filtro, o saldo mostra só este período (sem acumular).</small>' : ''}</section>`;
+  return `<section class="stack" aria-label="Resumo do período">${giant('Saldo', money(bal), { center: true, cls: bal < 0 ? 'negative' : '', support: hasPend ? `previsto <b class="num">${money(forecast)}</b>` : '' })}
+    ${statGrid([stat('arrow-upward', 'inc', 'Receitas', money(fl.income)), stat('arrow-downward', 'exp', 'Despesas', money(fl.expense)),
+      pend.toReceive > 0 && stat('payments', 'inc', 'Falta receber', money(pend.toReceive)), pend.toPay > 0 && stat('receipt-long', 'exp', 'Falta pagar', money(pend.toPay))])}
+    ${!hidden() && (fl.income > 0 || fl.expense > 0) ? `<p class="msNote">${esc(resultText(fl))}</p>` : ''}
+    ${acc ? '<p class="msNote">Saldo acumulado: inclui o saldo das contas que vem dos meses anteriores.</p>'
+      : ctx.device.accumulateBalance ? '<p class="msNote">Com filtro, o saldo mostra só este período (sem acumular).</p>' : ''}</section>`;
 }
 
 /** "Acumular saldo entre os meses" ligada e sem filtro de tipo, situação ou busca: { balance, forecast } das contas ao fim do período */
@@ -295,7 +294,7 @@ export function movesAccumulated() {
 export function dayTotalHtml(t) {
   if (hidden() || (!t.hasFlow && !t.goals)) return '';
   const net = t.net;
-  const flow = t.hasFlow ? `<b class="${net < 0 ? 'red' : 'green'}" title="Resultado das movimentações deste dia" aria-label="Resultado das movimentações deste dia: ${net > 0 ? 'mais ' : net < 0 ? 'menos ' : ''}${attr(Money.format(Math.abs(net)))}">${net > 0 ? '+ ' : net < 0 ? '− ' : ''}${Money.format(Math.abs(net))}</b>` : '';
+  const flow = t.hasFlow ? `<b title="Resultado das movimentações deste dia" aria-label="Resultado das movimentações deste dia: ${net > 0 ? 'mais ' : net < 0 ? 'menos ' : ''}${attr(Money.format(Math.abs(net)))}">${net > 0 ? '+ ' : net < 0 ? '− ' : ''}${Money.format(Math.abs(net))}</b>` : '';
   const goals = t.goals ? `<small class="dayGoals ${t.goals > 0 ? 'goalTxt' : 'green'}${t.hasFlow ? '' : ' only'}">${icon('flag', 14)}${esc(t.goals > 0 ? `${Money.format(t.goals)} em metas` : `${Money.format(-t.goals)} retirados de metas`)}</small>` : '';
   return `<span class="dayTotal">${flow}${goals}</span>`;
 }
@@ -326,9 +325,11 @@ export function txRow(t, o = {}) {
   const what = goalT ? (t.kind === 'expense' ? 'guardado na meta' : 'retirado da meta') : trT ? (t.kind === 'expense' ? 'transferência enviada' : 'transferência recebida') : refT ? 'estorno no cartão' : t.kind === 'income' ? 'receita' : 'despesa';
   // estorno no cartão: valor que volta na fatura ("+" em verde; o dado é negativo, ESTORNOS.md)
   const sign = t.kind === 'expense' && !refT ? '−' : '+';
-  const amtCls = trT ? '' : refT ? 'green' : goalT && t.kind === 'expense' ? 'goalTxt' : t.kind === 'expense' ? 'red' : 'green';
+  const amtCls = trT ? '' : refT ? 'green' : goalT && t.kind === 'expense' ? 'goalTxt' : t.kind === 'expense' ? '' : 'green';
+  // situação só quando diz algo além de "já pago": pendente, vencida, prevista, meta, transferência ou fatura
+  const showSt = prev || goalT || trT || payment || refT || late || !t.paid || !!when;
   return `<div class="tx ${t.kind}${goalT ? ' goalMove' : ''}${trT ? ' transfer' : ''}${t.paid ? '' : ' pending'}${payment ? ' payment' : ''}${prev ? ' projected' : ''}" data-act="${prev ? 'edit-recurring' : 'edit-tx'}" data-id="${attr(prev ? t.recurringId : t.id)}" role="button" tabindex="0" aria-label="${attr(Words.ordinal(t.desc))}, ${prev ? 'previsto, ' : ''}${what}${goalT ? ',' : ' de'} ${attr(money(Math.abs(t.value)))} em ${brDate(t.date)}${noteLine ? `, anotação: ${attr(noteLine)}` : ''}">
-    ${toneTile(txIcon(t), txTone(t, prev), 42)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ''}<small class="txStatus ${stCls}">${esc(statusTxt)}${when ? ` · ${esc(when)}` : ''}</small></span>
+    ${toneTile(txIcon(t), txTone(t, prev), 40)}<span class="meta"><b class="txName">${esc(Words.ordinal(t.desc))}</b>${sub && !goalT && !trT && !payment ? `<small>${esc(sub)}</small>` : ''}${noteLine ? `<small class="txNoteLine" title="${attr(t.note)}">${esc(noteLine)}</small>` : ''}${showSt ? `<small class="txStatus ${stCls}">${esc(cardT && !refT && !prev ? when : [statusTxt, when].filter(Boolean).join(' · '))}</small>` : `<small class="srOnly">${esc(statusTxt)}</small>`}</span>
     <span class="amount num ${amtCls}">${sign} ${money(Math.abs(t.value))}</span>${toggle}</div>`;
 }
 
@@ -346,7 +347,7 @@ export function summaryInfo() {
     'Despesas entram na data da compra, compras no cartão incluídas. A fatura só aparece como pagamento de conta, sem contar de novo.',
     'Reservas para meta não são despesa: ficam à parte, em “Guardado em metas”.',
     'Os valores são do mês selecionado. Para mudar, use as setas ao lado do mês.'];
-  openSheet({ title: 'O que entra neste resumo', body: `<ul class="reportLines">${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+  openSheet({ title: 'O que entra neste resumo', ground: 'green', body: `${panel(items.map((t, i) => `<div class="pRow">${toneTile(['check', 'credit-card', 'flag', 'calendar-month'][i], ['inc', 'card', 'goal', 'accent'][i], 40)}<span class="meta"><span>${esc(t)}</span></span></div>`))}
     <div class="sheetActions">${btn('Entendi', { cls: 'primary', id: 'infoOk' })}</div>`, onMount: d => { d.querySelector('#infoOk').onclick = () => closeSheet(); } });
 }
 
@@ -355,7 +356,8 @@ export function allCategoriesSheet() {
   const s = ctx.state, f = ctx.moves;
   const inRange = s.txs.filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to));
   const c = SummaryView.categories(s, inRange, 1000);
-  openSheet({ title: 'Todas as categorias', subtitle: Period.label(f.from, f.to), body: `<div class="catRows">${c.all.map(r => catRowHtml(r, c.all[0]?.value || 1)).join('')}</div>` });
+  const colors = catColors(c.all.map(r => r.name));
+  openSheet({ title: 'Todas as categorias', subtitle: Period.label(f.from, f.to), ground: 'green', body: `<section class="panel pad catRows">${c.all.map(r => catRowHtml(r, c.all[0]?.value || 1, colors.get(r.name), true)).join('')}</section>` });
 }
 
 /** detalhe de um mês da Evolução */
@@ -364,27 +366,26 @@ export function monthDetailSheet(ym) {
   const m = SummaryView.evolution(s, today, 6).find(x => x.ym === +ym);
   if (!m) return;
   const res = m.income - m.expense - m.goals;
-  const line = (l, v, cls) => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${money(v)}</b></div>`;
-  openSheet({ title: cap(brMonthYear(m.ym)), body: `<section class="glass monthSummary">${line('Receitas', m.income, 'green')}${line('Despesas', m.expense, 'red')}
-      ${m.goals ? line('Guardado em metas', m.goals, 'goalTxt') : ''}${line('Resultado', res, res < 0 ? 'red' : 'accent')}</section>
-    ${m.current ? `<p class="muted small">Até o dia ${dom(today)}, o mês ainda está em andamento.</p>` : ''}
+  openSheet({ title: cap(brMonthYear(m.ym)), subtitle: m.current ? `Até o dia ${dom(today)}, o mês ainda está em andamento.` : 'Mês encerrado', ground: 'green',
+    body: `${giant('Resultado', money(res), { cls: res < 0 ? 'negative' : '' })}${statGrid([stat('arrow-upward', 'inc', 'Receitas', money(m.income)), stat('arrow-downward', 'exp', 'Despesas', money(m.expense)), m.goals ? stat('flag', 'goal', 'Guardado em metas', money(m.goals)) : ''])}
     <div class="sheetActions">${btn('Ver os lançamentos do mês', { cls: 'primary', id: 'mdOpen', icon: 'view-list', iconSize: 18 })}</div>`,
   onMount: d => { d.querySelector('#mdOpen').onclick = () => { closeSheet(); ctx.movesView = 'list'; ctx.openMoves('', ymFirst(m.ym), ymLast(m.ym)); }; } });
 }
 
-function catRowHtml(r, max) {
-  const lim = ctx.state.limits.get(r.name);
-  const sub = r.cards.length ? (r.cards.length === 1 ? `No cartão ${r.cards[0]}` : `Nos cartões ${r.cards.join(', ')}`) : '';
-  return `<div class="catRow">${toneTile(r.name === SummaryView.NO_CATEGORY ? 'more-horiz' : catIcon(r.name), 'exp', 40)}<div class="catMain">
-    <div class="catTop"><b>${esc(Words.ordinal(r.name))}</b><span class="num">${money(r.value)}</span></div>
-    <div class="budgetTrack${hidden() ? ' sensitive' : ''}"><i class="expBar" style="width:${Math.max(2, r.value * 100 / max)}%"></i></div>
-    ${sub ? `<small class="muted">${esc(sub)}</small>` : ''}
-    ${lim != null ? `<small class="${r.value > lim ? 'red' : 'muted'}">${r.value > lim ? `${icon('warning', 13)} Acima do` : 'Dentro do'} limite mensal de ${esc(money(lim))}</small>` : ''}</div></div>`;
+/** uma linha de "Para onde foi": nome, valor e barra na cor da categoria (a maior ocupa a largura toda) */
+function catRowHtml(r, max, color, detailed = false) {
+  const lim = ctx.state.limits.get(r.name), over = lim != null && r.value > lim;
+  const sub = detailed && r.cards.length ? (r.cards.length === 1 ? `No cartão ${r.cards[0]}` : `Nos cartões ${r.cards.join(', ')}`) : '';
+  // no Resumo, o limite só é citado quando passou; a lista completa mostra sempre
+  const limTxt = lim != null && (over || detailed) ? `${over ? 'Acima do' : 'Dentro do'} limite mensal de ${money(lim)}` : '';
+  return `<div class="catRow"><div class="catTop"><span>${esc(Words.ordinal(r.name))}</span><b class="num">${money(r.value)}</b></div>
+    <div class="catBar2${hidden() ? ' sensitive' : ''}"><i style="width:${Math.max(3, r.value * 100 / max)}%;background:${color}"></i></div>
+    ${sub || limTxt ? `<small class="${over ? 'red' : 'muted'}">${esc([sub, limTxt].filter(Boolean).join(' · '))}</small>` : ''}</div>`;
 }
 
 /**
- * Resumo: o mesmo período da aba Lançamentos (‹ mês › e período livre), só valores realizados. Selo do mês, resultado
- * com o previsto (glossário único) e o guardado em metas, Receitas e Despesas, fluxo, categorias e evolução.
+ * Resumo: o mesmo período da aba Lançamentos (‹ mês › e período livre), só valores realizados. O mês e o dia dele, quanto
+ * sobrou ou faltou, o que entrou e o que gastou, para onde foi, o que ficou à parte (metas e cartão) e a evolução.
  */
 export function reportsView() {
   movesDefaults();
@@ -392,11 +393,9 @@ export function reportsView() {
   const inRange = s.txs.filter(t => (!f.from || t.date >= f.from) && (!f.to || t.date <= f.to));
   const fl = Finance.flow(inRange), gm = Finance.goalMoves(inRange);
   const ym = Period.fullMonth(f.from, f.to), status = SummaryView.status(f.from, f.to, today);
-  const head = `<div class="pageTitle reportsHead"><h2 id="reportsTitle">Resumo</h2><span class="headBtns">
-      <button type="button" class="infoBtn big" data-act="summary-info" aria-label="O que entra neste resumo">${icon('info', 24)}</button>
-      ${btn('PDF', { act: 'pdf', cls: 'pill', icon: 'receipt-long', iconSize: 18, label: 'Exportar relatório em PDF' })}</span></div>
-    ${periodBar()}
-    ${status ? `<span class="statusBadge">${icon('calendar-month', 16)}${esc(status.phase === 'IN_PROGRESS' ? `Mês em andamento · dia ${status.day} de ${status.length}` : status.phase === 'CLOSED' ? 'Mês encerrado' : 'Mês futuro')}</span>` : ''}`;
+  const title = ym != null ? cap(MONTHS[ym % 12]) : Period.label(f.from, f.to), yr = ym != null && Math.floor(ym / 12) !== Math.floor(ymOf(today) / 12) ? ` · ${brMonthYear(ym).split(' ').at(-1)}` : '';
+  const sub = status == null ? 'Período escolhido' : status.phase === 'IN_PROGRESS' ? `Dia ${status.day} de ${status.length}` : (status.phase === 'CLOSED' ? 'Mês encerrado' : 'Mês futuro') + yr;
+  const head = screenHead('reportsTitle', title, esc(sub), topPill([['moves-shift', 'chevron-left', 'Mês anterior', { d: -1 }], ['moves-shift', 'chevron-right', 'Próximo mês', { d: 1 }], ['pdf', 'picture-as-pdf', 'Exportar relatório em PDF']]));
 
   // "Acumular saldo entre os meses" (Ajustes › Cálculo do saldo): o que vem dos meses anteriores e o saldo do fim do período
   let accBox = '';
@@ -404,116 +403,94 @@ export function reportsView() {
     const carried = f.from ? Finance.balanceAt(s, addDays(f.from, -1)) : s.accounts.reduce((n, a) => n + a.initial, 0);
     const until = f.to || s.txs.reduce((m, t) => t.date > m ? t.date : m, today);
     const closing = Finance.balanceAt(s, until);
-    accBox = `<section class="glass resultBox accBox"><small class="muted">Saldo acumulado</small><b class="num ${closing < 0 ? 'negative' : 'accent'}">${money(closing)}</b>
+    accBox = `<section class="insetBox accBox"><span>Saldo acumulado</span><b class="midNum num ${closing < 0 ? 'negative' : ''}">${money(closing)}</b>
       <div class="accRow"><small class="muted">Vindo dos meses anteriores</small><b class="num ${closing < 0 && carried < 0 ? 'negative' : ''}">${money(carried)}</b></div>
       <small class="muted">Saldo das contas ao fim do período, com o saldo inicial e o que sobrou dos meses anteriores (opção em Ajustes › Cálculo do saldo).</small></section>`;
   }
 
-  if (!inRange.length) {
-    const name = ym != null ? MONTHS[ym % 12] : 'este período';
-    const empty = `<section class="comparison glass reportsEmpty"><b>Nada lançado em ${esc(name)} ainda</b>
-      <p class="muted small">O resumo mostra o que já foi pago ou recebido. Troque o período ou lance uma receita ou despesa.</p>
-      ${Features.visible(ctx.state, 'calendario') ? btn('Ver no calendário', { act: 'reports-calendar', cls: 'link', icon: 'calendar-month', iconSize: 18 }) : ''}</section>`;
-    return head + accBox + empty;
+  const infoB = `<button type="button" class="infoBtn" data-act="summary-info" aria-label="O que entra neste resumo">${icon('info', 20)}</button>`;
+  // evolução: só meses com dados; o mês atual em cor cheia, os outros mais claros
+  const evo = SummaryView.evolution(s, today, 6);
+  const emax = Math.max(1, ...evo.map(m => Math.max(m.income, m.expense)));
+  const evoDesc = evo.map(m => brMonthYear(m.ym) + (hidden() ? '' : `: receitas ${Money.format(m.income)}, despesas ${Money.format(m.expense)}`)).join('; ');
+  const evoCard = evo.length ? `<section class="panel pad"><h3>${evo.length > 1 ? `Últimos ${evo.length} meses` : 'Seu primeiro mês'}</h3>
+    <div class="evo${hidden() ? ' sensitive' : ''}" role="group" aria-label="${attr(`Gráfico de receitas e despesas dos meses com lançamentos. Toque em um mês para ver o detalhe. ${evoDesc}`)}">${evo.map(m => `<button type="button" class="evoCol${m.current ? ' cur' : ''}" data-act="month-detail" data-ym="${m.ym}" aria-label="${attr(hidden() ? `${brMonthYear(m.ym)}. Abrir o detalhe` : `${brMonthYear(m.ym)}: receitas ${Money.format(m.income)}, despesas ${Money.format(m.expense)}. Abrir o detalhe`)}">
+        <span class="pair" aria-hidden="true"><i class="inc" style="height:${m.income * 100 / emax}%"></i><i class="exp" style="height:${m.expense * 100 / emax}%"></i></span>
+        <span class="evoM">${MONTHS_SHORT[m.ym % 12]}</span></button>`).join('')}</div>
+    <small class="legendLine"><i class="dot inc"></i>Receitas <i class="dot exp"></i>Despesas</small></section>` : '';
+  const wrap = (left, right) => head + `<div class="stack">${ctx.cols === 1 ? [...left, ...right].join('') : cols(left, right)}</div>`;
+  const nx = SummaryView.nextIncome(inRange);
+
+  if (fl.income === 0 && fl.expense === 0) {
+    // nada realizado: em vez de zeros, mostra o que está pendente e leva ao calendário
+    const pend = Period.pending(inRange), waiting = pend.toReceive > 0 || pend.toPay > 0;
+    const empty = `<div class="bigSay"><h3>Nada realizado em ${esc(ym != null ? MONTHS[ym % 12] : 'este período')} ainda</h3><p>${waiting ? 'O Resumo mostra o que já foi pago ou recebido. Por enquanto, está pendente:' : 'O Resumo mostra o que já foi pago ou recebido. Troque o período ou marque lançamentos como pagos.'}</p></div>
+      ${waiting ? tileGrid([tile({ icon: 'arrow-upward', tone: 'inc', label: 'A receber', value: money(pend.toReceive), sub: nx ? `Próximo em ${dm(nx.date)}` : '' }), tile({ icon: 'arrow-downward', tone: 'exp', label: 'A pagar', value: money(pend.toPay) })]) : ''}
+      ${Features.visible(s, 'calendario') ? btn('Ver no calendário', { act: 'reports-calendar', cls: 'quiet wide', icon: 'calendar-month', iconSize: 18 }) : ''}`;
+    return wrap([accBox, empty], [evoCard]);
   }
 
-  // card de resultado
-  const res = fl.income - fl.expense;
-  const resLabel = status == null ? 'Resultado do período' : status.phase === 'IN_PROGRESS' ? 'Resultado até agora' : 'Resultado do mês';
-  const showFc = ym != null && ym >= ymOf(today);
-  const fc = showFc ? Totals.month(s, ym, today).closing : 0;
-  const goalsRow = gm.saved > 0 || gm.withdrawn > 0 ? `<div class="goalsSaved"><span class="goalTxt">${icon('flag', 20)}</span><span class="meta"><b>Guardado em metas</b><small>Não entra nas despesas</small></span><b class="num goalTxt">${money(gm.net)}</b></div>` : '';
-  const result = `<section class="glass resultCard" aria-label="Resultado"><div class="resTop">
-      <div><small class="muted">${resLabel}</small><b class="resMain num ${res < 0 ? 'negative' : 'green'}">${money(res)}</b></div>
-      ${showFc ? `<div class="resFc"><small class="muted">Saldo previsto em ${dm(ymLast(ym))}</small><b class="num ${fc < 0 ? 'negative' : 'accent'}">${money(fc)}</b></div>` : ''}</div>${goalsRow}</section>`;
+  // a resposta: sobrou ou faltou
+  const res = fl.income - fl.expense, short = res < 0 ? 'Faltou' : 'Sobrou';
+  const used = fl.income > 0 ? Math.round(fl.expense * 100 / fl.income) : null;
+  const result = giant(status?.phase === 'IN_PROGRESS' ? `${short} até agora` : ym != null ? `${short} no mês` : `${short} no período`, money(Math.abs(res)), { cls: res < 0 ? 'negative' : '', side: infoB,
+    support: hidden() ? 'Valores ocultos.' : used == null ? 'Nada foi recebido neste período.' : fl.expense === 0 ? 'Nenhum gasto registrado.' : `Você gastou ${used}% do que entrou.` });
 
   // Receitas e Despesas, com a comparação só quando o período anterior tem dados
   const c = PeriodCompare.of(f.from, f.to, today);
   const prev = c ? Finance.flow(s.txs.filter(t => t.date >= c.from && t.date <= c.to)) : null;
-  const vs = status == null ? 'vs. período anterior' : status.phase === 'IN_PROGRESS' ? 'vs. mês anterior (mesmos dias)' : 'vs. mês anterior';
-  const deltaTxt = (cur, pv) => { const dl = SummaryView.delta(cur, prev, pv); return dl == null ? '' : hidden() ? 'Variação oculta' : `${signedMoney(dl.amount)} ${vs}`; };
-  const notes = (...l) => l.filter(Boolean).map(x => `<small>${esc(x)}</small>`).join('');
-  const nx = fl.income === 0 ? SummaryView.nextIncome(inRange) : null;
-  const incNote = fl.income === 0 ? (nx ? `Próxima: ${money(nx.amount)} em ${dm(nx.date)}` : 'Nada pendente') : '';
+  const than = c == null || ym == null ? 'que no período anterior' : `que em ${MONTHS[(ym - 1) % 12]}${ym === ymOf(today) ? ', nos mesmos dias' : ''}`;
+  // com "Ocultar valores", a variação também fica oculta (revelaria a proporção entre os períodos)
+  const deltaTxt = (cur, pv) => { const dl = SummaryView.delta(cur, prev, pv); return dl == null ? '' : hidden() ? 'Variação oculta' : `${Money.format(Math.abs(dl.amount))} ${dl.up ? 'a mais' : 'a menos'} ${than}`; };
+  const open = kind => ({ kind, from: f.from ?? '', to: f.to ?? '', st: 'paid' });
+  const sums = tileGrid([
+    tile({ act: 'open-moves', data: open('income'), cls: 'plain', icon: 'arrow-upward', tone: 'inc', label: 'Entrou', value: money(fl.income), sub: fl.income === 0 ? (nx ? `Próxima: ${money(nx.amount)} em ${dm(nx.date)}` : 'Nada pendente') : deltaTxt(fl.income, prev?.income) }),
+    tile({ act: 'open-moves', data: open('expense'), cls: 'plain', icon: 'arrow-downward', tone: 'exp', label: 'Gastou', value: money(fl.expense), sub: deltaTxt(fl.expense, prev?.expense) })]);
+
+  // para onde foi: até 5 categorias, cada uma com a sua cor, e "Outras"
+  const cat = SummaryView.categories(s, inRange), colors = catColors(cat.all.map(r => r.name));
+  const max = Math.max(1, cat.top[0]?.value ?? 0, cat.others?.value ?? 0);
+  const catCard = cat.all.length ? `<section class="panel pad"><div class="panelHead"><h3>Para onde foi</h3>${btn('Ver todas', { act: 'all-categories', cls: 'link' })}</div>
+    <div class="catRows">${cat.top.map(r => catRowHtml(r, max, colors.get(r.name))).join('')}
+      ${cat.others ? `<button type="button" class="catRow othersRow" data-act="all-categories" aria-label="${attr(`Outras: ${Words.count(cat.othersCount, 'categoria', 'categorias')}, ${money(cat.others.value)}. Ver todas`)}"><span class="catTop"><span>Outras</span><b class="num">${money(cat.others.value)}</b></span>
+        <span class="catBar2${hidden() ? ' sensitive' : ''}"><i style="width:${Math.max(3, cat.others.value * 100 / max)}%;background:var(--catOthers)"></i></span></button>` : ''}</div></section>` : '';
+
+  // o que não é despesa ou ainda vai sair: metas e fatura
   const cs = SummaryView.cardSpend(s, inRange, today);
-  const cardNote = cs ? (cs.invoiceDue ? `Inclui ${money(cs.amount)} no cartão · fatura em ${dm(cs.invoiceDue)}` : `Inclui ${money(cs.amount)} no cartão`) : '';
-  const sums = `<section class="reportSum" aria-label="Receitas e despesas">
-    <div class="glass"><small class="lbl">${icon('arrow-upward', 15)}Receitas</small><b class="num green">${money(fl.income)}</b>${notes(deltaTxt(fl.income, prev?.income), incNote)}</div>
-    <div class="glass"><small class="lbl">${icon('arrow-downward', 15)}Despesas</small><b class="num red">${money(fl.expense)}</b>${notes(deltaTxt(fl.expense, prev?.expense), cardNote)}</div></section>`;
-
-  // fluxo do dinheiro: Entrou / Saiu ou foi para o cartão (Despesas + Guardado em metas), na mesma escala
-  const goalsOut = Math.max(0, gm.net), outTotal = fl.expense + goalsOut, scale = Math.max(fl.income, outTotal, 1);
-  const by = new Map();
-  for (const t of inRange) if (t.kind === 'income' && t.paid && isFlow(t)) { const k = String(t.category ?? '').trim() || 'Sem categoria'; by.set(k, (by.get(k) || 0) + t.value); }
-  const ins = [...by].sort((x, y) => y[1] - x[1]);
-  const pctIn = SummaryView.percents(ins.map(x => x[1]));
-  const [pE, pG] = SummaryView.percents([fl.expense, goalsOut]);
-  const lg = (name, v, color, p) => `<li><i style="background:${color}"></i><span>${esc(name)}</span><b class="num">${money(v)}<small>${hidden() ? '••%' : p + '%'}</small></b></li>`;
-  const inPart = fl.income > 0
-    ? `<div class="flowSeg${hidden() ? ' sensitive' : ''}" aria-hidden="true"><i style="width:${fl.income * 100 / scale}%;background:var(--green)"></i></div>
-      <ul class="flowLegend">${ins.map(([n, v], i) => lg(Words.ordinal(n), v, 'var(--green)', pctIn[i])).join('')}</ul>`
-    : `<p class="muted">${esc(nx ? `Nada recebido ainda. Próximo: ${money(nx.amount)} em ${dm(nx.date)}` : ym != null ? 'Nada pendente neste mês' : 'Nada pendente neste período')}</p>`;
-  const outPart = outTotal > 0
-    ? `<div class="flowSeg${hidden() ? ' sensitive' : ''}" aria-hidden="true"><i style="width:${fl.expense * 100 / scale}%;background:var(--red)"></i>${goalsOut ? `<i style="width:${goalsOut * 100 / scale}%;background:var(--goal)"></i>` : ''}</div>
-      <ul class="flowLegend">${lg('Despesas', fl.expense, 'var(--red)', pE)}${goalsOut ? lg('Guardado em metas', goalsOut, 'var(--goal)', pG) : ''}</ul>`
-    : '<p class="muted small">Nenhuma despesa realizada; todo o valor recebido permaneceu disponível.</p>';
-  const flowDesc = `Fluxo do dinheiro. Entrou ${hidden() ? 'valor oculto' : Money.format(fl.income)}. Saiu ou foi para o cartão ${hidden() ? 'valor oculto' : Money.format(outTotal)}.`;
-  const flow = `<section class="comparison glass flowBox" role="group" aria-label="${attr(flowDesc)}">${eyebrow('Análises')}<h3>Fluxo do dinheiro</h3>
-    <div class="flowHead"><b>Entrou</b>${fl.income > 0 ? `<b class="num">${money(fl.income)}</b>` : ''}</div>${inPart}
-    <div class="flowHead"><b>Saiu ou foi para o cartão</b>${outTotal > 0 ? `<b class="num">${money(outTotal)}</b>` : ''}</div>${outPart}</section>`;
-
-  // despesas por categoria: até 5 e "Outras"
-  const cat = SummaryView.categories(s, inRange);
-  const max = cat.all[0]?.value || 1;
-  const catCard = `<section class="comparison glass">${eyebrow('Despesas')}<h3>Despesas por categoria</h3>
-    ${cat.all.length ? `<div class="catRows">${cat.top.map(r => catRowHtml(r, max)).join('')}
-      ${cat.others ? `<button type="button" class="catRow othersRow" data-act="all-categories">${toneTile('more-horiz', 'exp', 40)}<div class="catMain"><div class="catTop"><b>Outras</b><span class="num">${money(cat.others.value)}</span></div>
-        <small class="muted">${esc(Words.count(cat.othersCount, 'categoria', 'categorias'))} · toque para ver todas</small></div>${icon('chevron-right', 18)}</button>` : ''}</div>`
-      : '<p class="muted small">Sem despesas realizadas no período.</p>'}</section>`;
-
-  // evolução: só meses com dados, valor sobre cada barra (receita em cima, despesa embaixo: não se sobrepõem)
-  const evo = SummaryView.evolution(s, today, 6);
-  const emax = Math.max(1, ...evo.map(m => Math.max(m.income, m.expense)));
-  const evoDesc = evo.map(m => brMonthYear(m.ym) + (hidden() ? '' : `: receitas ${Money.format(m.income)}, despesas ${Money.format(m.expense)}`)).join('; ');
-  const evoCard = `<section class="comparison glass">${eyebrow('Evolução')}<h3>Últimos 6 meses</h3>
-    ${evo.length ? `<div class="evo${hidden() ? ' sensitive' : ''}" role="group" aria-label="${attr(`Gráfico de receitas e despesas dos meses com lançamentos. Toque em um mês para ver o detalhe. ${evoDesc}`)}">${evo.map(m => `<button type="button" class="evoCol" data-act="month-detail" data-ym="${m.ym}" aria-label="${attr(hidden() ? `${brMonthYear(m.ym)}. Abrir o detalhe` : `${brMonthYear(m.ym)}: receitas ${Money.format(m.income)}, despesas ${Money.format(m.expense)}. Abrir o detalhe`)}">
-        <span class="evoVals" aria-hidden="true">${hidden() ? '' : `<i class="vInc">${esc(SummaryView.short(m.income))}</i><i class="vExp">${esc(SummaryView.short(m.expense))}</i>`}</span>
-        <span class="pair" aria-hidden="true"><i class="inc" style="height:${m.income * 100 / emax}%"></i><i class="exp" style="height:${m.expense * 100 / emax}%"></i></span>
-        <span class="evoM">${MONTHS_SHORT[m.ym % 12]}${m.current ? `<small>até dia ${dom(today)}</small>` : ''}</span></button>`).join('')}</div>
-    <small class="legendLine"><i class="dot inc"></i>Receitas <i class="dot exp"></i>Despesas</small>`
-      : '<p class="muted small">Aparece quando houver pelo menos um mês com valores realizados.</p>'}</section>`;
-
-  const left = [accBox, result, sums, flow], right = [catCard, evoCard];
-  return head + (ctx.cols === 1 ? [...left, ...right].join('') : cols(left, right));
+  const apart = [
+    (gm.saved > 0 || gm.withdrawn > 0) && panelRow({ icon: 'flag', tone: 'goal', title: 'Guardado em metas', sub: 'Não entra nas despesas', right: `<b class="amount num">${money(gm.net)}</b>` }),
+    cs && panelRow({ icon: 'credit-card', tone: 'card', title: 'No cartão', sub: cs.invoiceDue ? `Dos gastos, entra na fatura de ${dm(cs.invoiceDue)}` : 'Parte dos gastos do período', right: `<b class="amount num">${money(cs.amount)}</b>` }),
+  ].filter(Boolean);
+  return wrap([accBox, result, sums, catCard], [apart.length ? panel(apart) : '', evoCard]);
 }
 
 // ================================================================== Assistente
 export function assistView() {
   const d = ctx.device, s = ctx.state, today = ctx.today;
-  const back = ctx.cols === 1 ? btn('Início', { act: 'go', data: { view: 'home' }, cls: 'link back', icon: 'arrow-back', iconSize: 18 }) : '';
-  const head = back + pageTitle('assistTitle', 'No aparelho, sem internet', 'Assistente', 'Tudo é calculado neste aparelho, sem internet, a partir dos seus lançamentos. Toque em “Por quê?” para ver a regra usada.');
-  const askBox = d.assistAsk ? `<section class="comparison glass" aria-label="Perguntas">${eyebrow('Pergunte')}
+  const back = ctx.cols === 1 ? backLink('Início', { act: 'go', data: { view: 'home' } }) : '';
+  const head = back + screenHead('assistTitle', 'Assistente', 'Tudo é calculado neste aparelho, sem internet, a partir dos seus lançamentos. Toque em “Por quê?” para ver a regra usada.');
+  const askBox = d.assistAsk ? `<section class="stack" aria-label="Perguntas">
     <form id="askForm" class="askForm" novalidate><div class="searchField">${icon('search', 20)}<input id="askInput" type="search" maxlength="120" placeholder="Ex.: quanto gastei com mercado em agosto?" aria-label="Sua pergunta" value="${attr(ctx.lastQuestion || '')}"></div>
-    ${btn('Perguntar', { submit: true, cls: 'primary', icon: 'send', iconSize: 18 })}</form>
-    <div class="examples">${ASK_EXAMPLES.map(x => btn(x, { act: 'ask-example', data: { q: x }, cls: 'pill small' })).join('')}</div>
+    <div class="examples">${ASK_EXAMPLES.map(x => `<button type="button" class="chip" data-act="ask-example" data-q="${attr(x)}">${esc(x)}</button>`).join('')}</div>
+    ${btn('Perguntar', { submit: true, cls: 'primary wide' })}</form>
     <div id="askAnswer">${ctx.lastQuestion ? answerHtml(ctx.lastQuestion) : ''}</div></section>` : '';
   let summary = '', tipsBox = '';
   if (d.assistTips) {
     const rep = Insights.report(s, today, money);
-    summary = `<section class="comparison glass">${eyebrow('Resumo')}<h3>${esc(rep.title)}</h3><ul class="reportLines">${rep.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>${why(rep.why)}</section>`;
+    summary = `<section class="stack"><h3 class="groupTitle">${esc(rep.title)}</h3><div class="panel pad reportLines">${rep.lines.map(l => `<p>${esc(l)}</p>`).join('')}${why(rep.why)}</div></section>`;
     const all = Insights.tips(s, today, money), vis = visibleTips(all), dis = all.filter(t => d.dismissedTips.includes(t.id));
-    tipsBox = `<section class="comparison glass">${eyebrow('Dicas')}<h3>Dicas de economia</h3>
-      ${vis.length ? vis.map(t => tipItem(t)).join('') : '<p class="muted small">Nenhuma dica no momento: nada fora do padrão nos seus lançamentos.</p>'}
+    tipsBox = `<section class="stack"><h3 class="groupTitle">Dicas de economia</h3>
+      ${vis.length ? vis.map(t => tipItem(t)).join('') : '<p class="panel pad muted">Nenhuma dica no momento: nada fora do padrão nos seus lançamentos.</p>'}
       ${dis.length ? `<details class="dismissedBox"><summary>${icon('expand-more', 18)}Mostrar dispensadas (${dis.length})</summary>${dis.map(t => tipItem(t, { dismissed: true })).join('')}</details>` : ''}</section>`;
   }
-  const off = !d.assistAsk && !d.assistTips ? `<section class="comparison glass"><p class="muted">O resumo, as dicas e as perguntas estão desligados em Ajustes › Assistente.</p>${btn('Abrir Ajustes', { act: 'go', data: { view: 'prefs', fold: 'assistente' }, cls: 'soft' })}</section>` : '';
-  return head + off + (ctx.cols === 1 ? askBox + summary + tipsBox : cols([askBox, summary], [tipsBox]));
+  const off = !d.assistAsk && !d.assistTips ? `<section class="panel pad"><p class="muted">O resumo, as dicas e as perguntas estão desligados em Ajustes › Assistente.</p>${btn('Abrir Ajustes', { act: 'go', data: { view: 'prefs', fold: 'assistente' }, cls: 'soft' })}</section>` : '';
+  return head + `<div class="stack">${off}${ctx.cols === 1 ? askBox + summary + tipsBox : cols([askBox, summary], [tipsBox])}</div>`;
 }
 
 export function answerHtml(q) {
   const a = Ask.answer(q, ctx.state, ctx.today, money);
   const p = a.parsed;
-  return `<div class="answer"><b>${esc(a.text)}</b><small>${esc(a.understood)}</small>
+  return `<div class="answer panel pad"><b>${esc(a.text)}</b><small>${esc(a.understood)}</small>
     ${a.matches.length ? btn('Ver lançamentos', { act: 'open-moves', data: { q: p.category ?? p.words[0] ?? '', from: p.period.from, to: p.period.to, kind: p.kind ?? '' }, cls: 'pill small', icon: 'chevron-right', iconSize: 16 }) : ''}</div>`;
 }
 
@@ -527,12 +504,12 @@ function prefsPages(env) {
   const nperm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   const n = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
   const P = {};
-  P.aparencia = { title: 'Aparência', icon: 'palette', sub: `Tema: ${themeLabel(s.theme)}${d.glass ? ' · efeito vidro' : ''}`, body: () => `
+  P.aparencia = { tone: 'card', title: 'Aparência', icon: 'palette', sub: `Tema: ${themeLabel(s.theme)}${d.glass ? ' · efeito vidro' : ''}`, body: () => `
     ${check('glass', 'Efeito vidro', d.glass, { sub: 'Cartões translúcidos sobre um fundo com brilhos suaves nas cores do tema. Vale para todos os temas e fica só neste aparelho.' })}
     <h4 class="fLabel">Tema</h4><div class="themeChoices" role="radiogroup" aria-label="Tema">${THEMES.map(([id, label]) => `<button type="button" role="radio" class="themeChoice${s.theme === id ? ' active' : ''}" data-act="theme" data-id="${id}" aria-checked="${s.theme === id}">
       <span>${esc(label)}${s.theme === id ? icon('check', 16) : ''}</span><span class="swatches t-${id}"><i></i><i></i><i></i><i></i></span></button>`).join('')}</div>
     <p class="muted small">“Sistema” acompanha o modo claro/escuro do aparelho.</p>` };
-  P.avisos = { title: 'Avisos de vencimento', icon: 'notifications', sub: env.remote ? 'Feitos pelo celular' : d.notifications && nperm === 'granted' ? 'Avisos de vencimento ligados' : 'Avisos de vencimento desligados', body: () => env.remote ? `
+  P.avisos = { tone: 'goal', title: 'Avisos de vencimento', icon: 'notifications', sub: env.remote ? 'Feitos pelo celular' : d.notifications && nperm === 'granted' ? 'Avisos de vencimento ligados' : 'Avisos de vencimento desligados', body: () => env.remote ? `
     <p class="muted small">No modo remoto, os avisos de vencimento chegam pelo próprio celular.</p>
     ${btn('Ver vencimentos agora', { act: 'notify-now', cls: 'soft', icon: 'notifications', iconSize: 18 })}` : `
     ${check('notifications', 'Avisar vencimentos', d.notifications && nperm === 'granted', { sub: 'Contas a pagar, valores a receber e faturas, uma vez por dia a partir das 9h, com o Finan+ aberto', disabled: nperm === 'unsupported' })}
@@ -540,24 +517,24 @@ function prefsPages(env) {
     ${nperm === 'unsupported' ? '<p class="muted small">Este navegador não oferece notificações.</p>' : ''}
     ${btn('Avisar agora', { act: 'notify-now', cls: 'soft', icon: 'notifications', iconSize: 18 })}
     <p class="muted small">Sites não podem rodar com o navegador fechado sem um servidor. Para manter tudo no aparelho, os avisos aparecem quando o Finan+ é aberto (ou fica aberto) a partir das 9h. O Início mostra os próximos vencimentos.</p>` };
-  P.saldo = { title: 'Cálculo do saldo', icon: 'calculate', sub: d.accumulateBalance ? 'Saldo acumulado entre os meses' : 'Cada mês com o seu saldo', body: () => `
+  P.saldo = { tone: 'accent', title: 'Cálculo do saldo', icon: 'calculate', sub: d.accumulateBalance ? 'Saldo acumulado entre os meses' : 'Cada mês com o seu saldo', body: () => `
     ${check('accumulateBalance', 'Acumular saldo entre os meses', d.accumulateBalance, { sub: 'Ligado, o resumo de cada mês em Lançamentos parte do saldo das contas e mostra o previsto no fim do mês; o Resumo e o relatório em PDF mostram o saldo acumulado. Desligado, cada mês mostra o resultado do que entrou e saiu nele.' })}
     <p class="muted small">Fica só neste aparelho (não vai para o backup). Receitas e despesas continuam sendo só as do período.</p>` };
-  P.assistente = { title: 'Assistente', icon: 'auto-awesome', sub: `${n} de 3 funções ligadas`, body: () => `
+  P.assistente = { tone: 'card', title: 'Assistente', icon: 'auto-awesome', sub: `${n} de 3 funções ligadas`, body: () => `
     <p class="muted small">Funciona só neste aparelho, sem internet e sem enviar dados. Cada função pode ser desligada.</p>
     ${check('assistCategory', 'Sugerir categoria', d.assistCategory, { sub: 'Ao digitar a descrição de um lançamento novo' })}
     ${check('assistTips', 'Resumo e dicas', d.assistTips, { sub: 'No Início: um aviso do mês, gastos fora do padrão, fixos, duplicados' })}
     ${check('assistAsk', 'Perguntas rápidas', d.assistAsk, { sub: 'Ex.: “quanto gastei com mercado em agosto?”' })}
     ${d.dismissedTips.length ? btn(`Restaurar ${Words.count(d.dismissedTips.length, 'dica dispensada', 'dicas dispensadas')}`, { act: 'restore-all-tips', cls: 'soft small' }) : ''}
     <details class="learned"><summary>${icon('expand-more', 18)}Ver o que o assistente aprendeu</summary>${learnedHtml()}</details>` };
-  P.recorrencias = { title: 'Recorrências', icon: 'repeat', sub: s.recurring.length ? Words.count(s.recurring.length, 'recorrência cadastrada', 'recorrências cadastradas') : 'Nenhuma recorrência cadastrada', body: () => `
+  P.recorrencias = { tone: 'inc', title: 'Recorrências', icon: 'repeat', sub: s.recurring.length ? Words.count(s.recurring.length, 'recorrência cadastrada', 'recorrências cadastradas') : 'Nenhuma recorrência cadastrada', body: () => `
     <div class="foldTools">${btn('Nova', { act: 'new-recurring', icon: 'add', iconSize: 18, cls: 'soft small' })}</div>
-    ${s.recurring.length ? `<div class="navList">${s.recurring.map(r => {
+    ${s.recurring.length ? `<div class="rowList">${s.recurring.map(r => {
       const where = r.cardId ? `Cartão ${card(s, r.cardId)?.name ?? ''}` : s.accounts.length > 1 ? account(s, r.accountId)?.name ?? '' : '';
-      return navRow({ act: 'edit-recurring', data: { id: r.id }, icon: catIcon(r.category), tone: r.kind === 'income' ? 'inc' : 'exp', title: Words.ordinal(r.desc),
+      return navRow({ act: 'edit-recurring', data: { id: r.id }, icon: catIcon(r.category), tone: r.active ? catTone(r.category) : 'neutral', title: Words.ordinal(r.desc),
         sub: [`${money(r.value)} · dia ${r.day}`, Words.ordinal(r.category), where, r.active ? '' : 'pausada'].filter(Boolean).join(' · ') });
     }).join('')}</div>` : '<p class="muted small">Você também pode ligar “Repetir” em Mais opções ao criar um lançamento.</p>'}` };
-  P.privacidade = { title: 'Privacidade e segurança', icon: 'shield', sub: (hasPin ? 'Bloqueio ativo' : 'Bloqueio desativado') + (s.privacy ? ' · valores ocultos' : ''), body: () => `
+  P.privacidade = { tone: 'inc', title: 'Privacidade e segurança', icon: 'shield', sub: (hasPin ? 'Bloqueio ativo' : 'Bloqueio desativado') + (s.privacy ? ' · valores ocultos' : ''), body: () => `
     <div class="manageItem"><div><b>Bloqueio por PIN</b><small>${hasPin ? 'Ativo: o PIN é pedido ao abrir o Finan+' : 'Desativado. Defina um PIN de 4 a 8 números.'}</small></div>
       <div class="manageActions">${btn(hasPin ? 'Trocar' : 'Definir PIN', { act: 'pin-set', cls: hasPin ? 'soft small' : 'primary small' })}</div></div>
     ${check('privacy', 'Ocultar valores', s.privacy, { sub: 'Esconde os valores em reais na tela e nos avisos (Ctrl+H)' })}
@@ -566,17 +543,17 @@ function prefsPages(env) {
     <div class="infoBox">${icon('lock', 18)}<p>${env.remote ? 'Modo remoto: os dados ficam no celular (criptografados lá) e chegam por conexão criptografada (HTTPS). Nada financeiro é gravado neste navegador; o PIN abaixo vale só para ele.' : env.encrypted ? 'Os dados ficam criptografados (AES-256-GCM) neste navegador, com uma chave que não pode ser lida nem pelo próprio site. Nada é enviado para servidores.' : 'Atenção: este navegador não oferece as funções de criptografia necessárias. Os dados ficam neste aparelho, mas sem criptografia.'} O PIN nunca vai para o backup.</p></div>
     <p class="muted small">Navegadores não permitem bloquear capturas de tela. Ao compartilhar a tela, ligue “Ocultar valores”.</p>
     ${hasPin ? `<div class="sheetDanger">${dangerText('Remover PIN', { act: 'pin-remove' })}</div>` : ''}` };
-  P.dados = { title: 'Dados e backup', icon: 'database', sub: 'Backup, backup automático, restauração, CSV e PDF', body: () => `
+  P.dados = { tone: 'goal', title: 'Dados e backup', icon: 'database', sub: 'Backup, backup automático, restauração, CSV e PDF', body: () => `
     <div class="btnGrid">${btn('Exportar CSV', { act: 'csv', icon: 'table-view', iconSize: 18 })}${btn('Backup JSON', { act: 'backup', icon: 'download', iconSize: 18 })}
     ${btn('Restaurar', { act: 'restore', icon: 'upload', iconSize: 18 })}${btn('Relatório em PDF', { act: 'pdf', icon: 'picture-as-pdf', iconSize: 18 })}</div>
     <p class="muted small">O backup JSON é compatível com o app Android e com a versão Linux do Finan+: dá para levar os dados de um para o outro. O arquivo de backup não é criptografado; guarde-o em local seguro. Restaurar também abre as cópias criptografadas do backup automático (pede a senha).</p>
     ${autoBackupHtml()}
     ${env.remote ? '' : `<div class="sheetDanger">${dangerText('Apagar tudo', { act: 'wipe' })}</div>`}` };
-  P.recursos = { title: 'Recursos do app', icon: 'tune', sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, 'recurso oculto', 'recursos ocultos') : 'Tudo visível', body: () => `
+  P.recursos = { tone: 'accent', title: 'Recursos do app', icon: 'tune', sub: Features.hidden(s).length ? Words.count(Features.hidden(s).length, 'recurso oculto', 'recursos ocultos') : 'Tudo visível', body: () => `
     <p class="muted small">Escolha o que aparece no Finan+. Ocultar só tira da tela: nada é apagado, e as contas continuam certas. Itens ocultos somem do Início, de Meu dinheiro, do menu do + e das dicas do Assistente. A escolha vai no backup e vale também no app Android.</p>
     ${Features.groups.map(g => `<h4 class="subhead">${esc(g)}</h4>${FEATURES.filter(f => f.group === g).map(f => check(`feature:${f.id}`, f.title, Features.visible(s, f.id), { sub: f.desc })).join('')}`).join('')}` };
-  P.apoiar = { title: 'Apoiar o Finan+', icon: 'hand-heart', sub: 'Doação por Pix, de qualquer valor', body: donateHtml };
-  P.sobre = { title: 'Sobre', icon: 'info', sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env) };
+  P.apoiar = { tone: 'exp', title: 'Apoiar o Finan+', icon: 'hand-heart', sub: 'Doação por Pix, de qualquer valor', body: donateHtml };
+  P.sobre = { tone: 'neutral', title: 'Sobre', icon: 'info', sub: `Conheça o Finan+ · versão ${APP_VERSION}`, body: () => aboutHtml(env) };
   return P;
 }
 const PREF_GROUPS = [['Personalização', ['aparencia', 'recursos', 'avisos']], ['Planejamento e automação', ['saldo', 'assistente', 'recorrencias']], ['Segurança e dados', ['privacidade', 'dados']], ['Aplicativo', ['apoiar', 'sobre']]];
@@ -590,23 +567,22 @@ function featureMenu(id) {
 }
 
 /** linha de lista que navega (ícone, título, resumo e chevron) */
-export const navRow = o => `<button type="button" class="navRow" data-act="${o.act}"${Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('')}>
-  ${toneTile(o.icon, o.tone || 'accent', 44)}<span class="meta"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.right ?? ''}${icon('chevron-right', 20)}</button>`;
+export const navRow = o => panelRow({ ...o, chevron: true });
 
 export function prefsView(env) {
   const P = prefsPages(env), page = P[ctx.page.prefs] ? ctx.page.prefs : null;
   if (page) {
     const p = P[page];
-    return `${backLink('Ajustes', { act: 'page', data: { view: 'prefs', page: '' } })}<div class="pageTitle"><h2 id="prefsTitle" class="pageH" tabindex="-1">${esc(p.title)}</h2></div>
-      <section class="glass prefsPage">${p.body()}</section>`;
+    return `${backLink('Ajustes', { act: 'page', data: { view: 'prefs', page: '' } })}<h2 id="prefsTitle" class="pageH" tabindex="-1">${esc(p.title)}</h2>
+      <section class="panel pad prefsPage">${p.body()}</section>`;
   }
-  const head = `<div class="pageTitle"><h2 id="prefsTitle">Ajustes</h2><p class="lockLine">${icon('lock', 16, 'green')}<span>${env.remote ? 'Tudo é salvo no celular, pela rede local.' : env.encrypted ? 'Tudo fica criptografado neste aparelho.' : 'Tudo fica salvo neste aparelho.'}</span></p></div>`;
-  const invite = !ctx.device.pinHash && !env.remote ? `<div class="inviteBox"><span>Proteja o app com um PIN.</span>${btn('Ativar', { act: 'pin-set', cls: 'primary small' })}</div>` : '';
+  const back = ctx.cols === 1 ? backLink('Início', { act: 'go', data: { view: 'home' } }) : '';
+  const head = back + screenHead('prefsTitle', 'Ajustes', env.remote ? 'Tudo é salvo no celular, pela rede local.' : env.encrypted ? 'Tudo fica criptografado neste aparelho.' : 'Tudo fica salvo neste aparelho.');
+  const invite = !ctx.device.pinHash && !env.remote ? `<div class="insetBox inviteBox">${toneTile('lock', 'accent', 40)}<b>Proteja o app com um PIN.</b>${btn('Ativar', { act: 'pin-set', cls: 'ink' })}</div>` : '';
   // recursos ocultos (Ajustes › Recursos do app) também saem daqui
   const prefOff = { assistente: !Features.visible(ctx.state, 'assistente'), recorrencias: !Features.visible(ctx.state, 'recorrencias') };
-  const groups = PREF_GROUPS.map(([title, ids]) => `<h3 class="prefsGroup">${esc(title)}</h3><div class="navList glass">${ids.filter(id => !prefOff[id]).map(id => navRow({ act: 'page', data: { view: 'prefs', page: id }, icon: P[id].icon, title: P[id].title, sub: P[id].sub })
-    + (id === 'privacidade' ? invite : '')).join('')}</div>`);
-  return head + (ctx.cols === 1 ? groups.join('') : cols(groups.slice(0, 2), groups.slice(2)));
+  const groups = PREF_GROUPS.map(([title, ids]) => `<div class="stack"><h3 class="groupTitle">${esc(title)}</h3><section class="panel">${ids.filter(id => !prefOff[id]).map(id => navRow({ act: 'page', data: { view: 'prefs', page: id }, icon: P[id].icon, tone: P[id].tone, title: P[id].title, sub: P[id].sub })).join('')}</section></div>`);
+  return head + `<div class="stack">${invite}${ctx.cols === 1 ? groups.join('') : cols(groups.slice(0, 2), groups.slice(2))}</div>`;
 }
 
 /** Ajustes › Dados › Backup automático (autobackup.js; BACKUP-AUTOMATICO.md) */
@@ -660,7 +636,7 @@ function aboutHtml(env) {
     'Esta é a versão web (PWA): funciona no navegador do celular ou do computador, pode ser instalada como aplicativo e continua funcionando sem internet. Os dados ficam no aparelho, criptografados com AES-256-GCM e chave não extraível guardada pelo próprio navegador, sem conta, cadastro ou servidor.',
     'Inclui avisos de vencimento, bloqueio por PIN, relatório em PDF e backup em JSON compatível com o app Android e com a versão Linux.',
     'O assistente (sugestão de categoria, resumo do mês, dicas de economia e perguntas rápidas) funciona inteiro no aparelho, sem internet e sem modelo de IA externo: são regras e um classificador simples, com código aberto e explicação em cada resposta.',
-    'A interface combina conceitos do Material 3 com elementos visuais inspirados em Liquid Glass, com layout próprio para computador e notebook e os temas Gruvbox, OLED, Gruvbox OLED, Tokyo Night e Nord.',
+    'A interface mostra um número grande por tela, sobre um fundo na cor do assunto, com layout próprio para computador e notebook, temas claros e OLED e efeito vidro opcional.',
   ];
   return `${paras.map(p => `<p class="muted">${esc(p)}</p>`).join('')}
     <p><b>Privacidade em primeiro lugar: seus dados financeiros permanecem no seu dispositivo.</b></p>
@@ -699,7 +675,7 @@ export const VIEW_TITLES = { home: 'Início', moves: 'Lançamentos', money: 'Meu
 
 export function sideNavHtml() {
   return NAV.map(([id, label, ic, icOn], i) => `<button type="button" class="${ctx.view === id ? 'active' : ''}" data-act="go" data-view="${id}" aria-current="${ctx.view === id ? 'page' : 'false'}">
-    ${icon(ctx.view === id ? icOn : ic, 22)}<span>${label}</span><kbd>${i + 1}</kbd></button>`).join('');
+    ${icon(ctx.view === id ? icOn : ic, 22, ctx.view === id ? 'fill' : '')}<span>${label}</span><kbd>${i + 1}</kbd></button>`).join('');
 }
 export function sideFootHtml() {
   const s = ctx.state, today = ctx.today, ym = ymOf(today);
@@ -714,37 +690,36 @@ export function sideFootHtml() {
 }
 export function topbarHtml() {
   const s = ctx.state;
-  const title = ctx.view === 'home' ? `<div><small class="eyebrow">Controle financeiro</small><h1>Finan+</h1></div>` : `<div><small class="eyebrow">Finan+</small><h1>${VIEW_TITLES[ctx.view]}</h1></div>`;
+  const title = ctx.view === 'home' ? `<div><h1>${esc(MonthCalendar.dayTitle(ctx.today, ctx.today).split(', ')[0])}</h1><small>${esc(MonthCalendar.dayTitle(ctx.today, ctx.today).split(', ').slice(1).join(', '))}</small></div>` : `<div><h1>${VIEW_TITLES[ctx.view]}</h1></div>`;
   return `<div class="topTitle">${title}</div><div class="topActions">
-    ${btn('Despesa', { act: 'new-tx', data: { kind: 'expense' }, cls: 'soft', icon: 'remove', iconSize: 18 })}
-    ${btn('Receita', { act: 'new-tx', data: { kind: 'income' }, cls: 'primary', icon: 'add', iconSize: 18 })}
+    ${btn('Despesa', { act: 'new-tx', data: { kind: 'expense' }, cls: 'primary', icon: 'arrow-downward', iconSize: 18 })}
+    ${btn('Receita', { act: 'new-tx', data: { kind: 'income' }, cls: 'quiet', icon: 'arrow-upward', iconSize: 18 })}
     ${btn('', { act: 'search', cls: 'icon', icon: 'search', label: 'Buscar lançamentos (Ctrl+F)' })}
     ${btn('', { act: 'toggle-privacy', cls: 'icon', icon: s.privacy ? 'visibility' : 'visibility-off', label: s.privacy ? 'Mostrar valores (Ctrl+H)' : 'Ocultar valores (Ctrl+H)' })}
     ${ctx.device.pinHash ? btn('', { act: 'lock', cls: 'icon', icon: 'lock', label: 'Bloquear agora (Ctrl+L)' }) : ''}
     <div class="menuWrap">${btn('', { act: 'menu', cls: 'icon', icon: 'more-horiz', label: 'Mais opções', id: 'menuBtn' })}
-      <div class="menu glass" id="menu" role="menu" hidden>
+      <div class="menu" id="menu" role="menu" hidden>
         ${[['new-transfer', 'Transferência entre contas', 'transfer', ''], ['shared-list', 'Despesas compartilhadas', 'group', ''], ['pdf', 'Relatório em PDF', 'picture-as-pdf', 'Ctrl+P'], ['csv', 'Exportar CSV', 'table-view', 'Ctrl+E'], ['backup', 'Salvar backup JSON', 'download', 'Ctrl+S'], ['restore', 'Restaurar backup', 'upload', 'Ctrl+O'], ['shortcuts', 'Atalhos de teclado', 'keyboard', 'Ctrl+/'], ['about', 'Sobre o Finan+', 'info', '']]
           .map(([a, l, ic, k]) => `<button type="button" role="menuitem" data-act="${a}">${icon(ic, 18)}<span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`).join('')}
       </div></div></div>`;
 }
 export function mobileHeaderHtml() {
-  const s = ctx.state;
-  return `<div><h1>Finan+</h1><small class="headDate">${esc(MonthCalendar.dayTitle(ctx.today, ctx.today))}</small></div><div class="headTools">
-    <button type="button" class="privacyPill${s.privacy ? ' on' : ''}" data-act="toggle-privacy" aria-label="${s.privacy ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}">${icon('shield', 15)}<span>${s.privacy ? 'Mostrar valores' : 'Ocultar valores'}</span></button>
-    <button type="button" class="headGear" data-act="go" data-view="prefs" aria-label="Ajustes">${icon('settings', 20)}</button></div>`;
+  const [week, ...rest] = MonthCalendar.dayTitle(ctx.today, ctx.today).split(', ');
+  return `<div><h1>${esc(week)}</h1><small class="headDate">${esc(rest.join(', '))}</small></div>${topPill([
+    Features.visible(ctx.state, 'calendario') && ['open-calendar', 'calendar-month', 'Calendário'], eye(), ['go', 'settings', 'Ajustes', { view: 'prefs' }]])}`;
 }
 /**
- * Barra do celular (Android 1.15, NAVEGACAO.md): Início, Lançamentos, o + no centro, Meu dinheiro e Resumo.
+ * Barra do celular (NAVEGACAO.md do Android): Início, Lançamentos, Dinheiro e Resumo numa pílula, e o + ao lado.
  * Ajustes fica na engrenagem do topo do Início. Tocar no + abre o menu; segurar abre uma despesa nova (app.js).
- * Ao rolar para baixo, a barra recolhe (body.navCollapsed): aba atual, + e "voltar ao topo".
+ * Ao rolar para baixo, a barra recolhe (body.navCollapsed): aba atual, "voltar ao topo" e o +.
  */
 export function bottomNavHtml() {
-  const item = id => { const [, label, ic, icOn] = NAV.find(n => n[0] === id); const on = ctx.view === id || (id === 'home' && ctx.view === 'assist'); return `<button type="button" class="${on ? 'active' : ''}" data-act="go" data-view="${id}" aria-current="${on ? 'page' : 'false'}">${icon(on ? icOn : ic, 22)}<span>${label}</span></button>`; };
-  const plus = `<button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon('add', 28)}</button>`;
+  const item = id => { const [, label, ic, icOn] = NAV.find(n => n[0] === id); const on = ctx.view === id || (id === 'home' && ['assist', 'prefs'].includes(ctx.view)); return `<button type="button" class="${on ? 'active' : ''}" data-act="go" data-view="${id}" aria-label="${label}" aria-current="${ctx.view === id ? 'page' : 'false'}">${icon(on ? icOn : ic, 22, on ? 'fill' : '')}<span>${id === 'money' ? 'Dinheiro' : label}</span></button>`; };
   const top = `<button type="button" class="navTop" data-act="scroll-top" aria-label="Voltar ao topo">${icon('arrow-upward', 22)}</button>`;
-  return `${item('home')}${item('moves')}${plus}${item('money')}${item('reports')}${top}`;
+  return `<div class="navBar">${item('home')}${item('moves')}${item('money')}${item('reports')}${top}</div>
+    <button type="button" class="fab navFab" data-act="add-choice" aria-label="Adicionar movimentação (segure para nova despesa)">${icon('add', 28)}</button>`;
 }
-/** o + não flutua mais sobre a lista: fica no centro da barra (bottomNavHtml) */
+/** o + não flutua mais sobre a lista: fica ao lado da barra (bottomNavHtml) */
 export function fabHtml() { return ''; }
 
 export { cap, MONTHS, CARD_PAYMENT_CAT };
