@@ -14,7 +14,7 @@ Abra uma parcela da compra no cartão (Lançamentos › toque na parcela). Se a 
 
 - **Parcelas a antecipar:** de 1 até todas as que ainda estão em faturas futuras. As escolhidas são as últimas.
 - **Desconto recebido (R$):** opcional. É o valor que o app do banco mostrou.
-- **Pagar agora com o saldo da conta:** desligado na primeira vez, e depois o Finan+ lembra a última escolha em cada cartão. Os bancos fazem diferente: no Itaú, no Inter e no Banco do Brasil o valor antecipado vai para a fatura atual; no Nubank ele sai da conta na hora. Ligado, o valor (parcelas menos desconto) sai hoje da conta escolhida, como um pagamento da fatura ("Antecipação · Notebook"), e o limite do cartão volta na hora. Desligado, o valor fica na fatura aberta e sai da conta quando você pagar a fatura, como os outros gastos do cartão.
+- **Pagar agora com o saldo da conta:** desligado na primeira vez, e depois o Finan+ lembra a última escolha em cada cartão. Os bancos fazem diferente: no Itaú, no Inter e no Banco do Brasil o valor antecipado vai para a fatura atual; no Nubank ele sai da conta na hora. Ligado, o valor (parcelas menos desconto) sai hoje da conta escolhida, como um pagamento da fatura aberta ("Antecipação · Notebook"), e o limite do cartão volta na hora. Desligado, o valor fica na fatura aberta e sai da conta quando você pagar a fatura, como os outros gastos do cartão.
 - O resumo mostra o valor: as parcelas menos o desconto.
 
 Ao confirmar:

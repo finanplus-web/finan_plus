@@ -22,4 +22,4 @@ Tudo que depende da fatura passa a usar a escolhida: o total e o vencimento de c
 
 ## Backup
 
-A escolha vai no backup e no Acesso pela rede como `"invoice": "2027-01"` (ano e mês da fatura), só em compras no cartão. Sem esse campo a fatura é a da data, então backups antigos continuam iguais. Android, web e Linux leem e gravam o mesmo campo.
+A escolha vai no backup e no Acesso pela rede como `"invoice": "2027-01"` (ano e mês da fatura). Num pagamento de fatura, o mesmo campo diz qual fatura foi paga ([ADIANTAR-FATURA.md](ADIANTAR-FATURA.md)). Numa compra sem esse campo a fatura é a da data, então backups antigos continuam iguais. Android, web e Linux leem e gravam o mesmo campo.

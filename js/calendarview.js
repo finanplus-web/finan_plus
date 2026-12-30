@@ -89,7 +89,7 @@ function dayBox(d, day, today) {
 
 /** fatura em aberto que vence no dia; toque abre "Pagar fatura" */
 function invoiceRow(i) {
-  return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}">
+  return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}" data-due="${attr(i.due)}">
     ${toneTile('credit-card', 'card', 40)}
     <span class="meta"><b>Fatura ${esc(i.cardName)}</b><small>${i.overdue ? '<span class="red">Vencida · em aberto</span>' : 'Vence neste dia · toque para pagar'}</small></span>
     <span class="amount num">− ${money(i.amount)}</span></button>`;

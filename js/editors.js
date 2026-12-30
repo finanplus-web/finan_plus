@@ -3,7 +3,7 @@
 //
 // Editores (folhas): lançamento, meta, conta, cartão, pagamento de fatura, recorrência e limite;
 // relatório em PDF; categorias; PIN; atalhos. Validações e mensagens vêm de Ops (core.js).
-import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features, GoalMonths, isIsolated } from './core.js';
+import { Ops, Finance, Money, account, card, brDate, brMonth, brMonthLabel, ymYear, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features, GoalMonths, isIsolated } from './core.js';
 import { Categorizer } from './assist.js';
 import { buildReport, preset, PRESETS, reportFileName } from './report.js';
 import { renderPdf } from './pdf.js';
@@ -71,6 +71,16 @@ export function addChoiceSheet() {
   });
 }
 
+/** qual fatura um pagamento abate (ADIANTAR-FATURA.md); os antigos ficam na automática */
+function paidInvoiceField(s, t) {
+  const c = card(s, t.cardPayment);
+  if (!c) return '';
+  const months = new Set(Finance.cardStatus(s, c, today()).invoices.map(i => i.ym));
+  if (t.invoice != null) months.add(t.invoice);
+  return selectField('paidInvoice', 'Fatura paga', [['', 'Automática (a mais antiga em aberto)'],
+    ...[...months].sort((a, b) => b - a).map(ym => [ym, `${monthAndYear(ym)} · vence ${brDate(Finance.invoiceDue(c, ym))}`])], t.invoice ?? '');
+}
+
 // ------------------------------------------------------------------ lançamento
 /** [date]: data inicial de um lançamento novo (ex.: o dia escolhido no calendário). Lançamento novo só vem como
  *  realizado se a data for hoje; trocar a data acompanha isso até a pessoa escolher a situação por conta própria. */
@@ -105,6 +115,7 @@ export function txEditor(kind = 'expense', id = null, date = null, o = {}) {
         <div id="payModeWrap">${field('Forma de pagamento', select('payMode', [['account', 'Conta / dinheiro'], ['card', 'Cartão de crédito']], t?.cardId ? 'card' : 'account'))}</div>
         <div id="cardWrap">${selectField('cardId', 'Cartão', cardOpts(s), t?.cardId || s.cards[0]?.id || '')}</div>
         <div id="accWrap">${selectField('accountId', isPayment ? 'Pago com a conta' : 'Conta', accOpts(s), t?.accountId ?? s.accounts[0].id)}</div>
+        ${isPayment ? paidInvoiceField(s, t) : ''}
         ${t?.scheduledDate ? `<p class="muted small">Data prevista original: ${brDate(t.scheduledDate)}. Ela será restaurada se o lançamento voltar a ficar pendente.</p>` : ''}
       </div>
       <div class="formCard" id="paidWrap" role="radiogroup" aria-labelledby="paidHead"><h4 class="formHead" id="paidHead"></h4>
@@ -176,7 +187,8 @@ export function txEditor(kind = 'expense', id = null, date = null, o = {}) {
   guard(f, v => {
     const useCard = k === 'expense' && s.cards.length > 0 && !isPayment && v.payMode === 'card';
     const draft = { kind: k, desc: v.desc, value: v.value, category: v.category, date: v.date, paid, accountId: v.accountId,
-      cardId: useCard ? v.cardId : '', reps: parseInt(v.reps || '1', 10) || 1, repsMode: v.repsMode || 'TOTAL', recurring: !!f.recurring?.checked };
+      cardId: useCard ? v.cardId : '', reps: parseInt(v.reps || '1', 10) || 1, repsMode: v.repsMode || 'TOTAL', recurring: !!f.recurring?.checked,
+      ...(v.paidInvoice === undefined ? {} : { invoice: v.paidInvoice ? +v.paidInvoice : null, invoiceSet: true }) };
     const label = k === 'income' ? 'Receita' : 'Despesa';
     apply(Ops.saveTx(ctx.state, t?.id ?? null, draft, today()), t ? `${label} atualizada` : `${label} salva`);
   });
@@ -396,14 +408,61 @@ export function cardEditor(id = null) {
 }
 
 // ------------------------------------------------------------------ fatura
-export function payInvoiceEditor(cardId) {
-  const s = ctx.state, c = card(s, cardId), cur = c && Finance.cardStatus(s, c, today()).current;
-  if (!c || !cur) return notice('Fatura', 'Não há fatura em aberto neste cartão.');
-  const body = `<form id="f" novalidate><div class="formCard valueCard">${field('Valor pago (R$)', moneyInput('value', Money.input(cur.open)))}</div>
+const PAY_SHOWN = 3; // faturas mostradas de início em "Qual fatura?"; o resto abre em "Mostrar todas"
+const monthAndYear = ym => `${brMonth(ym)[0].toUpperCase()}${brMonth(ym).slice(1)} de ${ymYear(ym)}`;
+const dm = d => brDate(d).slice(0, 5);
+
+/** Pagar fatura (ADIANTAR-FATURA.md): qual fatura, quanto e o que muda. [due]: vencimento da que já vem escolhida. */
+export function payInvoiceEditor(cardId, due = null) {
+  const s = ctx.state, c = card(s, cardId), st = c && Finance.cardStatus(s, c, today());
+  if (!st?.current) return notice('Fatura', 'Não há fatura em aberto neste cartão.');
+  const open = st.invoices.filter(i => i.open > 0), several = open.length > 1;
+  let inv = open.find(i => i.due === due) ?? st.current, all = open.length <= PAY_SHOWN + 1;
+  const rows = () => open.filter((i, n) => all || n < PAY_SHOWN || i === inv).map(i => `<label class="payPick"><input type="radio" name="invoice" value="${i.ym}"${i === inv ? ' checked' : ''}>
+      <span><b>${esc(monthAndYear(i.ym))}</b><small>vence ${dm(i.due)} · ${i.closed ? 'fechou' : 'fecha'} ${dm(i.close)}</small></span><b class="num">${money(i.open)}</b></label>`).join('')
+    + (all ? '' : btn(`Mostrar as ${open.length} faturas`, { cls: 'quiet wide', id: 'payAll' }));
+  const body = `<form id="f" novalidate>
+    ${several ? `<h4 class="fLabel" id="whichLabel">Qual fatura?</h4><div class="panel payPicks" id="payRows" role="radiogroup" aria-labelledby="whichLabel"></div>` : ''}
+    <h4 class="fLabel">Quanto vai pagar?</h4>${segmented('howMuch', [['whole', 'Valor integral'], ['other', 'Outro valor']], 'whole', { label: 'Quanto vai pagar?' })}
+    <div class="formCard valueCard">${field('Valor pago (R$)', moneyInput('value', Money.input(inv.open)))}</div>
+    <div id="payBefore"></div>
     ${selectField('accountId', 'Pago com a conta', accOpts(s), s.accounts[0].id)}
-    ${field('Data do pagamento', input('date', today(), { type: 'date' }))}${actions('Registrar pagamento')}</form>`;
-  const d = openSheet({ ground: 'card', title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
-  guard(d.querySelector('#f'), v => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date), 'Pagamento registrado'));
+    ${field('Data do pagamento', input('date', today(), { type: 'date' }))}
+    <div id="payAfter" aria-live="polite"></div>${actions('Registrar pagamento')}</form>`;
+  const d = openSheet({ ground: 'card', title: 'Pagar fatura', subtitle: several ? c.name : `${c.name} · fatura de ${brMonthLabel(inv.ym)} · vence ${brDate(inv.due)} · em aberto ${money(inv.open)}`, body });
+  const f = d.querySelector('#f');
+  let whole = true;
+  const setWhole = on => { whole = on; d.querySelectorAll('[data-seg="howMuch"] [role=radio]').forEach(b => { const v = (b.dataset.v === 'whole') === on; b.setAttribute('aria-checked', v); b.tabIndex = v ? 0 : -1; }); };
+  const draw = () => {
+    const before = open.filter(i => i.ym < inv.ym), month = brMonth(inv.ym), value = Money.parse(f.value.value);
+    d.querySelector('#payBefore').innerHTML = !before.length ? '' : `<p class="infoBox warn">${icon('warning', 18)}<span>${esc((before.length === 1
+      ? `A fatura de ${brMonth(before[0].ym)} continua em aberto: ${money(before[0].open)}, vencimento em ${dm(before[0].due)}.`
+      : `As faturas anteriores continuam em aberto: ${money(before.reduce((n, i) => n + i.open, 0))}.`).replace(/R\$ /g, 'R$\u00a0'))}</span></p>`;
+    if (!(value > 0)) { d.querySelector('#payAfter').innerHTML = ''; return; }
+    const p = Finance.payPreview(s, c, inv.ym, value, today());
+    const note = value > inv.open ? 'Você está pagando mais do que o total desta fatura. O que sobrar abate a mais antiga em aberto.'
+      : p.open > 0 ? `O que faltar continua na fatura de ${month}, com o mesmo vencimento.`
+        : inv.closed ? 'Abate o valor da fatura e da conta, sem registrar uma nova despesa.'
+          : 'O fechamento não muda. Se você não comprar mais nada nessa fatura, ela chega zerada.';
+    const line = (l, v, cls = '') => `<div class="msLine${cls}"><span>${esc(l)}</span><b class="num">${money(v)}</b></div>`;
+    d.querySelector('#payAfter').innerHTML = `<div class="panel pad">${line('Sai da conta', value)}${c.limit > 0 ? line('Limite disponível depois', p.available, ' payLimit') : ''}${line(`Fatura de ${month} depois`, p.open, ' total')}</div><p class="muted small">${esc(note)}</p>`;
+  };
+  const drawRows = () => {
+    const box = d.querySelector('#payRows');
+    if (!box) return;
+    box.innerHTML = rows();
+    box.querySelectorAll('input').forEach(i => i.onchange = () => { inv = open.find(x => x.ym === +i.value); if (whole) f.value.value = Money.input(inv.open); draw(); });
+    const more = box.querySelector('#payAll');
+    if (more) more.onclick = () => { all = true; drawRows(); box.querySelector('input:checked').focus(); };
+  };
+  bindSegmented(f, 'howMuch', v => {
+    if ((v === 'whole') === whole) return;
+    whole = v === 'whole'; f.value.value = whole ? Money.input(inv.open) : ''; draw();
+    if (!whole) f.value.focus();
+  });
+  f.value.addEventListener('input', () => { if (whole) setWhole(false); draw(); });
+  drawRows(); draw();
+  guard(f, v => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date, inv.ym), 'Pagamento registrado'));
 }
 
 // ------------------------------------------------------------------ recorrência
