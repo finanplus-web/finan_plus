@@ -663,6 +663,7 @@ export function shortcutsDialog() {
 }
 export function whatsNew() {
   const items = [
+    '1.11.0 — adiantar fatura: em Pagar fatura, escolha a fatura, até a dos próximos meses, e pague o valor integral ou outro valor. O pagamento fica na fatura escolhida.',
     '1.10.0 — metas mês a mês: diga quanto quer guardar por mês e marque os meses em Meu dinheiro › Metas. O valor sai da conta escolhida, ou de nenhuma, se você guarda por fora.',
     '1.10.0 — simulações salvas: em E se…?, toque em Salvar para rever depois. A lista mostra se cada plano ainda cabe no seu mês.',
     '1.10.0 — antecipar parcelas do cartão: abra uma parcela em Lançamentos e toque em Antecipar parcelas. O desconto do banco entra junto.',
