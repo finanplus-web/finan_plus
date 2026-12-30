@@ -5,7 +5,7 @@
 // bloco por cartão, alerta de meta fora do prazo e um bloco por assunto, que abre a página própria
 // com "‹ Meu dinheiro": Contas e cartões, Dívidas, Limites mensais, Metas e Categorias. Despesas compartilhadas e
 // E se…? abrem as folhas de sempre. Os números vêm de MoneyView, Debts, Finance e Totals; nada de regra nova.
-import { Finance, Money, Ops, ymOf, ymYear, ymMonth, MONTHS_SHORT, brDate, brMonthLabel, card as cardOf, Features } from './core.js';
+import { Finance, Money, Ops, ymOf, ymYear, ymMonth, MONTHS_SHORT, brDate, brMonthLabel, card as cardOf, Features, isIsolated } from './core.js';
 import { MoneyView } from './moneyview.js';
 import { Debts } from './debts.js';
 import { ScreenRules } from './screenrules.js';
@@ -16,6 +16,7 @@ import { ctx, money, hidden, catIcon, catTone } from './ctx.js';
 import { sharedCardSubtitle } from './sharedview.js';
 import { txRow } from './screens.js';
 import { txScreen } from './txscreen.js';
+import { goalsPage, goalPage } from './goalscreens.js';
 
 const pct0 = v => String(Math.round(v));
 const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -24,7 +25,7 @@ const pageHead = (title, sub = '') => `${backLink('Meu dinheiro', { act: 'page',
   <div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`;
 const groupHead = (title, action = '') => `<div class="groupHead"><h3>${esc(title)}</h3>${action}</div>`;
 
-export const MONEY_PAGES = ['contas', 'dividas', 'limites', 'metas', 'categorias'];
+export const MONEY_PAGES = ['contas', 'dividas', 'limites', 'metas', 'meta', 'categorias'];
 
 /** "em 13 dias", "hoje", "vencida" */
 const inDays = d => d < 0 ? 'vencida' : d === 0 ? 'hoje' : d === 1 ? 'amanhã' : `em ${d} dias`;
@@ -34,13 +35,15 @@ export function moneyView() {
   if (p === 'dividas') return debtsPage();
   if (p === 'limites') return limitsPage();
   if (p === 'metas') return goalsPage();
+  // a página de uma meta (#meu-dinheiro/meta/id); meta que não existe mais: a lista
+  if (p === 'meta') { const g = ctx.state.goals.find(x => x.id === ctx.goalId); return g ? goalPage(g) : goalsPage(); }
   if (p === 'categorias') return categoriesPage();
   const s = ctx.state, today = ctx.today, o = MoneyView.overview(s, today);
   // recursos ocultos (Ajustes › Recursos do app) não aparecem aqui; os dados continuam guardados
   const on = id => Features.visible(s, id);
   const head = screenHead('moneyTitle', 'Meu dinheiro', 'Contas, metas e planos em um só lugar.', ctx.cols === 1 ? topPill([['toggle-privacy', s.privacy ? 'visibility-off' : 'visibility', s.privacy ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros']]) : '');
   const summary = giant('Saldo nas contas', money(o.inAccounts), { cls: o.inAccounts < 0 ? 'negative' : '' })
-    + statGrid(s.accounts.map((a, i) => { const v = Finance.accountBalance(s, a); return stat(i === 0 ? 'account-balance' : 'attach-money', i === 0 ? 'accent' : 'inc', a.name, money(v), { act: 'edit-account', data: { id: a.id }, cls: v < 0 ? 'red' : '' }); }))
+    + statGrid(s.accounts.map((a, i) => { const v = Finance.accountBalance(s, a); return stat(i === 0 ? 'account-balance' : 'attach-money', i === 0 ? 'accent' : 'inc', isIsolated(a) ? `${a.name} · fora do Saldo atual` : a.name, money(v), { act: 'edit-account', data: { id: a.id }, cls: v < 0 ? 'red' : '' }); }))
     + btn(on('cartoes') ? 'Contas e cartões' : 'Contas', { act: 'page', data: { view: 'money', page: 'contas' }, cls: 'quiet wide' });
   const a = on('metas') ? ScreenRules.goalAlert(s, today, hidden()) : null;
   const alert = a ? `<section class="goalAlert" role="note">${icon('warning', 22, 'fill')}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ''}
@@ -82,7 +85,7 @@ function cardBlock(r) {
 function accountsPage() {
   const s = ctx.state, today = ctx.today;
   const few = s.accounts.length >= 1 && s.accounts.length <= 4;
-  const accNote = a => { const res = MoneyView.reservedFrom(s, a); return res > 0 ? `+ ${money(res)} guardados em metas` : 'Saldo atual'; };
+  const accNote = a => { if (isIsolated(a)) return 'Fora do Saldo atual'; const res = MoneyView.reservedFrom(s, a); return res > 0 ? `+ ${money(res)} guardados em metas` : 'Saldo atual'; };
   const accTone = i => i === 0 ? 'accent' : 'inc', accIcon = i => i === 0 ? 'account-balance' : 'attach-money';
   const accRows = few ? tileGrid(s.accounts.map((a, i) => { const v = Finance.accountBalance(s, a); return tile({ act: 'edit-account', data: { id: a.id }, icon: accIcon(i), tone: accTone(i), label: a.name, value: money(v), valueCls: v < 0 ? 'red' : '', sub: accNote(a) }); }))
     : s.accounts.length ? panel(s.accounts.map((a, i) => { const v = Finance.accountBalance(s, a); return panelRow({ act: 'edit-account', data: { id: a.id }, icon: accIcon(i), tone: accTone(i), title: a.name, sub: accNote(a), right: `<b class="amount num${v < 0 ? ' red' : ''}">${money(v)}</b>` }); }))
@@ -178,28 +181,6 @@ function limitsPage() {
     + `<div class="stack narrow">${lims.length ? giant(free < 0 ? 'Passou neste mês' : 'Livres neste mês', money(Math.abs(free)), { cls: free < 0 ? 'negative' : '', support: `${money(used)} usados de ${money(total)}` }) : ''}
     ${rows || '<p class="panel pad muted">Defina quanto deseja gastar por categoria para acompanhar seus gastos do mês.</p>'}
     ${btn('Adicionar limite', { act: 'new-limit', cls: 'quiet wide', icon: 'add', iconSize: 18 })}</div>`;
-}
-
-// ------------------------------------------------------------------ Metas
-function goalsPage() {
-  const s = ctx.state, today = ctx.today;
-  const rows = s.goals.map(g => {
-    const p = g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : 0, plan = Finance.goalPlan(g, today);
-    const planTxt = plan.done ? 'Meta atingida' : [
-      plan.needed != null ? `Precisa de ${money(plan.needed)}/mês` : null,
-      plan.eta != null ? `Conclui em ${brMonthLabel(plan.eta)}${plan.late ? ' (após o prazo)' : ''}` : null,
-    ].filter(Boolean).join(' · ');
-    const late = plan.late || plan.pastDue;
-    return `<button type="button" class="ringRow w-goal" data-act="edit-goal" data-id="${attr(g.id)}">
-      ${ring(hidden() ? 0 : p, 'flag', 'goal', 56)}<span class="meta"><small>${esc(g.name)}</small><b class="num">${money(g.saved)}</b><small class="num">de ${money(g.target)}${g.deadline ? ` até ${brDate(g.deadline)}` : ' · sem prazo'}${plan.pastDue ? ' · prazo vencido' : ''}</small>
-        ${planTxt ? `<small class="${late ? 'red' : ''}">${esc(planTxt)}</small>` : ''}</span>${hidden() ? '' : `<b class="tilePct num t-goal">${pct0(p)}%</b>`}</button>`;
-  }).join('');
-  const saved = s.goals.reduce((n, g) => n + g.saved, 0), target = s.goals.reduce((n, g) => n + g.target, 0);
-  return pageHead('Metas', s.goals.length ? 'Toque numa meta para editar, guardar ou retirar.' : '')
-    + `<div class="stack narrow">${s.goals.length ? giant('Guardado em metas', money(saved), { support: `de ${money(target)} em ${Words.count(s.goals.length, 'meta', 'metas')}` }) : ''}
-    ${rows || '<p class="panel pad muted">Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</p>'}
-    ${btn('Criar meta', { act: 'new-goal', cls: 'primary wide', icon: 'add', iconSize: 18 })}
-    ${Features.visible(s, 'simulador') ? panel([panelRow({ act: 'simulator', icon: 'science', tone: 'neutral', title: 'E se…?', sub: 'Teste antes de criar uma meta', chevron: true })]) : ''}</div>`;
 }
 
 // ------------------------------------------------------------------ Categorias

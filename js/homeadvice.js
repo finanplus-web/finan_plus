@@ -52,7 +52,7 @@ export const HomeAdvice = {
     const eff = d => d < today ? today : d;
     const day = bills.map(b => eff(b.date)).reduce((a, b) => b < a ? b : a);
     const c = bills.filter(b => eff(b.date) <= day).reduce((n, b) => n + b.amount, 0);
-    const balance = Finance.currentBalance(s);
+    const balance = Finance.currentBalance(Finance.homeView(s)); // conta isolada não cobre as contas do mês (SALDO-ISOLADO.md)
     if (balance >= c) return null;
     let best = null;
     for (const i of HomeAdvice.monthIncome(s, ym, today)) {

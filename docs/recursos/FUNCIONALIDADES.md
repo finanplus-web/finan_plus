@@ -63,6 +63,8 @@ As teclas simples funcionam fora dos campos de texto, em qualquer navegador. Num
 - **Calendário**: o mês em grade com o saldo de cada dia, faturas no vencimento e atrasos; toque num dia para ver os lançamentos, toque de novo (ou segure) para lançar nessa data. Detalhes em [CALENDARIO.md](CALENDARIO.md).
 - **Celular**: deslizar para o lado troca de aba (Início › Lançamentos › Meu dinheiro › Resumo › Ajustes); em Início e Lançamentos, o botão **+** abre Despesa, Receita ou Nova recorrência; sobre o calendário, troca de mês.
 
+- **Conta fora do Saldo atual**: quando existe, uma faixa mostra quanto ficou de fora ([SALDO-ISOLADO.md](SALDO-ISOLADO.md)).
+
 ## Editor de lançamento
 
 - Despesa ou receita, descrição, valor ("59,90", "1.500,00", "R$ 2.000"…), categoria, forma de pagamento (conta ou cartão), conta/cartão, data e "já paga/recebida".
@@ -77,13 +79,16 @@ As teclas simples funcionam fora dos campos de texto, em qualquer navegador. Num
 
 - Dia de fechamento e de vencimento; compras após o fechamento vão para a fatura seguinte.
 - O limite usado inclui parcelas futuras; os pagamentos abatem primeiro a fatura mais antiga.
-- "Pagar fatura" registra o pagamento debitando a conta escolhida, sem contar como despesa nova.
+- **Antecipar parcelas**: as últimas parcelas vão para a fatura aberta e o desconto do banco entra como estorno ([ANTECIPAR.md](ANTECIPAR.md)).
+- "Pagar fatura", no cartão ou no menu do +, registra o pagamento debitando a conta escolhida, sem contar como despesa nova.
 - **Ler a fatura deste cartão (PDF)**: compara o total do banco com a fatura calculada pelo Finan+ e lança a diferença no cartão. A senha do PDF pode ser lembrada só neste aparelho, cifrada, e esquecida no próprio cartão ([FATURAS.md](FATURAS.md)).
 - Recorrências geradas na abertura e na virada do dia. Meses em que o app ficou fechado são recuperados (até 24 de uma vez), nunca antes da data de início. Dia 31 vira o último dia em meses curtos. Recorrências podem ser pausadas. Nos meses que ainda não chegaram, aparecem como **Previsto** no calendário, na Lista e no saldo previsto, sem serem gravadas ([RECORRENCIAS.md](RECORRENCIAS.md)).
 
 ## Meu dinheiro
 
 Contas e cartões (com a fatura atual e "Pagar fatura"), limites mensais por categoria, metas com plano, atalho para o simulador e categorias (a lista começa minimizada; toque em **Maximizar**). Cada parte vazia explica o que fazer e tem um atalho. Tudo isso saiu de Ajustes, que ficou agrupado em Personalização, Planejamento e automação, Segurança e dados e Aplicativo.
+
+**Metas** abre com o que falta guardar no mês. Cada meta tem a própria tela, com os meses para marcar ([METAS.md](METAS.md)).
 
 ## Resumo (relatórios)
 
@@ -100,8 +105,9 @@ Antes "Relatórios". Além do que está abaixo: **resultado do período** ("sobr
 ## Simulador "E se…?" (detalhes em SIMULADOR.md)
 
 - Economizar por mês, quanto tempo para comprar algo, mudança na renda e antecipar uma dívida parcelada.
-- Base: média dos 3 meses completos anteriores (só realizados), ajustável. **Nada é gravado.**
-- "Transformar em meta" abre o formulário de meta preenchido.
+- Base: média dos 3 meses completos anteriores (só realizados), ajustável. Seus lançamentos não mudam.
+- "Salvar para rever depois" guarda o plano, e a lista diz se ele ainda cabe no seu mês.
+- "Criar meta com isso" abre o formulário de meta preenchido.
 
 ## Relatório em PDF
 
@@ -123,7 +129,7 @@ Antes "Relatórios". Além do que está abaixo: **resultado do período** ("sobr
 |---|---|
 | Aparência | Temas Sistema, Claro, OLED Cinza e os pastel Lavanda, Sálvia, Pêssego e Céu e manteiga, cada um em versão clara e OLED. "Sistema" acompanha o modo claro/escuro do aparelho. |
 | Privacidade e segurança | PIN de 4 a 8 números (definir, trocar, remover), ocultar valores e bloqueio automático (1, 5, 15 ou 30 min sem usar). Mostra se os dados estão criptografados. |
-| Avisos de vencimento | Notificações do navegador, uma vez por dia a partir das 9h (com o app aberto), e "Avisar agora". |
+| Avisos de vencimento | Notificações do navegador, uma vez por dia a partir das 9h (com o app aberto), e "Avisar agora". Dá para escolher o que avisar, a antecedência (até 7 dias) e os dias da semana. |
 | Assistente | 3 interruptores, restaurar dicas dispensadas e "Ver o que o assistente aprendeu". |
 | Contas e cartões | Lista com saldos e limites, editar, ＋ Conta, ＋ Cartão. |
 | Recorrências | Lista com tipo, valor, dia, categoria, conta/cartão e "pausada". |

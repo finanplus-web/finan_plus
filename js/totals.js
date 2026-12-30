@@ -11,7 +11,7 @@
 //   mês e recorrências previstas. Compras no cartão entram pela fatura.
 // - Reservado para metas: aportes mensais planejados que ainda não foram feitos no mês.
 // - Saldo atual: Finance.currentBalance. Previsto no fim do mês: saldo atual + a receber − a pagar − reservado para metas.
-import { Finance, Projection, isCard, isGoal, isTransfer, ymOf, ymFirst, ymLast } from './core.js';
+import { Finance, GoalMonths, Projection, isCard, isGoal, isTransfer, ymOf, ymFirst, ymLast } from './core.js';
 
 export const Totals = {
   /** quando o mês está em relação a hoje */
@@ -23,13 +23,12 @@ export const Totals = {
     if (ym < cur) return 0;
     let total = 0;
     for (const g of s.goals) {
-      if (!(g.monthly > 0)) continue;
+      // guardada por fora (cofrinho, outro banco): o dinheiro não sai destas contas
+      if (!(g.monthly > 0) || g.outside) continue;
       let left = Math.max(0, g.target - g.saved);
       if (!left) continue;
-      const doneNow = s.txs.filter(t => t.goalId === g.id && t.paid && ymOf(t.date) === cur)
-        .reduce((n, t) => n + (t.kind === 'expense' ? t.value : -t.value), 0);
       for (let m = cur; m <= ym && left > 0; m++) {
-        const want = m === cur ? Math.max(0, g.monthly - doneNow) : g.monthly;
+        const want = m === cur ? GoalMonths.want(s, g, today) : g.monthly;
         const take = Math.min(want, left);
         if (m === ym) total += take;
         left -= take;

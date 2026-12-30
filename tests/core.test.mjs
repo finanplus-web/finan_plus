@@ -213,12 +213,12 @@ test('finanças: parcelas com a diferença na primeira', () => {
 });
 
 test('finanças: plano da meta', () => {
-  const p = Finance.goalPlan({ target: 120000, saved: 20000, deadline: '2027-03-31', monthly: 10000 }, '2026-10-03');
+  const p = Finance.goalPlan(newState(), { id: 'g', target: 120000, saved: 20000, deadline: '2027-03-31', monthly: 10000 }, '2026-10-03');
   assert.equal(p.remaining, 100000);
   assert.equal(p.needed, 16667);
   assert.equal(p.eta, ym(2027, 7));
   assert.equal(p.late, true);
-  assert.equal(Finance.goalPlan({ target: 1000, saved: 1000, deadline: null, monthly: 0 }, '2026-10-03').done, true);
+  assert.equal(Finance.goalPlan(newState(), { id: 'g', target: 1000, saved: 1000, deadline: null, monthly: 0 }, '2026-10-03').done, true);
 });
 
 test('finanças: lembretes e próximo vencimento', () => {

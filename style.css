@@ -1134,7 +1134,7 @@ button.tile2:hover,.ringRow:hover{filter:brightness(.98)}
 .themeChoices{gap:10px}.themeChoice{min-height:72px;padding:14px;border-radius:22px;background:var(--surface2);font-weight:500}.themeChoice.active{outline:2px solid var(--accent);background:var(--wBlue)}
 .swatches i{height:10px;border-radius:5px}
 .manageItem{border-radius:22px;background:var(--surface2);padding:12px 12px 12px 16px}.manageItem small{font-size:13px}.manageItem b{font-weight:500}
-.btnGrid .btn{background:var(--wGray);padding:8px 12px}
+.btnGrid .btn{background:var(--wGray);padding:8px 12px}.simSaved .btnGrid .btn.ink{background:var(--ink)}
 .extLink{border-radius:22px;background:var(--surface2)}.extLink b{font-size:15px;font-weight:500}.extLink small{font-size:13px}
 .licenseText{background:var(--surface2);border:0;border-radius:20px}
 
@@ -1300,3 +1300,50 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 #movesSearch input::-webkit-search-cancel-button{display:none}
 .welcomePoints li,.welcomePoints li span{font-weight:400}
 .sheetBody .btn+.searchField,.sheetBody .giant+.btn+*{margin-top:10px}
+
+/* ------------------------------------------------------------------ metas mês a mês, antecipação e conta isolada */
+.btn.done{background:var(--wGreen);color:var(--greenStrong)}
+.goalMonth .btn{min-width:108px;min-height:48px;flex:none}
+.goalTop{max-width:760px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.usage.goalBar{height:14px;border-radius:7px;margin:0 4px 8px}.usage.goalBar i{background:var(--goal);border-radius:7px}
+.msNote.warn{color:var(--red);font-weight:600}
+.mHead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 4px 10px}.mHead small{font-size:14px}
+.mGrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mCell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;min-height:70px;padding:8px 2px;border-radius:20px;border:2px solid transparent;background:color-mix(in srgb,var(--wGray) 45%,transparent);color:var(--text);font-size:13.5px;font-weight:500;line-height:1.2}
+.mDot{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:2px solid var(--muted);color:var(--muted)}
+.mCell.done{background:var(--wGoal);color:var(--goalStrong)}.mCell.done .mDot{background:var(--goal);border-color:var(--goal);color:var(--surface)}
+.mCell.current{background:var(--wBlue);border-color:var(--accent)}.mCell.current .mDot{border-color:var(--accent)}
+.mCell.missed .mDot{border-color:var(--warn)}
+.mCell.future{color:var(--muted)}.mCell.future .mDot{border-color:color-mix(in srgb,var(--muted) 45%,transparent)}
+.choices{display:grid;gap:8px;margin:0 0 12px}
+.choice{display:flex;align-items:center;gap:14px;min-height:68px;padding:11px 16px;border-radius:24px;border:2px solid transparent;background:var(--surface);cursor:pointer}
+.choice input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;padding:0;border-radius:50%;border:2px solid var(--muted);background:none}
+.choice input:checked{border:7px solid var(--accent)}
+.choice b{display:block;font-size:15.5px;font-weight:600;line-height:1.3}.choice small{display:block;color:var(--muted);line-height:1.35}
+.choice:has(input:checked){background:var(--wBlue);border-color:var(--accent)}.choice:has(input:checked) small{color:var(--text)}
+.choice:focus-within:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}.choice input:focus-visible{outline:none}
+.goalEnd{background:var(--wGoal);margin:0 0 12px}.goalEnd small{display:block;color:var(--soft)}.goalEnd small.red{color:var(--redStrong)}.goalEnd b{display:block;font-size:22px;line-height:1.3}
+.isoStrip{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;border-radius:22px;background:var(--inset);border:1px solid var(--rim);color:var(--text);font-size:14px;text-align:left}
+.isoStrip span{flex:1;min-width:0}.isoStrip .ic{color:var(--muted);flex:none}
+.txSheet form>.btn.quiet{margin:12px 0 0}
+.weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:0 0 6px}
+.weekdays label{position:relative;display:grid;cursor:pointer}
+.weekdays input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.weekdays span{display:grid;place-items:center;min-height:50px;border-radius:25px;background:var(--field);font-size:14px;font-weight:500}
+.weekdays input:checked+span{background:var(--wBlue);color:var(--accentStrong);font-weight:700}
+.weekdays input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+
+/* E se…?: números para digitar ou ajustar, e as simulações salvas */
+.simStep{position:relative;display:flex;align-items:center;gap:4px;padding:6px 0;border-top:1px solid var(--line)}
+.simStep label{flex:1;min-width:0}.simStep small{display:block;color:var(--muted)}
+.simStep .btn.icon{background:none;color:var(--accent);flex:none}
+.simStepVal{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:600}.simStepVal i{font-style:normal;flex:none}
+.simStepVal input{flex:1;min-width:0;width:100%;min-height:34px;padding:0;border:0;border-radius:8px;background:none;color:var(--text);font:inherit}
+.simStepVal input[name=months]{flex:0 1 auto;width:calc(var(--len,2)*.68em)}
+#simFree .simDebt{margin:10px 0 0;border:2px solid transparent}#simFree .simDebt.on{border-color:var(--accent)}#simFree .simDebt b{font-weight:600}
+.simFitLine{margin:0 4px 10px!important;font-size:15px}.simFitLine.bad{color:var(--red);font-weight:600}
+.simSavedTop{display:flex;align-items:center;justify-content:space-between;gap:10px}.simSavedTop span{min-width:0}.simSavedTop b{display:block;overflow-wrap:anywhere}.simSavedTop small{display:block}
+.simSavedNum{display:block;font-size:30px;line-height:1.2;letter-spacing:-.02em;overflow-wrap:anywhere}.simSaved p{margin:2px 0 0}
+.simSaved .simFit{margin:10px 0;padding:10px 14px;border-radius:18px;background:var(--wGray)}.simFit.ok{background:var(--wGreen);color:var(--greenStrong)}.simFit.bad{background:var(--wRed);color:var(--redStrong)}
+@media (min-width:900px){.mGrid{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (max-width:330px){.mGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.weekdays{grid-template-columns:repeat(4,minmax(0,1fr))}.goalMonth .btn{flex:1 1 100%}}

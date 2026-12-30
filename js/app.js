@@ -22,6 +22,8 @@ import { TxForm } from './txform.js';
 import { sharedListSheet, sharedEditor } from './sharedview.js';
 import { showWelcome, shouldShowWelcome } from './welcome.js';
 import { MONEY_PAGES, cardDetailSheet, bindCategories, archiveCategory, categoryEditSheet, newCategory, moveCategoryBy, catClickSuppressed } from './moneyscreens.js';
+import { saveGoalMonth, undoGoalMonth } from './goalscreens.js';
+import { NotifyRules } from './notifyrules.js';
 import { closePicker } from './ui.js';
 import * as AutoBackup from './autobackup.js';
 import { BackupCrypto } from './backupcrypto.js';
@@ -123,12 +125,14 @@ ctx.go = (view, o = {}) => {
   let page = o.page ?? o.fold ?? null;
   if (page && !(PAGES[view] || []).includes(page)) page = null;
   if (PAGES[view]) ctx.page[view] = page || null;
-  const h = '#' + VIEWS[view] + (page ? '/' + page : '');
+  if (page === 'meta') ctx.goalId = o.id ?? ctx.goalId;
+  const h = '#' + VIEWS[view] + (page ? '/' + page : '') + (page === 'meta' ? '/' + ctx.goalId : '');
   if (location.hash !== h) { history.pushState(null, '', view === 'home' ? location.pathname + location.search : h); }
   showView(view, { ...o, page });
 };
 function viewFromHash() {
-  const [v, page] = location.hash.slice(1).split('/');
+  const [v, page, id] = location.hash.slice(1).split('/');
+  ctx.goalId = page === 'meta' ? id || null : null;
   const view = HASH_TO_VIEW[v] || 'home';
   if (PAGES[view]) ctx.page[view] = page && PAGES[view].includes(page) ? page : null;
   return view;
@@ -191,7 +195,7 @@ ctx.openMoves = (q = '', from = '', to = '', kind = '', st = '') => {
 const applyGlass = () => document.documentElement.classList.toggle('glassy', !!ctx.device?.glass);
 /** fundo de cada tela, na cor do assunto (docs/design/SALDO-GIGANTE.md) */
 const GROUNDS = {
-  moves: 'blue', reports: 'green', money: { '': 'blue', contas: 'blue', limites: 'blue', dividas: 'red', metas: 'goal', categorias: 'base' },
+  moves: 'blue', reports: 'green', money: { '': 'blue', contas: 'blue', limites: 'blue', dividas: 'red', metas: 'goal', meta: 'goal', categorias: 'base' },
   prefs: { '': 'base', aparencia: 'card', recursos: 'blue', avisos: 'goal', saldo: 'blue', assistente: 'card', recorrencias: 'green', privacidade: 'green', dados: 'goal', apoiar: 'red', sobre: 'base' },
 };
 function groundOf(view, page) { const g = GROUNDS[view]; return typeof g === 'string' ? g : g?.[page?.[view] || ''] ?? 'base'; }
@@ -252,6 +256,8 @@ function bindView() {
     const keep = $('#prefsView input[name=abKeep]');
     if (keep) keep.onchange = () => AutoBackup.setKeep(parseInt(keep.value, 10));
     if ($('#abPermit')) AutoBackup.needsPermission().then(n => { const b = $('#abPermit'); if (b) b.hidden = !n; }).catch(() => {});
+    const nb = $('#prefsView input[name=daysBefore]');
+    if (nb) nb.onchange = () => ctx.setDevice({ notify: { ...NotifyRules.options(ctx.device.notify), daysBefore: parseInt(nb.value, 10) } });
     const al = $('#prefsView input[name=autoLock]');
     if (al) al.onchange = () => ctx.replace({ ...ctx.state, autoLock: parseInt(al.value, 10) || 0 });
     $$('details.license').forEach(d => d.addEventListener('toggle', async () => {
@@ -286,6 +292,12 @@ async function onSwitch(i) {
     const warn = Features.hideWarning(ctx.state, id, ctx.today);
     if (warn && !(await ask(`Ocultar ${f.title}?`, `${warn} Nada é apagado: dá para mostrar de novo aqui quando quiser.`, { ok: 'Ocultar' }))) { i.checked = true; return; }
     ctx.replace(Features.set(ctx.state, id, false));
+    return;
+  }
+  // Ajustes › Avisos de vencimento: o que entra no aviso e em que dias (name="notify:<campo>" ou "weekday:<1 a 7>")
+  if (i.name.startsWith('notify:') || i.name.startsWith('weekday:')) {
+    const o = NotifyRules.options(ctx.device.notify), [k, id] = i.name.split(':');
+    ctx.setDevice({ notify: NotifyRules.options(k === 'notify' ? { ...o, [id]: v } : { ...o, weekdays: v ? [...o.weekdays, +id] : o.weekdays.filter(d => d !== +id) }) });
     return;
   }
   switch (i.name) {
@@ -349,6 +361,9 @@ const ACTIONS = {
   'copy-pix-key': () => copyText(PIX_KEY, 'Chave Pix (aleatória) copiada.'),
   'scroll-top': () => { document.body.classList.remove('navCollapsed'); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); },
   'new-goal': () => E.goalEditor(), 'edit-goal': el => E.goalEditor(el.dataset.id),
+  // metas mês a mês (METAS.md)
+  'goal-open': el => ctx.go('money', { page: 'meta', id: el.dataset.id }),
+  'goal-save': el => saveGoalMonth(el.dataset.id, +el.dataset.ym), 'goal-undo': el => undoGoalMonth(el.dataset.id, +el.dataset.ym),
   // despesas compartilhadas (Meu dinheiro, botão + e menu ⋯)
   'shared-list': () => sharedListSheet(), 'shared-new': () => sharedEditor(),
   // boas-vindas (Ajustes › Sobre › Ver apresentação)
@@ -700,9 +715,11 @@ async function checkNotifications(force = false) {
   const d = ctx.device;
   if (!ctx.state || ctx.locked || ctx.problem) return;
   if (REMOTE && !force) return; // no modo remoto, os avisos são do celular
-  const today = ctx.today, list = Finance.reminders(ctx.state, today, 2);
+  const opt = NotifyRules.options(d.notify), today = ctx.today;
+  // "Avisar agora" mostra o que está escolhido, em qualquer dia da semana
+  const list = NotifyRules.select(ctx.state, today, force ? { ...opt, weekdays: [1, 2, 3, 4, 5, 6, 7] } : opt);
   if (force) {
-    if (!list.length) return notice('Nenhum vencimento', 'Nada vence nos próximos 2 dias, e não há contas em atraso.');
+    if (!list.length) return notice('Nenhum vencimento', 'Não há nada a avisar com as escolhas atuais.');
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return notice('Vencimentos', list.map(remText).join('\n'));
   } else {
     if (!d.notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return;

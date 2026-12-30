@@ -205,25 +205,31 @@ export function newState(over = {}) {
     limits: new Map(), privacy: false, autoLock: 0, theme: 'auto',
     /** despesas compartilhadas (shared.js): quem pagou, quem divide e quem já devolveu */
     shared: [],
+    /** simulações salvas do "E se…?" (SIMULADOR.md): não entram em nenhuma conta do app
+     *  { id, name, start, per, months, target, created, buy } */
+    sims: [],
     /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
     hiddenFeatures: [], ...over,
   };
 }
 const cloneShared = e => ({ ...e, people: e.people.map(p => ({ ...p })), payments: e.payments.map(p => ({ ...p })) });
 export const clone = s => ({
-  ...s, txs: s.txs.map(t => ({ ...t })), goals: s.goals.map(g => ({ ...g })), accounts: s.accounts.map(a => ({ ...a })),
+  ...s, txs: s.txs.map(t => ({ ...t })), goals: s.goals.map(g => ({ ...g, ...(g.marks ? { marks: { ...g.marks } } : {}), ...(g.closed ? { closed: [...g.closed] } : {}) })), accounts: s.accounts.map(a => ({ ...a })),
   cards: s.cards.map(c => ({ ...c })), recurring: s.recurring.map(r => ({ ...r })),
   cats: { expense: [...s.cats.expense], income: [...s.cats.income] }, limits: new Map(s.limits),
   shared: (s.shared ?? []).map(cloneShared),
+  sims: (s.sims ?? []).map(x => ({ ...x })),
   hiddenFeatures: [...(s.hiddenFeatures ?? [])],
 });
 export const account = (s, id) => s.accounts.find(a => a.id === id);
+/** conta fora do Saldo atual e do Previsto do Início; só fica gravado quando está desligada (inTotal: false) */
+export const isIsolated = a => a.inTotal === false;
 export const card = (s, id) => s.cards.find(c => c.id === id);
 const sumOf = l => l.reduce((n, t) => n + t.value, 0);
 
 /** Quantidades máximas aceitas num backup externo; o app também não deixa criar além delas,
  *  para que todo backup gerado por ele possa ser restaurado (iguais ao app Android, AppState.Limits). */
-export const LIMITS = { txs: 50_000, accounts: 100, cards: 100, recurring: 1_000, goals: 1_000, shared: 1_000, categoriesPerKind: 500 };
+export const LIMITS = { txs: 50_000, accounts: 100, cards: 100, recurring: 1_000, goals: 1_000, shared: 1_000, sims: 200, categoriesPerKind: 500 };
 
 /** Valores e somas cabem no maior inteiro exato do JavaScript (em centavos). */
 export function hasSafeMoneyTotals(s) {
@@ -231,7 +237,7 @@ export function hasSafeMoneyTotals(s) {
   const add = v => { const a = Math.abs(v); if (!Number.isSafeInteger(v) || a > MAX_ABS_CENTS) return false; total += a; return total <= Number.MAX_SAFE_INTEGER; };
   return s.txs.every(t => add(t.value)) && s.accounts.every(a => add(a.initial)) && s.cards.every(c => add(c.limit)) &&
     s.goals.every(g => add(g.target) && add(g.saved) && add(g.monthly)) && s.recurring.every(r => add(r.value)) &&
-    [...s.limits.values()].every(add);
+    [...s.limits.values()].every(add) && (s.sims ?? []).every(x => add(x.target) && add(x.per) && add(x.start));
 }
 
 /** Mensagem se [next] cria itens além de [LIMITS] (null = dentro). Só conta quando a coleção cresce:
@@ -244,6 +250,7 @@ export function growthError(s, next) {
   if (grew(s.recurring.length, next.recurring.length, LIMITS.recurring)) return `Limite de ${LIMITS.recurring.toLocaleString('pt-BR')} recorrências atingido.`;
   if (grew(s.goals.length, next.goals.length, LIMITS.goals)) return `Limite de ${LIMITS.goals.toLocaleString('pt-BR')} metas atingido.`;
   if (grew((s.shared ?? []).length, (next.shared ?? []).length, LIMITS.shared)) return `Limite de ${LIMITS.shared.toLocaleString('pt-BR')} despesas compartilhadas atingido.`;
+  if (grew((s.sims ?? []).length, (next.sims ?? []).length, LIMITS.sims)) return `Limite de ${LIMITS.sims} simulações salvas atingido.`;
   if (['expense', 'income'].some(k => grew(s.cats[k].length, next.cats[k].length, LIMITS.categoriesPerKind))) return `Limite de ${LIMITS.categoriesPerKind} categorias atingido.`;
   return null;
 }
@@ -308,6 +315,22 @@ export const Finance = {
   // ---- saldos
   accountBalance: (s, a) => a.initial + s.txs.filter(t => t.accountId === a.id && !isCard(t) && t.paid)
     .reduce((n, t) => t.kind === 'income' ? n + t.value : n - t.value, 0),
+  /**
+   * O que o Início enxerga (SALDO-ISOLADO.md): sem as contas isoladas (inTotal: false) e sem os lançamentos e as
+   * recorrências fora do cartão delas. Pagamentos de fatura feitos por elas ficam, para a fatura não parecer em
+   * aberto, e as reservas para meta também, para o mês não parecer por guardar. Uma meta que sai de uma conta isolada
+   * não desconta do Previsto: o dinheiro dela não está no Saldo atual. Sem conta isolada, devolve o próprio estado.
+   */
+  homeView(s) {
+    const out = new Set(s.accounts.filter(isIsolated).map(a => a.id));
+    if (!out.size) return s;
+    return { ...s, accounts: s.accounts.filter(a => !out.has(a.id)),
+      txs: s.txs.filter(t => isCard(t) || !out.has(t.accountId) || ((!!t.cardPayment || isGoal(t)) && t.paid)),
+      goals: s.goals.filter(g => g.outside || !out.has(GoalMonths.account(s, g).id)),
+      recurring: s.recurring.filter(r => !!r.cardId || !out.has(r.accountId)) };
+  },
+  /** soma do saldo das contas que ficam fora do Saldo atual */
+  isolatedBalance: s => s.accounts.filter(isIsolated).reduce((n, a) => n + Finance.accountBalance(s, a), 0),
   currentBalance: s => s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0),
   /** saldo previsto em [until]: pendências das contas + faturas em aberto que vencem até lá */
   futureBalance(s, until, today) {
@@ -375,18 +398,23 @@ export const Finance = {
   splitInstallments(total, n) { const base = Math.trunc(total / n), rest = total - base * n; return Array.from({ length: n }, (_, i) => base + (i === 0 ? rest : 0)); },
 
   // ---- metas
-  goalPlan(g, today) {
+  /**
+   * Quanto falta, o que o prazo pede por mês e quando a meta termina. O que já foi guardado neste mês conta: com o mês
+   * resolvido (guardado ou pulado), a conta do fim começa no mês que vem (METAS.md).
+   */
+  goalPlan(s, g, today) {
+    const now = g.monthly > 0 ? GoalMonths.want(s, g, today) : 0, cur = ymOf(today);
     const remaining = Math.max(0, g.target - g.saved);
     if (remaining === 0) return { remaining: 0, done: true, needed: null, eta: null, late: false, pastDue: false };
     let needed = null, pastDue = false;
     if (g.deadline) {
       if (g.deadline < today) pastDue = true;
-      else { const months = ymOf(g.deadline) - ymOf(today) + 1; needed = Math.floor((remaining + months - 1) / months); }
+      else { const months = Math.max(1, ymOf(g.deadline) - cur + (g.monthly > 0 && now <= 0 ? 0 : 1)); needed = Math.floor((remaining + months - 1) / months); }
     }
     let eta = null, late = false;
     if (g.monthly > 0) {
-      const months = Math.min(1200, Math.floor((remaining + g.monthly - 1) / g.monthly));
-      eta = ymOf(today) + months - 1;
+      const rest = Math.max(0, remaining - Math.max(0, now));
+      eta = cur + Math.min(1200, Math.floor((rest + g.monthly - 1) / g.monthly));
       if (g.deadline && eta > ymOf(g.deadline)) late = true;
     }
     return { remaining, done: false, needed, eta, late, pastDue };
@@ -440,6 +468,76 @@ export const Finance = {
     return [...bills, ...invs].map((r, i) => [r, i]).sort((a, b) => a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1]).slice(0, limit).map(x => x[0]);
   },
   nextDue: (s, today) => Finance.upcomingDues(s, today, 1)[0] ?? null,
+};
+
+// ------------------------------------------------------------------ metas mês a mês
+/** quantos meses marcados (ou resolvidos) um backup pode trazer por meta */
+const MARKS_MAX = 600;
+const withClosed = (g, ym, on) => { const rest = (g.closed ?? []).filter(m => m !== ym); return on ? [...rest, ym].sort((a, b) => a - b) : rest; };
+const withMark = (g, ym, v) => { const m = { ...(g.marks ?? {}) }; if (v > 0) m[ym] = v; else delete m[ym]; return m; };
+
+/**
+ * Metas mês a mês (METAS.md; tradução de core/GoalMonths.kt do Android). Marcar um mês guarda de verdade: o valor sai
+ * da conta da meta e vai para ela, como uma reserva comum. Numa meta "por fora" (g.outside: cofrinho, outro banco),
+ * só o valor guardado muda. Os meses são números (ym):
+ *   g.account conta de onde sai o dinheiro ('' = a do último depósito ou a primeira)
+ *   g.marks   { [ym]: centavos } guardado sem sair de uma conta
+ *   g.closed  [ym] meses resolvidos com menos do que o combinado, ou pulados
+ * A lista de meses da tela e o que sobra na conta ficam em goalmonths.js.
+ */
+export const GoalMonths = {
+  mark: (g, ym) => g.marks?.[ym] ?? 0,
+  isClosed: (g, ym) => (g.closed ?? []).includes(ym),
+  /** guardado na meta no mês: o que saiu das contas (menos o que voltou) mais o que foi guardado por fora */
+  saved(s, g, ym) {
+    let n = GoalMonths.mark(g, ym);
+    for (const t of s.txs) if (t.goalId === g.id && t.paid && ymOf(t.date) === ym) n += t.kind === 'expense' ? t.value : -t.value;
+    return n;
+  },
+  /** quanto falta guardar neste mês (0 = já guardou, pulou, não tem valor por mês ou a meta terminou) */
+  want(s, g, today) {
+    const left = Math.max(0, g.target - g.saved), cur = ymOf(today);
+    if (!(g.monthly > 0) || !left || GoalMonths.isClosed(g, cur)) return 0;
+    return Math.min(Math.max(0, g.monthly - GoalMonths.saved(s, g, cur)), left);
+  },
+  /** conta de onde sai o dinheiro: a escolhida na meta; sem escolha, a do último depósito; senão, a primeira */
+  account(s, g) {
+    const own = g.account && account(s, g.account);
+    if (own) return own;
+    let last = null;
+    for (const t of s.txs) if (t.goalId === g.id && t.kind === 'expense' && (!last || t.date > last.date)) last = t;
+    return (last && account(s, last.accountId)) || s.accounts[0];
+  },
+  /**
+   * Guarda [value] no mês [ym]. [close] = o mês fica resolvido mesmo com menos do que o combinado (o que faltou vai para
+   * o fim da meta). Mês passado leva a data do último dia dele; mês que ainda não chegou é recusado.
+   */
+  save(s, id, ym, value, today, close = false) {
+    const g = s.goals.find(x => x.id === id), cur = ymOf(today);
+    if (!g) return err('Meta não encontrada.', 'Meta');
+    if (ym > cur) return err('Dá para guardar neste mês ou em um que já passou.', 'Mês que ainda não chegou');
+    const v = Math.min(value, g.target - g.saved);
+    if (!(v > 0)) return err('Não há valor para guardar neste mês.', 'Meta');
+    const next = { ...g, saved: g.saved + v, closed: withClosed(g, ym, close) };
+    if (g.outside) next.marks = withMark(g, ym, GoalMonths.mark(g, ym) + v);
+    const goals = s.goals.map(x => x.id === id ? next : x);
+    if (g.outside) return ok({ ...s, goals });
+    return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(g.name, id, v, GoalMonths.account(s, g).id, ym === cur ? today : ymLast(ym))] });
+  },
+  /** pular o mês: nada é guardado, e ele deixa de contar no previsto e no "falta guardar" */
+  skip: (s, id, ym) => ({ ...s, goals: s.goals.map(g => g.id === id ? { ...g, closed: withClosed(g, ym, true) } : g) }),
+  /** desmarca o mês: o que foi guardado nele sai da meta e volta para a conta (o lançamento some) */
+  undo(s, id, ym) {
+    const g = s.goals.find(x => x.id === id);
+    if (!g) return err('Meta não encontrada.', 'Meta');
+    const txs = s.txs.filter(t => t.goalId === id && ymOf(t.date) === ym);
+    if (txs.some(t => t.kind === 'income')) return err('Você guardou e retirou dinheiro neste mês. Para acertar, abra Editar meta ou exclua o lançamento em Lançamentos.', 'Este mês tem retirada');
+    const v = sumOf(txs) + GoalMonths.mark(g, ym);
+    if (v > g.saved) return err('Parte desse dinheiro já foi retirada da meta.', 'Não dá para desmarcar');
+    const ids = new Set(txs.map(t => t.id));
+    return ok({ ...s, txs: s.txs.filter(t => !ids.has(t.id)),
+      goals: s.goals.map(x => x.id === id ? { ...x, saved: x.saved - v, closed: withClosed(x, ym, false), marks: withMark(x, ym, 0) } : x) });
+  },
 };
 
 // ------------------------------------------------------------------ CSV
@@ -642,6 +740,47 @@ export const Ops = {
     const ids = new Set([t.id, ...Ops.laterInGroup(s, t).map(x => x.id)]);
     return ok({ ...s, txs: s.txs.map(x => ids.has(x.id) ? Ops.shiftInvoice(s, x, months) : x) });
   },
+  /** marca no começo da descrição das parcelas antecipadas */
+  ANTICIPATED: 'Antecipada · ',
+  /** Parcelas de uma compra no cartão que ainda não chegaram à fatura aberta, por data (ANTECIPAR.md). */
+  futureParcels(s, id, today = todayStr()) {
+    const t = s.txs.find(x => x.id === id), c = t && isCard(t) && card(s, t.cardId);
+    if (!c || !t.groupId || t.value <= 0) return [];
+    const open = Finance.invoiceYm(c, today);
+    return s.txs.filter(x => x.groupId === t.groupId && x.cardId === t.cardId && x.value > 0 && Finance.txInvoiceYm(c, x) > open)
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.parcelN - b.parcelN);
+  },
+  /**
+   * Antecipar as últimas [count] parcelas futuras: como no app do banco, elas vão para a fatura aberta (data de hoje), e o
+   * [discount] (opcional) entra como estorno no mesmo cartão e na mesma categoria. O parcelamento acaba antes.
+   * [payNow]: o valor (parcelas − desconto) sai hoje da conta [accountId] como pagamento da fatura, e o limite volta na
+   * hora. Desligado, ele fica na fatura aberta, como os outros gastos.
+   */
+  anticipateParcels(s, id, count, discount, today = todayStr(), payNow = false, accountId = '') {
+    const future = Ops.futureParcels(s, id, today), T = 'Antecipar parcelas', D = 'Desconto inválido';
+    if (!future.length) return err('Esta compra não tem parcelas em faturas futuras para antecipar.', T);
+    if (!Number.isInteger(count) || count < 1 || count > future.length) return err(`Escolha de 1 a ${future.length} parcelas.`, T);
+    const chosen = future.slice(-count), sum = sumOf(chosen);
+    const off = blank(discount) ? 0 : Money.parse(discount);
+    if (off == null) return err('Informe o desconto em reais. Ex.: 12,34', D);
+    if (off < 0) return err('O desconto não pode ser negativo.', D);
+    if (off >= sum) return err(`O desconto precisa ser menor que o valor das parcelas antecipadas (${Money.format(sum)}).`, D);
+    const ids = new Set(chosen.map(x => x.id)), first = chosen[0], cut = d => [...d].slice(0, Ops.TX_DESC_MAX).join('').trimEnd();
+    // "Antecipada · Notebook (10/10)": o sufixo da parcela continua no fim (o agrupamento das dívidas depende dele)
+    const txs = s.txs.map(x => !ids.has(x.id) ? x : { ...x, date: today, scheduledDate: null, invoice: null,
+      desc: x.desc.startsWith(Ops.ANTICIPATED) ? x.desc : cut(Ops.ANTICIPATED + x.desc) });
+    const name = Ops.parcelBase(first.desc);
+    if (off > 0) txs.push(tx({ id: newId(), kind: 'expense', value: -off, date: today, desc: cut(`Desconto da antecipação · ${name}`),
+      category: first.category, paid: true, accountId: first.accountId, cardId: first.cardId }));
+    if (payNow) {
+      const acc = (account(s, accountId) ?? account(s, first.accountId) ?? s.accounts[0]).id;
+      txs.push(tx({ id: newId(), kind: 'expense', value: sum - off, date: today, desc: cut(`Antecipação · ${name}`),
+        category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: first.cardId }));
+    }
+    return okGrow(s, { ...s, txs });
+  },
+  /** "Notebook (3/10)" → "Notebook" */
+  parcelBase: desc => String(desc ?? '').replace(/\s*\(?\d+\/\d+\)?\s*$/, '').trim() || String(desc ?? ''),
   laterParcels(s, id) {
     const t = s.txs.find(x => x.id === id);
     if (!t || !t.groupId) return [];
@@ -656,7 +795,7 @@ export const Ops = {
     let goals = s.goals;
     for (const t of s.txs) {
       if (!ids.has(t.id) || !isGoal(t)) continue;
-      goals = goals.map(g => g.id !== t.goalId ? g : { ...g, saved: Math.max(0, t.kind === 'expense' ? g.saved - t.value : g.saved + t.value) });
+      goals = goals.map(g => g.id !== t.goalId ? g : { ...g, saved: Math.max(0, t.kind === 'expense' ? g.saved - t.value : g.saved + t.value), closed: withClosed(g, ymOf(t.date), false) });
     }
     return { ...s, txs: s.txs.filter(x => !ids.has(x.id)), goals };
   },
@@ -696,9 +835,11 @@ export const Ops = {
   /**
    * [move]: quanto guardar (positivo) ou retirar (negativo) agora. Com [fromAccount], o valor sai da conta [accountId]
    * (ou volta para ela) num lançamento de reserva para meta, que não conta como despesa nem receita.
-   * Sem [fromAccount], só o valor guardado na meta muda (como antes da 1.7.0 do Android).
+   * Sem [fromAccount], só o valor guardado na meta muda, anotado no mês (g.marks).
+   * [outside]: a meta é guardada fora das contas (true) ou sai de [accountId] (false); null = fica como está.
+   * Numa meta nova, [move] é o valor para começar.
    */
-  saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = '', today = todayStr()) {
+  saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = '', today = todayStr(), outside = null) {
     const n = clean(name, 60), t = Money.parse(target), m = blank(monthly) ? 0 : Money.parse(monthly);
     if (!n) return err('Informe o nome da meta.');
     if (t == null || t <= 0) return err('Informe um valor de meta maior que zero. Ex.: 1500,50');
@@ -706,16 +847,28 @@ export const Ops = {
     const mv = blank(move) ? 0 : Money.parse(move);
     if (mv == null) return err('Valor a guardar inválido.');
     if (deadline && !validDate(deadline)) return err('Informe um prazo válido ou deixe em branco.');
-    if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n, target: t, saved: 0, deadline: deadline || null, monthly: m }] });
+    const keep = outside === false && account(s, accountId) ? accountId : '', cur = ymOf(today);
+    if (id == null) {
+      if (mv < 0) return err('Valor a guardar inválido.');
+      if (mv > t) return err('O valor para começar é maior do que a meta.');
+      const g = { id: newId(), name: n, target: t, saved: 0, deadline: deadline || null, monthly: m, account: keep, outside: outside === true, marks: {}, closed: [] };
+      const created = { ...s, goals: [...s.goals, g] };
+      if (!mv) return okGrow(s, created);
+      const o = GoalMonths.save(created, g.id, cur, mv, today);
+      return o.ok ? okGrow(s, o.state) : o;
+    }
     const old = s.goals.find(g => g.id === id);
     if (!old) return err('Meta não encontrada.');
     const sum = old.saved + mv;
     if (!Number.isSafeInteger(sum)) return err('O valor guardado excede o limite seguro.', 'Limite financeiro excedido');
     const saved = Math.max(0, sum);
     if (saved > MAX_ABS_CENTS) return err('O valor guardado excede o limite seguro.', 'Limite financeiro excedido');
-    const goals = s.goals.map(g => g.id === id ? { ...g, name: n, target: t, deadline: deadline || null, monthly: m, saved } : g);
     // o que mudou de fato (uma retirada maior que o guardado para no zero)
     const moved = saved - old.saved;
+    // guardado sem sair da conta: fica anotado no mês, para a tela da meta saber que ele foi feito
+    const marks = fromAccount || !moved ? old.marks ?? {} : withMark(old, cur, GoalMonths.mark(old, cur) + moved);
+    const goals = s.goals.map(g => g.id === id ? { ...g, name: n, target: t, deadline: deadline || null, monthly: m, saved, marks,
+      outside: outside ?? !!g.outside, account: outside == null ? g.account ?? '' : keep || g.account || '' } : g);
     if (!fromAccount || moved === 0) return ok({ ...s, goals });
     const acc = account(s, accountId) ? accountId : s.accounts[0].id;
     return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n, id, moved, acc, today)] });
@@ -742,12 +895,25 @@ export const Ops = {
     return { ...rest, txs: [...rest.txs, goalTx(g.name, id, -back, acc, today, 'Meta excluída')] };
   },
 
-  saveAccount(s, id, name, initial) {
+  /** Guarda uma simulação do "E se…?" para rever depois. Não muda nenhum número do app. */
+  saveSimulation(s, id, name, start, per, months, target, buy, today = todayStr()) {
+    if (!(per > 0) || !Number.isInteger(months) || months < 1 || months > 600 || !(target > 0) || !(start >= 0)) return err('Complete a simulação antes de salvar.');
+    const sims = s.sims ?? [];
+    const sim = { id: id ?? newId(), name: clean(name, 40) || Ops.simulationName(per, buy), start, per, months, target, created: today, buy: !!buy };
+    return okGrow(s, { ...s, sims: sims.some(x => x.id === sim.id) ? sims.map(x => x.id === sim.id ? sim : x) : [sim, ...sims] });
+  },
+  simulationName: (per, buy) => buy ? 'Compra' : `Guardar ${Money.format(per)} por mês`,
+  deleteSimulation: (s, id) => ({ ...s, sims: (s.sims ?? []).filter(x => x.id !== id) }),
+
+  /** [inTotal] false = conta isolada: fica fora do Saldo atual e do Previsto do Início (SALDO-ISOLADO.md) */
+  saveAccount(s, id, name, initial, inTotal = true) {
     const n = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
     if (!n) return err('Informe o nome da conta.');
     if (ini == null) return err('Saldo inicial inválido. Ex.: 1.250,00 ou -300');
-    if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n, initial: ini }] });
-    return ok({ ...s, accounts: s.accounts.map(a => a.id === id ? { ...a, name: n, initial: ini } : a) });
+    if (!inTotal && !s.accounts.some(a => a.id !== id && !isIsolated(a))) return err('Deixe pelo menos uma conta contando no Saldo atual.', 'Saldo atual');
+    const extra = inTotal ? {} : { inTotal: false };
+    if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n, initial: ini, ...extra }] });
+    return ok({ ...s, accounts: s.accounts.map(a => { if (a.id !== id) return a; const { inTotal: _, ...rest } = a; return { ...rest, name: n, initial: ini, ...extra }; }) });
   },
   deleteAccount(s, id) {
     if (s.accounts.length <= 1) return err('Mantenha pelo menos uma conta.', 'Conta necessária');
@@ -755,7 +921,8 @@ export const Ops = {
     if (s.recurring.some(r => r.accountId === id && !r.cardId)) return err('Há recorrências usando esta conta. Edite ou exclua essas recorrências antes.', 'Conta em uso');
     const rest = s.accounts.filter(a => a.id !== id), first = rest[0].id;
     return ok({ ...s, accounts: rest, txs: s.txs.map(t => t.accountId === id ? { ...t, accountId: first } : t),
-      recurring: s.recurring.map(r => r.accountId === id ? { ...r, accountId: first } : r) });
+      recurring: s.recurring.map(r => r.accountId === id ? { ...r, accountId: first } : r),
+      goals: s.goals.map(g => g.account === id ? { ...g, account: '' } : g) });
   },
 
   saveCard(s, id, name, limit, close, due) {
@@ -907,6 +1074,15 @@ const safeId = v => { const s = typeof v === 'number' && Number.isFinite(v) ? nu
 const parseDate = v => validDate(v) ? v : null;
 const parseYm = v => typeof v === 'string' && YM_RE.test(v) ? ymOf(v + '-01') : null;
 
+/** meses com valor de uma meta: { "2026-12": 600.00 } → { [ym]: centavos } */
+function monthMarks(v) {
+  const out = {};
+  if (isObj(v)) for (const [k, x] of Object.entries(v).slice(0, MARKS_MAX)) { const ym = parseYm(k), c = cents(x); if (ym != null && c > 0) out[ym] = c; }
+  return out;
+}
+/** lista de meses: ["2026-11"] → [ym], em ordem e sem repetir */
+const monthList = v => Array.isArray(v) ? [...new Set(v.slice(0, MARKS_MAX).map(parseYm).filter(m => m != null))].sort((a, b) => a - b) : [];
+
 /** Valida e normaliza um backup (já lido com JSON.parse). Lança BackupError sem lista de lançamentos. */
 export function normalize(raw, { enforceLimits = true } = {}) {
   if (!isObj(raw)) throw new BackupError('Formato inválido');
@@ -938,7 +1114,7 @@ export function normalize(raw, { enforceLimits = true } = {}) {
     if (!isObj(x) || !str(x.name, 40)) { d.accounts++; continue; }
     const id = idFor(x.id), r = rawId(x.id);
     if (r && !accMap.has(r)) accMap.set(r, id);
-    accounts.push({ id, name: str(x.name, 40), initial: cents(x.initial) });
+    accounts.push({ id, name: str(x.name, 40), initial: cents(x.initial), ...(x.inTotal === false ? { inTotal: false } : {}) });
   }
   if (!accounts.length) { used.add(MAIN_ACCOUNT); accounts.push({ id: MAIN_ACCOUNT, name: 'Conta principal', initial: 0 }); }
   const accIds = new Set(accounts.map(a => a.id)), firstAcc = accounts[0].id;
@@ -994,12 +1170,23 @@ export function normalize(raw, { enforceLimits = true } = {}) {
   if (Array.isArray(raw.goals)) for (const g of raw.goals) {
     const target = isObj(g) ? cents(g.target) : 0;
     if (!isObj(g) || !str(g.name, 60) || target <= 0) { d.goals++; continue; }
-    goals.push({ id: idFor(g.id), name: str(g.name, 60), target, saved: Math.max(0, cents(g.saved)), deadline: parseDate(g.deadline), monthly: Math.max(0, cents(g.monthly)) });
+    goals.push({ id: idFor(g.id), name: str(g.name, 60), target, saved: Math.max(0, cents(g.saved)), deadline: parseDate(g.deadline), monthly: Math.max(0, cents(g.monthly)),
+      account: rawId(g.account) && accMap.has(rawId(g.account)) ? accMap.get(rawId(g.account)) : '', outside: g.outside === true,
+      marks: monthMarks(g.marks), closed: monthList(g.closed) });
   }
 
   // despesas compartilhadas (sem o campo, nenhuma)
   const shared = [];
   if (Array.isArray(raw.shared)) for (const x of raw.shared) { const e = normalizeShared(isObj(x) ? x : null, idFor); if (e) shared.push(e); else d.shared++; }
+
+  // simulações salvas do "E se…?" (sem o campo, nenhuma; as inválidas são ignoradas, como no Android)
+  const sims = [];
+  if (Array.isArray(raw.sims)) for (const x of raw.sims.slice(0, LIMITS.sims)) {
+    if (!isObj(x)) continue;
+    const name = str(x.name, 40), per = cents(x.per), target = cents(x.target), months = intIn(x.months, 1, 600, 0), created = parseDate(x.created);
+    if (!name || per <= 0 || target <= 0 || !months || !created) continue;
+    sims.push({ id: idFor(x.id), name, start: Math.max(0, cents(x.start)), per, months, target, created, buy: x.buy === true });
+  }
 
   const limits = new Map();
   if (isObj(raw.limits)) for (const [k, v] of Object.entries(raw.limits)) { const c = [...k.trim()].slice(0, 40).join(''), n = cents(v); if (c && n > 0) limits.set(c, n); }
@@ -1008,7 +1195,7 @@ export function normalize(raw, { enforceLimits = true } = {}) {
   // transferência com um lado só ou lados que não combinam vira lançamento comum (Transfers.sanitize)
   // recursos ocultos: só ids conhecidos; backup sem o campo = tudo visível
   const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
-  const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, hiddenFeatures };
+  const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, sims, hiddenFeatures };
   if (!hasSafeMoneyTotals(state)) throw new BackupError('O total dos valores excede o limite seguro');
   const bv = num(raw.backupVersion), version = bv != null && bv >= 0 && bv <= 2147483647 ? Math.round(bv) : null;
   return { state, dropped: d, droppedTotal: d.txs + d.goals + d.accounts + d.cards + d.recurring + d.shared,
@@ -1082,6 +1269,7 @@ export function parseBackup(text, opts) {
  * Serializa no formato do Finan+ (valores em reais com 2 casas). [meta] = bloco _backup dos arquivos exportados.
  * "shared" só aparece quando há despesas compartilhadas (como no Android); com [opts.alwaysShared] vai sempre
  * (gravação pelo acesso pela rede: sem o campo, o celular manteria as despesas que o navegador excluiu).
+ * O mesmo vale para "sims", as simulações salvas.
  */
 export function toJson(s, meta, opts = {}) {
   const R = c => `\u0000R${Money.reaisJson(c)}\u0000`;
@@ -1099,8 +1287,12 @@ export function toJson(s, meta, opts = {}) {
       if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
       return x;
     }),
-    goals: s.goals.map(g => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || '', monthly: R(g.monthly) })),
-    accounts: s.accounts.map(a => ({ id: a.id, name: a.name, initial: R(a.initial) })),
+    goals: s.goals.map(g => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || '', monthly: R(g.monthly),
+      // só o que foi usado: um backup sem nada disso continua igual ao das versões antigas
+      ...(g.account ? { account: g.account } : {}), ...(g.outside ? { outside: true } : {}),
+      ...(Object.keys(g.marks ?? {}).length ? { marks: Object.fromEntries(Object.entries(g.marks).sort((a, b) => a[0] - b[0]).map(([m, v]) => [ymStr(+m), R(v)])) } : {}),
+      ...(g.closed?.length ? { closed: g.closed.map(ymStr) } : {}) })),
+    accounts: s.accounts.map(a => ({ id: a.id, name: a.name, initial: R(a.initial), ...(isIsolated(a) ? { inTotal: false } : {}) })),
     cards: s.cards.map(c => ({ id: c.id, name: c.name, limit: R(c.limit), close: c.close, due: c.due })),
     recurring: s.recurring.map(r => ({ id: r.id, kind: r.kind, desc: r.desc, value: R(r.value), category: r.category, accountId: r.accountId,
       cardId: r.cardId, day: r.day, active: r.active, start: r.start || '', last: r.last != null ? ymStr(r.last) : '' })),
@@ -1118,6 +1310,8 @@ export function toJson(s, meta, opts = {}) {
     if (e.receipt) { x.receipt = e.receipt; x.receiptType = e.receiptType; }
     return x;
   });
+  const sims = s.sims ?? [];
+  if (sims.length || opts.alwaysShared) o.sims = sims.map(x => ({ id: x.id, name: x.name, start: R(x.start), per: R(x.per), months: x.months, target: R(x.target), created: x.created, ...(x.buy ? { buy: true } : {}) }));
   o.backupVersion = BACKUP_VERSION;
   if (meta) o._backup = meta;
   return JSON.stringify(o).replace(/"\\u0000R(-?\d+\.\d{2})\\u0000"/g, '$1');
