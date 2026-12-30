@@ -31,3 +31,9 @@
 - "Ocultar valores" também esconde os anéis e as porcentagens.
 - Abaixo de 330 px de largura (ou com zoom de 200% no celular) os blocos ficam em uma coluna.
 - Ícones Phosphor: peso Regular nas listas e botões, Fill na aba ativa e nas bolinhas de cor.
+
+## Relatório em PDF e despesas compartilhadas
+
+- `js/pdf.js` faz o relatório, `js/sharedpdf.js` o comprovante e `js/sharedimage.js` a imagem para enviar. Os três usam sempre as cores do tema Claro.
+- O fundo colorido e os ícones dos PDFs são vetores, feitos em `js/pdf-art.js`. As letras são as Helvetica do próprio PDF, sem fonte embutida.
+- O ícone do app nos PDFs está em `js/pdf-logo.js`, feito a partir de `icons/icon-512.png`. Se o logo mudar, gere esse arquivo de novo.

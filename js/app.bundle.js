@@ -95,13 +95,13 @@
     ymStr: () => ymStr,
     ymYear: () => ymYear
   });
-  var pad2 = (n) => String(n).padStart(2, "0");
+  var pad2 = (n3) => String(n3).padStart(2, "0");
   var dayNum = (s) => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / 864e5;
-  var fromDayNum = (n) => {
-    const d = new Date(n * 864e5);
+  var fromDayNum = (n3) => {
+    const d = new Date(n3 * 864e5);
     return `${String(d.getUTCFullYear()).padStart(4, "0")}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
   };
-  var addDays = (s, n) => fromDayNum(dayNum(s) + n);
+  var addDays = (s, n3) => fromDayNum(dayNum(s) + n3);
   var ymOf = (s) => +s.slice(0, 4) * 12 + +s.slice(5, 7) - 1;
   var ymYear = (ym) => Math.floor(ym / 12);
   var ymMonth = (ym) => ym - ymYear(ym) * 12 + 1;
@@ -111,7 +111,7 @@
   var ymLast = (ym) => `${ymStr(ym)}-${pad2(ymLen(ym))}`;
   var ymDay = (ym, day) => `${ymStr(ym)}-${pad2(Math.min(Math.max(day, 1), ymLen(ym)))}`;
   var dom = (s) => +s.slice(8, 10);
-  var plusMonths = (s, n) => ymDay(ymOf(s) + n, dom(s));
+  var plusMonths = (s, n3) => ymDay(ymOf(s) + n3, dom(s));
   var weekday = (s) => {
     const w = new Date(dayNum(s) * 864e5).getUTCDay();
     return w === 0 ? 7 : w;
@@ -131,8 +131,8 @@
   var brDate = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
   var brDayMonth = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
   var fullDate = (s) => {
-    const n = MONTHS[+s.slice(5, 7) - 1];
-    return `${s.slice(8, 10)} de ${n[0].toUpperCase()}${n.slice(1)} de ${+s.slice(0, 4)}`;
+    const n3 = MONTHS[+s.slice(5, 7) - 1];
+    return `${s.slice(8, 10)} de ${n3[0].toUpperCase()}${n3.slice(1)} de ${+s.slice(0, 4)}`;
   };
   var Money = {
     /** "R$ 1.234,56" / "− R$ 0,50" (sinal de menos tipográfico, U+2212) — formatação própria, não depende do idioma do navegador */
@@ -163,19 +163,19 @@
       if (neg || s.startsWith("+")) s = s.slice(1);
       if (!s || !/^[\d.,]+$/.test(s)) return null;
       const lc = s.lastIndexOf(","), ld = s.lastIndexOf(".");
-      const count = (str2, ch) => str2.split(ch).length - 1;
+      const count2 = (str2, ch) => str2.split(ch).length - 1;
       if (lc >= 0 && ld >= 0) {
         const dec2 = lc > ld ? "," : ".", thou = dec2 === "," ? "." : ",";
         s = s.split(thou).join("");
-        if (count(s, dec2) > 1) return null;
+        if (count2(s, dec2) > 1) return null;
         s = s.replace(dec2, ".");
       } else if (lc >= 0) {
-        if (count(s, ",") > 1) return null;
+        if (count2(s, ",") > 1) return null;
         s = s.replace(",", ".");
       } else if (ld >= 0 && /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)) {
         s = s.split(".").join("");
       }
-      if (count(s, ".") > 1) return null;
+      if (count2(s, ".") > 1) return null;
       const parts = s.split(".");
       const intPart = parts[0] || "0";
       if (intPart.length > 13) return null;
@@ -294,7 +294,7 @@
     /** descrição dos dois lados: o que a pessoa escreveu ou, sem nada, "Transferência" */
     desc: (text) => [...String(text ?? "").trim()].slice(0, 200).join("") || TRANSFER_CAT
   };
-  function newState(over2 = {}) {
+  function newState(over = {}) {
     return {
       txs: [],
       goals: [],
@@ -310,7 +310,7 @@
       shared: [],
       /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
       hiddenFeatures: [],
-      ...over2
+      ...over
     };
   }
   var cloneShared = (e) => ({ ...e, people: e.people.map((p) => ({ ...p })), payments: e.payments.map((p) => ({ ...p })) });
@@ -328,7 +328,7 @@
   });
   var account = (s, id) => s.accounts.find((a) => a.id === id);
   var card = (s, id) => s.cards.find((c) => c.id === id);
-  var sumOf = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sumOf = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var LIMITS = { txs: 5e4, accounts: 100, cards: 100, recurring: 1e3, goals: 1e3, shared: 1e3, categoriesPerKind: 500 };
   function hasSafeMoneyTotals(s) {
     let total = 0;
@@ -407,8 +407,8 @@
       return { used, available: Math.max(0, c.limit - used), credit: Math.max(0, paid - spent), invoices, current };
     },
     // ---- saldos
-    accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n, t) => t.kind === "income" ? n + t.value : n - t.value, 0),
-    currentBalance: (s) => s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0),
+    accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n3, t) => t.kind === "income" ? n3 + t.value : n3 - t.value, 0),
+    currentBalance: (s) => s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
     /** saldo previsto em [until]: pendências das contas + faturas em aberto que vencem até lá */
     futureBalance(s, until, today2) {
       let c = Finance.currentBalance(s);
@@ -427,7 +427,7 @@
      */
     balanceAt(s, until) {
       const ids = new Set(s.accounts.map((a) => a.id));
-      let c = s.accounts.reduce((n, a) => n + a.initial, 0);
+      let c = s.accounts.reduce((n3, a) => n3 + a.initial, 0);
       for (const t of s.txs) {
         if (isCard(t) || !t.paid || !ids.has(t.accountId) || t.date > until) continue;
         c += t.kind === "income" ? t.value : -t.value;
@@ -478,9 +478,9 @@
       return hasSafeMoneyTotals(next) && !growthError(s, next) ? [next, add.length] : [s, 0];
     },
     /** divide [total] em [n] parcelas; a diferença de centavos fica na primeira */
-    splitInstallments(total, n) {
-      const base2 = Math.trunc(total / n), rest = total - base2 * n;
-      return Array.from({ length: n }, (_, i) => base2 + (i === 0 ? rest : 0));
+    splitInstallments(total, n3) {
+      const base2 = Math.trunc(total / n3), rest = total - base2 * n3;
+      return Array.from({ length: n3 }, (_, i) => base2 + (i === 0 ? rest : 0));
     },
     // ---- metas
     goalPlan(g, today2) {
@@ -526,8 +526,8 @@
       for (const t of s.txs) if (t.kind === "expense" && t.paid && isFlow(t) && (!from || t.date >= from) && (!to || t.date <= to)) m3.set(t.category, (m3.get(t.category) || 0) + t.value);
       return [...m3.entries()].filter((e) => e[1] > 0).sort((a, b) => b[1] - a[1]);
     },
-    lastMonths: (s, today2, n = 6) => Array.from({ length: n }, (_, i) => {
-      const ym = ymOf(today2) - (n - 1 - i);
+    lastMonths: (s, today2, n3 = 6) => Array.from({ length: n3 }, (_, i) => {
+      const ym = ymOf(today2) - (n3 - 1 - i);
       return [ym, Finance.monthFlow(s, ym)];
     }),
     // ---- lembretes
@@ -645,7 +645,7 @@
     hideWarning(s, id, today2) {
       switch (id) {
         case "cartoes": {
-          const open = s.cards.reduce((n, c) => n + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
+          const open = s.cards.reduce((n3, c) => n3 + Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).length, 0);
           if (open > 0) return `${open === 1 ? "Você tem 1 fatura em aberto. Ela continua" : `Você tem ${open} faturas em aberto. Elas continuam`} no "Falta pagar", no saldo previsto e nos próximos vencimentos.`;
           return s.cards.length ? "Seus cartões e as compras feitas neles continuam guardados e entram nos relatórios." : null;
         }
@@ -708,16 +708,16 @@
         const later = new Set(shift ? Ops.laterInGroup(s, t).map((x) => x.id) : []);
         return ok({ ...s, txs: s.txs.map((x) => x.id === editId ? upd : later.has(x.id) ? Ops.shiftInvoice(s, x, shift) : x) });
       }
-      const n = Math.min(60, Math.max(1, d.reps || 1));
-      if (n > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
+      const n3 = Math.min(60, Math.max(1, d.reps || 1));
+      if (n3 > 1 && d.recurring) return err("Escolha parcelas ou repetição mensal, não os dois.", "Revise o lançamento");
       const [entryDate, scheduledDate] = transactionDates(null, d.date, paid, isC, today2);
       const cc = isC ? card(s, cardId) : null;
       const invShift = cc && d.invoiceSet && d.invoice != null ? d.invoice - Finance.invoiceYm(cc, entryDate) : 0;
       const invoiceFor = (day) => cc && invShift ? Finance.invoiceYm(cc, day) + invShift : null;
       const base2 = tx({ id: newId(), kind: d.kind, value: signed, date: entryDate, desc, category, paid, accountId, cardId, scheduledDate, note: note3 ?? "", invoice: invoiceFor(entryDate) });
       let added;
-      if (n > 1) {
-        const values = d.repsMode === "EACH" ? Array(n).fill(value) : Finance.splitInstallments(value, n);
+      if (n3 > 1) {
+        const values = d.repsMode === "EACH" ? Array(n3).fill(value) : Finance.splitInstallments(value, n3);
         if (values.some((v) => v <= 0)) return err("O valor é pequeno demais para tantas parcelas.", "Valor inválido");
         const group = newId();
         added = values.map((v, i) => {
@@ -731,10 +731,10 @@
             paid: instPaid,
             invoice: invoiceFor(day),
             scheduledDate: i === 0 && instPaid ? scheduledDate : null,
-            desc: Ops.parcelDesc(desc, i + 1, n),
+            desc: Ops.parcelDesc(desc, i + 1, n3),
             groupId: group,
             parcelN: i + 1,
-            parcelTotal: n
+            parcelTotal: n3
           };
         });
       } else added = [base2];
@@ -745,8 +745,8 @@
     TX_DESC_MAX: 200,
     REC_DESC_MAX: 120,
     /** "Notebook (3/10)": corta a descrição antes do sufixo para o total caber em TX_DESC_MAX */
-    parcelDesc(desc, n, total) {
-      const suffix = ` (${n}/${total})`;
+    parcelDesc(desc, n3, total) {
+      const suffix = ` (${n3}/${total})`;
       return [...desc].slice(0, Ops.TX_DESC_MAX - suffix.length).join("").trimEnd() + suffix;
     },
     /** parcelas seguintes da mesma compra no mesmo cartão (pelo número da parcela; sem número, pela data) */
@@ -825,31 +825,31 @@
      * Sem [fromAccount], só o valor guardado na meta muda (como antes da 1.7.0 do Android).
      */
     saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = "", today2 = todayStr()) {
-      const n = clean(name, 60), t = Money.parse(target), m3 = blank(monthly) ? 0 : Money.parse(monthly);
-      if (!n) return err("Informe o nome da meta.");
+      const n3 = clean(name, 60), t = Money.parse(target), m3 = blank(monthly) ? 0 : Money.parse(monthly);
+      if (!n3) return err("Informe o nome da meta.");
       if (t == null || t <= 0) return err("Informe um valor de meta maior que zero. Ex.: 1500,50");
       if (m3 == null || m3 < 0) return err("Contribuição mensal inválida.");
       const mv = blank(move) ? 0 : Money.parse(move);
       if (mv == null) return err("Valor a guardar inválido.");
       if (deadline && !validDate(deadline)) return err("Informe um prazo válido ou deixe em branco.");
-      if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n, target: t, saved: 0, deadline: deadline || null, monthly: m3 }] });
+      if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n3, target: t, saved: 0, deadline: deadline || null, monthly: m3 }] });
       const old = s.goals.find((g) => g.id === id);
       if (!old) return err("Meta não encontrada.");
       const sum4 = old.saved + mv;
       if (!Number.isSafeInteger(sum4)) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
       const saved = Math.max(0, sum4);
       if (saved > MAX_ABS_CENTS) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
-      const goals = s.goals.map((g) => g.id === id ? { ...g, name: n, target: t, deadline: deadline || null, monthly: m3, saved } : g);
+      const goals = s.goals.map((g) => g.id === id ? { ...g, name: n3, target: t, deadline: deadline || null, monthly: m3, saved } : g);
       const moved = saved - old.saved;
       if (!fromAccount || moved === 0) return ok({ ...s, goals });
       const acc = account(s, accountId) ? accountId : s.accounts[0].id;
-      return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n, id, moved, acc, today2)] });
+      return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n3, id, moved, acc, today2)] });
     },
     /** Quanto desta meta saiu das contas pelo Finan+ e ainda não voltou (o que volta ao excluir a meta). */
     goalFromAccounts(s, id) {
       const g = s.goals.find((x) => x.id === id);
       if (!g) return 0;
-      const net = s.txs.filter((t) => t.goalId === id).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0);
+      const net = s.txs.filter((t) => t.goalId === id).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0);
       return Math.min(Math.max(net, 0), g.saved);
     },
     /** Exclui a meta. O que saiu das contas para ela volta para a conta do último depósito (lançamento
@@ -866,11 +866,11 @@
       return { ...rest, txs: [...rest.txs, goalTx(g.name, id, -back, acc, today2, "Meta excluída")] };
     },
     saveAccount(s, id, name, initial) {
-      const n = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
-      if (!n) return err("Informe o nome da conta.");
+      const n3 = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
+      if (!n3) return err("Informe o nome da conta.");
       if (ini == null) return err("Saldo inicial inválido. Ex.: 1.250,00 ou -300");
-      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n, initial: ini }] });
-      return ok({ ...s, accounts: s.accounts.map((a) => a.id === id ? { ...a, name: n, initial: ini } : a) });
+      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n3, initial: ini }] });
+      return ok({ ...s, accounts: s.accounts.map((a) => a.id === id ? { ...a, name: n3, initial: ini } : a) });
     },
     deleteAccount(s, id) {
       if (s.accounts.length <= 1) return err("Mantenha pelo menos uma conta.", "Conta necessária");
@@ -885,12 +885,12 @@
       });
     },
     saveCard(s, id, name, limit, close, due2) {
-      const n = clean(name, 40), lim = blank(limit) ? 0 : Money.parse(limit), c = intOf(close), d = intOf(due2);
-      if (!n) return err("Informe o nome do cartão.");
+      const n3 = clean(name, 40), lim = blank(limit) ? 0 : Money.parse(limit), c = intOf(close), d = intOf(due2);
+      if (!n3) return err("Informe o nome do cartão.");
       if (lim == null || lim < 0) return err("Limite inválido.");
       if (c == null || d == null || c < 1 || c > 31 || d < 1 || d > 31) return err("Os dias de fechamento e vencimento devem estar entre 1 e 31.");
-      if (id == null) return okGrow(s, { ...s, cards: [...s.cards, { id: newId(), name: n, limit: lim, close: c, due: d }] });
-      return ok({ ...s, cards: s.cards.map((x) => x.id === id ? { ...x, name: n, limit: lim, close: c, due: d } : x) });
+      if (id == null) return okGrow(s, { ...s, cards: [...s.cards, { id: newId(), name: n3, limit: lim, close: c, due: d }] });
+      return ok({ ...s, cards: s.cards.map((x) => x.id === id ? { ...x, name: n3, limit: lim, close: c, due: d } : x) });
     },
     deleteCard(s, id) {
       if (s.txs.some((t) => t.cardId === id || t.cardPayment === id)) return err("Este cartão tem compras ou pagamentos registrados. Exclua esses lançamentos antes de excluir o cartão.", "Cartão em uso");
@@ -965,31 +965,31 @@
       return null;
     },
     addCategory(s, kind, name) {
-      const n = clean(name, 40);
-      if (!n) return err("Digite o nome da categoria.", "Nome vazio");
-      const reserved = Ops.reservedCategoryName(kind, n);
+      const n3 = clean(name, 40);
+      if (!n3) return err("Digite o nome da categoria.", "Nome vazio");
+      const reserved = Ops.reservedCategoryName(kind, n3);
       if (reserved) return reserved;
-      if (catsOf(s, kind).some((c) => sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
-      return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n]));
+      if (catsOf(s, kind).some((c) => sameName(c, n3))) return err("Essa categoria já existe.", "Categoria duplicada");
+      return okGrow(s, withCats(s, kind, [...catsOf(s, kind), n3]));
     },
     renameCategory(s, kind, old, name) {
-      const n = clean(name, 40);
-      if (!n) return err("Informe um nome.", "Nome vazio");
-      if (n === old) return ok(s);
-      const reserved = Ops.reservedCategoryName(kind, n);
+      const n3 = clean(name, 40);
+      if (!n3) return err("Informe um nome.", "Nome vazio");
+      if (n3 === old) return ok(s);
+      const reserved = Ops.reservedCategoryName(kind, n3);
       if (reserved) return reserved;
-      if (catsOf(s, kind).some((c) => c !== old && sameName(c, n))) return err("Essa categoria já existe.", "Categoria duplicada");
+      if (catsOf(s, kind).some((c) => c !== old && sameName(c, n3))) return err("Essa categoria já existe.", "Categoria duplicada");
       let limits = s.limits;
       if (kind === "expense" && s.limits.has(old)) {
         limits = new Map(s.limits);
         const v = limits.get(old);
         limits.delete(old);
-        limits.set(n, v);
+        limits.set(n3, v);
       }
       return ok({
-        ...withCats(s, kind, catsOf(s, kind).map((c) => c === old ? n : c)),
-        txs: s.txs.map((t) => t.kind === kind && t.category === old ? { ...t, category: n } : t),
-        recurring: s.recurring.map((r) => r.kind === kind && r.category === old ? { ...r, category: n } : r),
+        ...withCats(s, kind, catsOf(s, kind).map((c) => c === old ? n3 : c)),
+        txs: s.txs.map((t) => t.kind === kind && t.category === old ? { ...t, category: n3 } : t),
+        recurring: s.recurring.map((r) => r.kind === kind && r.category === old ? { ...r, category: n3 } : r),
         limits
       });
     },
@@ -1023,8 +1023,8 @@
     if (typeof v === "string") {
       const t = v.trim();
       if (!NUM_RE.test(t)) return null;
-      const n = parseFloat(t);
-      return Number.isFinite(n) ? n : null;
+      const n3 = parseFloat(t);
+      return Number.isFinite(n3) ? n3 : null;
     }
     if (typeof v === "boolean") return v ? 1 : 0;
     return null;
@@ -1058,9 +1058,9 @@
     return 0;
   };
   var intIn = (v, a, b, def) => {
-    const n = num(v);
-    if (n == null) return def;
-    const r = Math.round(n);
+    const n3 = num(v);
+    if (n3 == null) return def;
+    const r = Math.round(n3);
     return r >= a && r <= b ? r : def;
   };
   var safeId = (v) => {
@@ -1098,10 +1098,10 @@
       if (!Array.isArray(list2)) continue;
       const seen = /* @__PURE__ */ new Set(), out = [];
       for (const x of list2) {
-        const n = str(x, 40);
-        if (n && !seen.has(n.toLowerCase())) {
-          seen.add(n.toLowerCase());
-          out.push(n);
+        const n3 = str(x, 40);
+        if (n3 && !seen.has(n3.toLowerCase())) {
+          seen.add(n3.toLowerCase());
+          out.push(n3);
         }
       }
       if (out.length) cats[k] = out;
@@ -1222,8 +1222,8 @@
     }
     const limits = /* @__PURE__ */ new Map();
     if (isObj(raw.limits)) for (const [k, v] of Object.entries(raw.limits)) {
-      const c = [...k.trim()].slice(0, 40).join(""), n = cents(v);
-      if (c && n > 0) limits.set(c, n);
+      const c = [...k.trim()].slice(0, 40).join(""), n3 = cents(v);
+      if (c && n3 > 0) limits.set(c, n3);
     }
     const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
     const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
@@ -1242,14 +1242,14 @@
   var SHARED_LIMITS = { NAME_MAX: 60, PERSON_MAX: 40, NOTE_MAX: 500, PEOPLE_MAX: 50, PAYMENTS_MAX: 500 };
   function normalizeShared(o, idFor) {
     if (!o) return null;
-    const L = SHARED_LIMITS;
-    const name = str(o.name, L.NAME_MAX), total = cents(o.total), date = parseDate(o.date);
+    const L2 = SHARED_LIMITS;
+    const name = str(o.name, L2.NAME_MAX), total = cents(o.total), date = parseDate(o.date);
     if (!name || total <= 0 || !date) return null;
     if (!Array.isArray(o.people)) return null;
     const idMap = /* @__PURE__ */ new Map(), people = [];
-    for (const x of o.people.slice(0, L.PEOPLE_MAX)) {
+    for (const x of o.people.slice(0, L2.PEOPLE_MAX)) {
       if (!isObj(x)) return null;
-      const pn = str(x.name, L.PERSON_MAX), share = cents(x.share);
+      const pn = str(x.name, L2.PERSON_MAX), share = cents(x.share);
       if (!pn || share < 0) return null;
       const id = idFor(x.id), k = str(x.id, 48);
       if (!idMap.has(k)) idMap.set(k, id);
@@ -1267,13 +1267,13 @@
       payerId,
       people,
       split: o.split === "custom" ? "custom" : "equal",
-      note: str(o.note, L.NOTE_MAX),
+      note: str(o.note, L2.NOTE_MAX),
       receipt,
       receiptType: receipt ? str(o.receiptType, 60) : "",
       payments: []
     };
     const left = new Map(people.map((p) => [p.id, p.id === payerId ? 0 : p.share]));
-    for (const x of Array.isArray(o.payments) ? o.payments.slice(0, L.PAYMENTS_MAX) : []) {
+    for (const x of Array.isArray(o.payments) ? o.payments.slice(0, L2.PAYMENTS_MAX) : []) {
       if (!isObj(x)) continue;
       const pid = idMap.get(str(x.person, 48));
       if (pid == null) continue;
@@ -1313,10 +1313,10 @@
     return normalize(raw, opts);
   }
   function toJson(s, meta, opts = {}) {
-    const R = (c) => `\0R${Money.reaisJson(c)}\0`;
+    const R2 = (c) => `\0R${Money.reaisJson(c)}\0`;
     const o = {
       txs: s.txs.map((t) => {
-        const x = { id: t.id, kind: t.kind, value: R(t.value), date: t.date, desc: t.desc, category: t.category, paid: t.paid, accountId: t.accountId, cardId: t.cardId };
+        const x = { id: t.id, kind: t.kind, value: R2(t.value), date: t.date, desc: t.desc, category: t.category, paid: t.paid, accountId: t.accountId, cardId: t.cardId };
         if (t.cardPayment) x.cardPayment = t.cardPayment;
         if (t.recurringId) x.recurringId = t.recurringId;
         if (t.groupId) x.groupId = t.groupId;
@@ -1328,14 +1328,14 @@
         if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
         return x;
       }),
-      goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || "", monthly: R(g.monthly) })),
-      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R(a.initial) })),
-      cards: s.cards.map((c) => ({ id: c.id, name: c.name, limit: R(c.limit), close: c.close, due: c.due })),
+      goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R2(g.target), saved: R2(g.saved), deadline: g.deadline || "", monthly: R2(g.monthly) })),
+      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R2(a.initial) })),
+      cards: s.cards.map((c) => ({ id: c.id, name: c.name, limit: R2(c.limit), close: c.close, due: c.due })),
       recurring: s.recurring.map((r) => ({
         id: r.id,
         kind: r.kind,
         desc: r.desc,
-        value: R(r.value),
+        value: R2(r.value),
         category: r.category,
         accountId: r.accountId,
         cardId: r.cardId,
@@ -1345,7 +1345,7 @@
         last: r.last != null ? ymStr(r.last) : ""
       })),
       cats: { expense: s.cats.expense, income: s.cats.income },
-      limits: Object.fromEntries([...s.limits].map(([k, v]) => [k, R(v)])),
+      limits: Object.fromEntries([...s.limits].map(([k, v]) => [k, R2(v)])),
       privacy: s.privacy,
       autoLock: s.autoLock,
       theme: s.theme
@@ -1357,13 +1357,13 @@
       const x = {
         id: e.id,
         name: e.name,
-        total: R(e.total),
+        total: R2(e.total),
         date: e.date,
         payer: e.payerId,
         split: e.split,
         note: e.note,
-        people: e.people.map((p) => ({ id: p.id, name: p.name, share: R(p.share) })),
-        payments: e.payments.map((p) => ({ id: p.id, person: p.personId, value: R(p.value), date: p.date }))
+        people: e.people.map((p) => ({ id: p.id, name: p.name, share: R2(p.share) })),
+        payments: e.payments.map((p) => ({ id: p.id, person: p.personId, value: R2(p.value), date: p.date }))
       };
       if (e.receipt) {
         x.receipt = e.receipt;
@@ -1608,11 +1608,11 @@
         if (same) {
           if (!skips(l.slice(end, same.index))) v = [moneyOf(same), lines[i]];
         } else for (let k = 1; k <= 2 && !v; k++) {
-          const n = norm[i + k];
-          if (n == null) break;
-          const m3 = moneyAt(n, 0);
+          const n3 = norm[i + k];
+          if (n3 == null) break;
+          const m3 = moneyAt(n3, 0);
           if (!m3) continue;
-          if (!skips(n.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
+          if (!skips(n3.slice(0, m3.index))) v = [moneyOf(m3), lines[i] + " " + lines[i + k]];
         }
         if (v && v[0] > 0) {
           best = { value: v[0], source: "text", excerpt: short(v[1]) };
@@ -1660,11 +1660,11 @@
         const d0 = dateIn(l.slice(at + label.length), today2);
         if (d0) return { value: d0, source: "text", excerpt: short(raw) };
         for (let k = 1; k <= 2; k++) {
-          const n = lines[i + k];
-          if (n == null) break;
-          if (fold(n).includes("proxim")) break;
-          const d = dateIn(n, today2);
-          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n) };
+          const n3 = lines[i + k];
+          if (n3 == null) break;
+          if (fold(n3).includes("proxim")) break;
+          const d = dateIn(n3, today2);
+          if (d) return { value: d, source: "text", excerpt: short(raw + " " + n3) };
         }
         break;
       }
@@ -1689,7 +1689,7 @@
       return Finance.cardStatus(s, c, today2).current?.ym ?? Finance.invoiceYm(c, today2);
     },
     /** total da fatura [ym] no Finan+ (compras do cartão naquele mês de fatura) */
-    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.txInvoiceYm(c, t) === ym).reduce((n, t) => n + t.value, 0),
+    appTotal: (s, c, ym) => s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.txInvoiceYm(c, t) === ym).reduce((n3, t) => n3 + t.value, 0),
     /** data de uma compra que cai na fatura [ym]: o dia do fechamento */
     dateInInvoice: (c, ym) => Finance.invoiceClose(c, ym)
   };
@@ -1967,11 +1967,11 @@
       return { net, goals, hasFlow };
     },
     /** saldo de um dia na lista agrupada (mesma regra do calendário, sem as faturas) */
-    cashNet: (txs) => txs.reduce((n, t) => isCard(t) ? n : t.kind === "income" ? n + t.value : n - t.value, 0)
+    cashNet: (txs) => txs.reduce((n3, t) => isCard(t) ? n3 : t.kind === "income" ? n3 + t.value : n3 - t.value, 0)
   };
 
   // js/assist.js
-  var sum = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   function groupBy(list2, key) {
     const m3 = /* @__PURE__ */ new Map();
     for (const x of list2) {
@@ -2042,7 +2042,7 @@
     same: (a, b) => Text.fold(a) === Text.fold(b)
   };
   var pct = (v) => `${Math.round(Math.abs(v))}%`;
-  var plural = (n, one2, many) => n === 1 ? `1 ${one2}` : `${n} ${many}`;
+  var plural = (n3, one2, many) => n3 === 1 ? `1 ${one2}` : `${n3} ${many}`;
   var Dictionary = class _Dictionary {
     constructor(sections) {
       this.sections = sections;
@@ -2071,14 +2071,14 @@
       return new _Dictionary(out);
     }
     /** Categoria com maior peso de termos encontrados; empate entre categorias diferentes = sem sugestão. */
-    match(desc, kind, categories) {
+    match(desc, kind, categories2) {
       const folded = Text.fold(desc), padded = ` ${folded} `, words = folded.split(" ");
       const found = [];
       for (const s of this.sections) {
         if (s.kind !== kind) continue;
         let cat = null;
-        for (const n of s.names) {
-          cat = categories.find((c) => Text.same(c, n)) ?? null;
+        for (const n3 of s.names) {
+          cat = categories2.find((c) => Text.same(c, n3)) ?? null;
           if (cat) break;
         }
         if (!cat) continue;
@@ -2086,7 +2086,7 @@
         if (hits.length) found.push({ category: cat, terms: hits, section: s });
       }
       if (!found.length) return null;
-      const weight = (m3) => m3.terms.reduce((n, t) => n + t.split(" ").length, 0);
+      const weight = (m3) => m3.terms.reduce((n3, t) => n3 + t.split(" ").length, 0);
       const byCat = [...groupBy(found, (m3) => m3.category)].map(([c, l]) => ({ category: c, terms: [...new Set(l.flatMap((m3) => m3.terms))], section: l[0].section })).sort(byDesc(weight));
       if (byCat.length > 1 && weight(byCat[0]) === weight(byCat[1])) return null;
       return byCat[0];
@@ -2146,8 +2146,8 @@
       for (const c of this.categories) {
         const words = [];
         for (const [w, m3] of this.wordDocs) {
-          const n = m3.get(c);
-          if (n >= MIN_WORD_DOCS) words.push([w, n]);
+          const n3 = m3.get(c);
+          if (n3 >= MIN_WORD_DOCS) words.push([w, n3]);
         }
         words.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
         if (words.length) out.push([c, words.slice(0, perCategory)]);
@@ -2161,14 +2161,14 @@
     if (!m3) return null;
     let total = 0;
     for (const v of m3.values()) total += v[0];
-    const [cat, [n]] = [...m3].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
-    const share = n / total;
+    const [cat, [n3]] = [...m3].sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1])[0];
+    const share = n3 / total;
     if (share < 0.6) return null;
     return {
       category: cat,
       source: "SAME_DESCRIPTION",
       confidence: share,
-      why: `Você já lançou esta descrição ${n === 1 ? "1 vez" : `${n} vezes`} como ${cat}` + (total > n ? ` (e ${total - n} vez(es) em outra categoria).` : ".")
+      why: `Você já lançou esta descrição ${n3 === 1 ? "1 vez" : `${n3} vezes`} como ${cat}` + (total > n3 ? ` (e ${total - n3} vez(es) em outra categoria).` : ".")
     };
   };
   learned_fn = function(toks) {
@@ -2177,8 +2177,8 @@
     if (!known.length) return null;
     const vocab = this.wordDocs.size, k = this.catDocs.size;
     const scores = /* @__PURE__ */ new Map();
-    for (const [c, n] of this.catDocs) {
-      let sc = Math.log((n + 1) / (this.docs + k));
+    for (const [c, n3] of this.catDocs) {
+      let sc = Math.log((n3 + 1) / (this.docs + k));
       for (const w of known) sc += Math.log(((this.wordDocs.get(w).get(c) || 0) + ALPHA) / (this.catWords.get(c) + ALPHA * vocab));
       scores.set(c, sc);
     }
@@ -2364,7 +2364,7 @@
     },
     subscriptionsSummary(subs, today2, money3) {
       if (!subs.length) return null;
-      const total = subs.reduce((n, m3) => n + m3.last.value, 0);
+      const total = subs.reduce((n3, m3) => n3 + m3.last.value, 0);
       const list2 = subs.slice(0, 5).map((m3) => `${m3.name} (${money3(m3.last.value)})`).join(", ") + (subs.length > 5 ? ` e mais ${subs.length - 5}` : "");
       return insight(
         `subs:${ymOf(today2)}:${subs.length}:${total}`,
@@ -2528,9 +2528,9 @@
     const f2 = ` ${w.join(" ")} `, has = (...p) => p.some((x) => f2.includes(` ${x} `)), ym = ymOf(today2), year = ymYear(ym);
     const m3 = / ultimos (\d{1,3}) dias /.exec(f2);
     if (m3) {
-      const n = Math.min(366, Math.max(1, +m3[1]));
+      const n3 = Math.min(366, Math.max(1, +m3[1]));
       used.add(m3[1]);
-      return per(addDays(today2, 1 - n), today2, `últimos ${n} dias`);
+      return per(addDays(today2, 1 - n3), today2, `últimos ${n3} dias`);
     }
     if (has("hoje")) return per(today2, today2, "hoje");
     if (has("ontem")) {
@@ -3647,17 +3647,17 @@ Public License instead of this License.  But first, please read
             this.key = key;
             this.savedAt = box.savedAt || 0;
             this.rev = cur?.rev;
-            const n = normalize(JSON.parse(text), OWN);
-            return { status: "ok", state: n.state, dropped: n.droppedTotal };
+            const n3 = normalize(JSON.parse(text), OWN);
+            return { status: "ok", state: n3.state, dropped: n3.droppedTotal };
           }
           this.key = key || await __privateMethod(this, _Store_instances, ensureKey_fn).call(this);
           const plain2 = readPlain() ?? legacy;
           if (plain2) {
-            const n = normalize(plain2.raw, OWN);
-            await this.save(n.state);
+            const n3 = normalize(plain2.raw, OWN);
+            await this.save(n3.state);
             await __privateMethod(this, _Store_instances, verify_fn).call(this);
             __privateMethod(this, _Store_instances, cleanupPlain_fn).call(this, true);
-            return { status: "ok", state: n.state, dropped: n.droppedTotal, migrated: plain2.from, legacyPin: plain2.pin };
+            return { status: "ok", state: n3.state, dropped: n3.droppedTotal, migrated: plain2.from, legacyPin: plain2.pin };
           }
           return { status: "new", state: newState() };
         } catch (e) {
@@ -3667,8 +3667,8 @@ Public License instead of this License.  But first, please read
       this.mode = ls() ? "plain" : "none";
       const plain = readPlain() ?? legacy;
       if (plain) {
-        const n = normalize(plain.raw, OWN);
-        return { status: "ok", state: n.state, dropped: n.droppedTotal, migrated: plain.from === LS_PLAIN ? null : plain.from, legacyPin: plain.pin };
+        const n3 = normalize(plain.raw, OWN);
+        return { status: "ok", state: n3.state, dropped: n3.droppedTotal, migrated: plain.from === LS_PLAIN ? null : plain.from, legacyPin: plain.pin };
       }
       return { status: "new", state: newState() };
     }
@@ -3685,11 +3685,11 @@ Public License instead of this License.  But first, please read
         return newState();
       }
       const text = await decrypt(key, box);
-      const n = normalize(JSON.parse(text), OWN);
+      const n3 = normalize(JSON.parse(text), OWN);
       this.key = key;
       this.rev = box.rev;
       this.savedAt = box.savedAt || 0;
-      return n.state;
+      return n3.state;
     }
     close() {
       try {
@@ -3993,9 +3993,9 @@ Public License instead of this License.  But first, please read
     if (!stored) return { ok: false, upgrade: false };
     if (stored.startsWith("pbkdf2-sha256$")) {
       const [, it, salt, hash2] = stored.split("$");
-      const n = parseInt(it, 10);
-      if (!(n >= 1e3 && n <= 1e7)) return { ok: false, upgrade: false };
-      return { ok: sameBytes(await pbkdf2(pin, b64d(salt), n), b64d(hash2)), upgrade: n < PIN_ITERATIONS };
+      const n3 = parseInt(it, 10);
+      if (!(n3 >= 1e3 && n3 <= 1e7)) return { ok: false, upgrade: false };
+      return { ok: sameBytes(await pbkdf2(pin, b64d(salt), n3), b64d(hash2)), upgrade: n3 < PIN_ITERATIONS };
     }
     if (/^[0-9a-f]{64}$/.test(stored) && hasCrypto()) {
       const h = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode("mf" + pin)))].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -4392,9 +4392,9 @@ Public License instead of this License.  But first, please read
       b.onkeydown = (e) => {
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
         e.preventDefault();
-        const all = [...box.querySelectorAll("[role=radio]")], i = all.indexOf(b), n = all[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? all.length - 1 : 1)) % all.length];
-        n.focus();
-        n.click();
+        const all = [...box.querySelectorAll("[role=radio]")], i = all.indexOf(b), n3 = all[(i + (e.key === "ArrowLeft" || e.key === "ArrowUp" ? all.length - 1 : 1)) % all.length];
+        n3.focus();
+        n3.click();
       };
     });
     return set;
@@ -4662,12 +4662,12 @@ Public License instead of this License.  But first, please read
   var BAR_BY_ICON = { home: 0, "shopping-cart": 1, restaurant: 1, school: 2, "sports-esports": 3, theaters: 3, favorite: 4, subscriptions: 5, "directions-car": 6 };
   function catColors(names) {
     const used = /* @__PURE__ */ new Set(), out = /* @__PURE__ */ new Map();
-    for (const n of [...names].sort()) {
-      const want = BAR_BY_ICON[categoryIcon(n)] ?? Math.abs(hash(n)) % 10;
+    for (const n3 of [...names].sort()) {
+      const want = BAR_BY_ICON[categoryIcon(n3)] ?? Math.abs(hash(n3)) % 10;
       let k = want;
       for (let i = 0; i < 10 && used.has(k); i++) k = (want + i) % 10;
       used.add(k);
-      out.set(n, `var(--cat${k})`);
+      out.set(n3, `var(--cat${k})`);
     }
     return out;
   }
@@ -4681,8 +4681,8 @@ Public License instead of this License.  But first, please read
     base(s, today2) {
       const flows = [1, 2, 3].map((i) => Finance.monthFlow(s, ymOf(today2) - i)).filter((f2) => f2.income > 0 || f2.expense > 0);
       if (!flows.length) return mkBase(0, 0, 0);
-      const n = flows.length;
-      return mkBase(Math.round(flows.reduce((a, f2) => a + f2.income, 0) / n), Math.round(flows.reduce((a, f2) => a + f2.expense, 0) / n), n);
+      const n3 = flows.length;
+      return mkBase(Math.round(flows.reduce((a, f2) => a + f2.income, 0) / n3), Math.round(flows.reduce((a, f2) => a + f2.expense, 0) / n3), n3);
     },
     mkBase: (income, expense, months = 0) => mkBase(income, expense, months),
     /** guardar perMonth por months meses */
@@ -4704,7 +4704,7 @@ Public License instead of this License.  But first, please read
       return { newIncome, diff, newLeft: base2.left + diff, yearDiff: diff * 12, goalsMonthly };
     },
     /** soma das contribuições mensais das metas não concluídas */
-    goalsMonthly: (s) => s.goals.filter((g) => g.saved < g.target).reduce((n, g) => n + (g.monthly || 0), 0),
+    goalsMonthly: (s) => s.goals.filter((g) => g.saved < g.target).reduce((n3, g) => n3 + (g.monthly || 0), 0),
     /**
      * Parcelamentos com parcelas a pagar: na conta, as pendentes; no cartão, as com data depois de hoje.
      * Ordenados pelo que falta pagar (maior primeiro).
@@ -4722,7 +4722,7 @@ Public License instead of this License.  But first, please read
         if (!rest.length) continue;
         const first = l.reduce((a, b) => b.parcelN < a.parcelN ? b : a);
         const name = first.desc.replace(/\s*\(?\d+\/\d+\)?\s*$/, "").trim() || first.desc;
-        out.push({ groupId, name, parcel: Math.max(...rest.map((t) => t.value)), remaining: rest.length, total: first.parcelTotal, left: rest.reduce((n, t) => n + t.value, 0), card: isCard(first) });
+        out.push({ groupId, name, parcel: Math.max(...rest.map((t) => t.value)), remaining: rest.length, total: first.parcelTotal, left: rest.reduce((n3, t) => n3 + t.value, 0), card: isCard(first) });
       }
       return out.sort((a, b) => b.left - a.left);
     },
@@ -4795,7 +4795,7 @@ Public License instead of this License.  But first, please read
   // js/report.js
   var TOP = 10;
   var MAX_CHART_MONTHS = 24;
-  var sum2 = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum2 = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   function buildReport(s, from, to, today2, accumulate = false) {
     if (to < from) throw new Error("período inválido");
@@ -4891,8 +4891,8 @@ Public License instead of this License.  But first, please read
   }
   function niceStep(max, ticks = 4) {
     if (max <= 0) return 1e4;
-    const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
-    const f2 = n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10;
+    const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), n3 = raw / mag;
+    const f2 = n3 <= 1 ? 1 : n3 <= 2 ? 2 : n3 <= 2.5 ? 2.5 : n3 <= 5 ? 5 : 10;
     return Math.max(Math.round(f2 * mag), 100);
   }
   var reportFileName = (from, to) => `relatorio-finan-plus-${from}-a-${to}.pdf`;
@@ -4919,10 +4919,153 @@ Public License instead of this License.  But first, please read
   // js/words.js
   var Words = {
     /** "1 conta", "0 contas", "3 cartões" */
-    count: (n, one2, many) => `${n} ${n === 1 ? one2 : many}`,
+    count: (n3, one2, many) => `${n3} ${n3 === 1 ? one2 : many}`,
     /** Troca o símbolo de grau usado como ordinal ("13° Salário") pelo indicador ordinal ("13º Salário"). Só para exibir. */
     ordinal: (text) => String(text).replace(/(\d)\s?[°˚ᵒ]/g, "$1º")
   };
+
+  // js/pdf-art.js
+  var n = (v) => String(Math.round(v * 100) / 100);
+  function arcToCurves(x0, y0, rx, ry, rot, large, sweep, x, y) {
+    if (!rx || !ry || x0 === x && y0 === y) return [[x0, y0, x, y, x, y]];
+    const phi = rot * Math.PI / 180, cos = Math.cos(phi), sin = Math.sin(phi);
+    const dx = (x0 - x) / 2, dy = (y0 - y) / 2, xp = cos * dx + sin * dy, yp = -sin * dx + cos * dy;
+    rx = Math.abs(rx);
+    ry = Math.abs(ry);
+    const l = xp * xp / (rx * rx) + yp * yp / (ry * ry);
+    if (l > 1) {
+      rx *= Math.sqrt(l);
+      ry *= Math.sqrt(l);
+    }
+    const den = rx * rx * yp * yp + ry * ry * xp * xp;
+    const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - den) / den));
+    const cxp = k * rx * yp / ry, cyp = -k * ry * xp / rx;
+    const cx = cos * cxp - sin * cyp + (x0 + x) / 2, cy = sin * cxp + cos * cyp + (y0 + y) / 2;
+    const a0 = Math.atan2((yp - cyp) / ry, (xp - cxp) / rx);
+    let da = Math.atan2((-yp - cyp) / ry, (-xp - cxp) / rx) - a0;
+    if (sweep && da < 0) da += 2 * Math.PI;
+    else if (!sweep && da > 0) da -= 2 * Math.PI;
+    const segs = Math.max(1, Math.ceil(Math.abs(da) / (Math.PI / 2) - 1e-6)), step = da / segs, t = 4 / 3 * Math.tan(step / 4);
+    const at = (u, v) => [cos * rx * u - sin * ry * v + cx, sin * rx * u + cos * ry * v + cy];
+    const out = [];
+    for (let i = 0; i < segs; i++) {
+      const a = a0 + i * step, b = a + step, ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+      out.push([...at(ca - t * sa, sa + t * ca), ...at(cb + t * sb, sb - t * cb), ...at(cb, sb)]);
+    }
+    return out;
+  }
+  var ARGS = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+  function numbers(s, arc) {
+    const out = [], re = /[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gy;
+    let i = 0;
+    while (i < s.length) {
+      if (/[\s,]/.test(s[i])) {
+        i++;
+        continue;
+      }
+      if (arc && (out.length % 7 === 3 || out.length % 7 === 4)) {
+        out.push(+s[i++]);
+        continue;
+      }
+      re.lastIndex = i;
+      const m3 = re.exec(s);
+      if (!m3) break;
+      out.push(+m3[0]);
+      i = re.lastIndex;
+    }
+    return out;
+  }
+  var cache = /* @__PURE__ */ new Map();
+  function svgToPdf(svg) {
+    if (cache.has(svg)) return cache.get(svg);
+    const out = [];
+    for (const [, d] of svg.matchAll(/\bd="([^"]+)"/g)) {
+      let x = 0, y = 0, sx = 0, sy = 0, px = 0, py = 0, prev = "";
+      const curve = (c) => {
+        out.push(c.map(n).join(" ") + " c");
+        px = c[2];
+        py = c[3];
+        x = c[4];
+        y = c[5];
+      };
+      for (const [, op, rest] of d.matchAll(/([MLHVCSQTAZ])([^MLHVCSQTAZ]*)/gi)) {
+        let O = op.toUpperCase();
+        const rel = op !== O, a = numbers(rest, O === "A"), size = ARGS[O];
+        if (O === "Z") {
+          out.push("h");
+          x = sx;
+          y = sy;
+          prev = "Z";
+          continue;
+        }
+        for (let i = 0; i + size <= a.length; i += size) {
+          const v = a.slice(i, i + size), ox = rel ? x : 0, oy = rel ? y : 0;
+          if (O === "H") {
+            x = v[0] + ox;
+            out.push(`${n(x)} ${n(y)} l`);
+          } else if (O === "V") {
+            y = v[0] + oy;
+            out.push(`${n(x)} ${n(y)} l`);
+          } else if (O === "A") {
+            for (const c of arcToCurves(x, y, v[0], v[1], v[2], v[3], v[4], v[5] + ox, v[6] + oy)) curve(c);
+          } else {
+            const p = v.map((q, j) => q + (j % 2 ? oy : ox));
+            if (O === "M") {
+              [x, y] = p;
+              sx = x;
+              sy = y;
+              out.push(`${n(x)} ${n(y)} m`);
+              prev = "M";
+              O = "L";
+              continue;
+            }
+            if (O === "L") {
+              [x, y] = p;
+              out.push(`${n(x)} ${n(y)} l`);
+            } else if (O === "C") curve(p);
+            else if (O === "S") curve([.../[CS]/.test(prev) ? [2 * x - px, 2 * y - py] : [x, y], ...p]);
+            else {
+              const q = O === "Q" ? p.slice(0, 2) : /[QT]/.test(prev) ? [2 * x - px, 2 * y - py] : [x, y], e = p.slice(-2);
+              curve([x + 2 / 3 * (q[0] - x), y + 2 / 3 * (q[1] - y), e[0] + 2 / 3 * (q[0] - e[0]), e[1] + 2 / 3 * (q[1] - e[1]), ...e]);
+              [px, py] = q;
+            }
+          }
+          prev = O;
+        }
+      }
+    }
+    const s = out.join(" ");
+    cache.set(svg, s);
+    return s;
+  }
+  var hex = (v) => [v >> 16 & 255, v >> 8 & 255, v & 255];
+  var GROUND_PDF = {
+    inicio: { id: "GInicio", a: hex(12176639), b: hex(16762064), m: hex(14471163), h: 540 },
+    verde: { id: "GVerde", a: hex(11855563), b: hex(12901887), m: hex(13692639), h: 480 }
+  };
+  function groundColor(g, x, y, w) {
+    const mix = (c2, d, t) => c2.map((v, i) => v * t + d[i] * (1 - t));
+    let c = mix(g.m, [255, 255, 255], Math.max(0, 1 - y / g.h));
+    c = mix(g.b, c, Math.max(0, 1 - Math.hypot((x - w) / w, y / (g.h * 0.97))));
+    return mix(g.a, c, Math.max(0, 1 - Math.hypot(x / (w * 1.15), y / (g.h * 0.96))));
+  }
+  function groundMesh(g, W4, H2) {
+    const cols3 = 24, rows = 32;
+    let data = "";
+    const u16 = (v) => {
+      const k = Math.max(0, Math.min(65535, Math.round(v * 65535)));
+      return String.fromCharCode(k >> 8, k & 255);
+    };
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols3; i++) {
+      const x = i / cols3, y = g.h * j / rows;
+      data += u16(x) + u16(1 - y / H2) + String.fromCharCode(...groundColor(g, x * W4, y, W4).map(Math.round));
+    }
+    return { dict: `/ShadingType 5 /ColorSpace /DeviceRGB /BitsPerCoordinate 16 /BitsPerComponent 8 /VerticesPerRow ${cols3 + 1} /Decode [0 ${W4} 0 ${H2} 0 1 0 1 0 1]`, data };
+  }
+
+  // js/pdf-logo.js
+  var LOGO_SIZE = 176;
+  var LOGO_JPEG = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCACwALADASIAAhEBAxEB/8QAHQAAAQUBAQEBAAAAAAAAAAAAAQACAwQHCAYFCf/EAE0QAAEDAgIFBgcMCAMJAAAAAAEAAgMEEQUxBgcSIUETFFFTYZIiMjNxcnOBFSNCUmSRk6GxwtHiCBdGYnSCpMFF4fAWGCQ0Q0RUlPH/xAAbAQABBQEBAAAAAAAAAAAAAAACAAEDBAUGB//EADYRAAIBAwEEBggGAwEAAAAAAAABAgMEEQUSITFRBhNBcaGxFDIzUmGBwdEVIiM0U/AkQpFD/9oADAMBAAIRAxEAPwDuZJJJzo4IBUVAu0+JH8f/ACV4hHNjLo+ULmsjGb3mw9nSoJK2iju1jJKg9JOy1UKmrmqpduV27g0ZBQXU8aOfWInU5F92JuJ8Gkpm/wAl0PdOXqKb6NUboo+qjyB22XhiUp/6FN9GnDEZeop/o1QCcEzpR5D7TL3ujL1NP9Gj7oSdTT9xUhwRTOnHkLbZd5/J1NP3EefydTB3FTCchdOPIW0y3z6TqYO4nCtkt5KDuKnwThkmdOPILaZb54/qoe4jz1/VQ9xVRkihcI8h9ploVj7eSh7icKq/jQQn+WyqjJOCFwQtplxppZd3hRO7TcJskL4j4Qu05OGRVdTQzujGwRtRnNpQuLXAJSzxGpKaWJoaJYjeM/V2KFJPI45jWveTIbRsG089nR/rtXyqupfVVLpXZZNHQFerJOTwxrQd8zyT6I/19a+VxU9GP+xHN9guCanIEKyiECchZFJiEnhMGaeELCHDJFAIoWIcMk5NGScmY4eCcE3gnDJCxxwRQCKBhDhknDgmjJOCFiHIhBEJh0T08oY4tfvjducEJYzFKWHeMwekKMZKwffKIO+FGbE9ije55DXA+diRJdTt6IWqiQr2I+Xi9U1UiFbpeqiGXEYknEIWUmQQJI2VeqqqeipJaqqmZFDE0vfI82DWjeSU637kNwLATgQshxLXnQQ1ro8MwSergabCaWYRbfaG2JA86pfr6cP2Y/rPyLUWh30lnq/FfcrO8op+sbaCErhYh+v1w/Zf+s/Ih/vAOH7Lf1n5EvwG+/j8V9xem0fe8zcwd6NwsKP6Qbh+yv8AW/kQH6Q5BG1oobdlb+RN+A338fivuP6bR97zN4HBOGS8doTrCwTTejkfh5kgqoQDNRz222A5OBG5ze0e2y9i03Cyq9GdGbp1Fhoswmprai9w4ZIpJKBkg4ZJwQCcELEFEZIJwyTDoIyVin3iVh4sKgGSmpvKP9AqOfAJcShiI9/i9U1U1dxDy8XqmqmrVN/lRFPiNsknWSUgJG7cFnGuGqlh1bzRxvLRLURRvA4tuTb5wFo8nilZdrmNtXxv/wCXF95X9Lw7ul3oguPZS7jA3OUTnJOco3OXppzwnOUbnJOco3OSEJzlG5yTioyU4j2eqqunotb+CmCQtE0roJAPhMc03B+YH2LrinftMBXIeqqjnrdbmDmBhcKeR1RIfisa03J9pA9q65pAeTF1wfSrZ9Jjjjs/Vm1puerfeXEQN6Q3NRC5Zs00hwCIQF0QEOR0h1x0IhNTgEGQkg8VPTeUf6BUACnpvKP9AoJcAkiliHlovVNVOyu1/lo/VNVSyt0/VRBLiNshYp9krIwSF48ErLNdG7V6T8rh+8tVkHglZVrr3auj/GQ/eWhpX7yl3ogufZS7jntzlG5yTnKNzl6cc6eg0PwCHSbShuFVFRLAwwvk24gCbtt0+daK3Uphb/8AGcQ+jj/BeS1RPjGs2MyvaxvNZt7iAMh0ro2CShLf+apvpW/iuP13ULm3udijLCwvqatnQpzp5kt+TIDqPws/41iH0cf4JzdRWEuI2sbxK3ZHH+C2uGGnmaXRPjkaNxLHBw+pTtpGcAsR63er/wBH4fYuqzo+6eQ0N0GwXRKmfFhdO7lJbcrUTHakktkCeA7BuXuoGWaEI6cN4Kw0WCyq1adWTnUeWy1CmoLEVuHIhAWRuFA2SpBRCA7E5C2EkIJwyQCKHIWBXU9MbyP9AqBT03lH+gUEnuHwVa/y0fqmqrYq3XD36P1bVVsrdP1UVZLeNSTt6G/sRgkcnilZRru3auD/ABkP3lrEl9k5LJteG7VsT8th+8tDSv3lLvRXufZS7jnRzlG5yTnKMleonOicQc9/nUTtn4rfmRJUbinEfVwDSPGNGMZixPBKySnnjNy0HwJB8V7cnNK7N0axqLH9F8OxqFhjZWU7Jww79naG8ew3C4aLrFdkasWSQ6qNHY5WlrhQR3Bz3i/2ELj+llGCpwq4/NnHywa2lye1KPYe3FgLlAv/APijdJZtybLnbWVraqcXmqsL0fxGWgwKF5hnr6c2mrnjOOE/BZ0u4+awPKWGn1b2psU/m+X97EatevGhHaka/pDrO0I0YqXUuK49TiqbnS04M8o87WXt7bLzg196FbdnUmkLY+tOGu2ftuuXHY1PCDHhcTKCI9Vvkd2ued5PzKPnuNNhbWGqxEROdsiYvfsE9AdkT2LsaXRO3Uf1G2+/Hhj6sx5atUb/ACpHaOjesjQzSqUQYLj1NNUn/tZLxTdx1ifZdera8FcEMxqWZzW4pE2ta03bIfAmYelsg33891u2rDW1U09ZR4DpNiLq7DqpwhocWm3SRScIZ+3gHfaMsfVOjE7eLqW7yl2dvye7PdhfDJdtNUjUezUWDoUdiKijeCO3oUl+xcibOAqal8o/0CofYpqXyj/QKFvcJohrReWP1bVVsrdaPfY/VtVZW4eqinLiNslZOSRgkMg8ErJNee7VmT8th+8tek8UrIde27Vkf42H7y0dJ/eUu9EF17KXcc2Fyjc5JzlGXL1M5s+5oro5NpXpG3CIKqOme6J8vKSMLh4Nt1h517waiMVdlpFR/wDrv/FfI1KN5TWxE35HP9jV1DT0ILQSFx2u6vdWlz1dGWFhPgvia1laU6tPaku0w7R/UJTw4rHUY9i4radjg7m1PEYxJ2OcSTbsGfSt5o4BDC1rWhrWgAACwAGQCljow3gpyzYYuTvdRr3klKtLOP72GtRt4UliCM21y6RVOE6BtwvD5TFXYxMKCN4NixhF5Hd3d/MuVMUqmVFaIqYbNJTjkYGDg0cfOTvPnW869Z5P9qtHowTsx0dbM30w0BZFq0wLCtJta2B4FjcxioKqfYls7ZMlmlwZfhtEBvTv3LuOj0adtYde12OT+WV5LzMTUXKpX6tfBeX3PO0EDKnF6SmlBMcs8cbgN25zwD9RX6EYno5glXoNUaNy4bT+5ZpnQClDAGNaG2GyOBGYPAi6+VT6rdXFNyXI6FYE10RBY40jC4EbwbkXv2r1zmtc0tcAQRYg8VyWu69HUJU3STjs5+nLuNOxsXbqSm08n5rAGwzK+jhE7OdOoKl3/C1dopP3T8F47Qbey67mqNU+rOppZIH6EYGGvbskxUrWOHmc2xB7QuJNMsJo9H9YWN4LhlSailoaySGGUm5LWncCeJGRPSF3Gla5R1Vypwi01v3mLc2U7XEpPOTq/VHpPU6RauKZ2ISF+I0L3UFU45ufHuDj52lp891oTXXCwvUTM8YhpXDfwOd08tv3nRHa+wLcoyNkLznWKMaN5UhHhnP/AFJ/U6iym6lGMn/cbiS5U9KffH+gVBu6FNS25V/oFZjZaa3DKwe+x+raq1irVWPfWeraq9lahwRQlxGoJ9uxL2IxiF+RWQ6+d2rA/wAbB95bC8eCdyyXXpRz1OqmpfBGXinqIZ5LcGAkE+zaC0NJaV5Sz7y8yC59lLuOXiVGSk4qMlerHNmlajDfXBCPkU/2NXWVM0cmFyjqEppp9bDqhjCYqehlMjuDdota35z9i6wpwdhec9Kn/m7vdX1Og0xfpfMnDVHKLtU9tyY8XC5jJqpGIa88OIw3B9IdgmKgqjDUkcIZm7JPsIHzrmyqp5sOxKSnLi2SB9g5psd28OB+YgruHSHCKTGMGqsMr4RLTVMZilYeLT/fiO1coaYaH12B4wMFxJwE7Bs0Fc/wY62IZMccmyNy3/gV3vRbUYOn6NN71w7uPg85+D+DMHVrZqXWrg/MOE61dZHutQUztN8ZdCaiJha+YOu3bAIJIudy7qqHFlFK8OsQxxB6Ny/N6eCelqHQVET4ZW5seNkhaZUa/tYtVoMdGZa2ks6LkH4gITzl7LWILr2vbdtWv7d6n17o/K9lSlaqMcZz2ccb93Egsb9UVJVW3yPPza1tZNRTPgm04xp0b27LgJ9m4PaACPYvNYdSmuxaGBxs1ztqRx+C0b3E+y6hpqWerqG09JC+WQ5NYL2H9gveaE6E1GkmKOwiieTT3AxTEY97I2XvyEZ4uPE/2G/frSt7KnKaSiu3CS8vDnwKVONSvJR3s2fUdh8keh9ZjksZY7F619TGD1TfAZ9hK2GPxQvjYPQQUNBBSUsLYYIWNjjjbk1oFgB7F9tm4LyC+ufSa863DL8OzwO2tqPVU4w5Drqel8q/0CoLqeltyr/VlU2SyW4NWPfGegFXsrNSLiJ+YLAq6tw4GdLiCyVkUkQIxzbhfJxKijqqaSCaJssUjSx7Hi7XNIsQRxC+zwUb4w7MJ08bxYOeMb1A4bPiT5sIxieghcb83kh5YM7GuuDbz3XzY/0enOkHKaUu2eOzR7/reuj5KRrj4qYKJoOS149IL+MdlVPBfYr+g0W87PmeQ0F0FwfQzCXUWFRPLpCHT1EpvJM4ZXIyA4AbgvdQss1NjgDeCnDbblj1q0603Oo8tl6nBQWIrcI3SsijkoGydIqzwh7TuXl9IdGsMx7C5MOxahiq6Z+8skGR6Qcwe0L2BF1DJAHDJKFSUGpReGh3BSWGc7YzqYr4rswPGIKmlHiUeMQ8qGDobI3eB7F50aoNK+Vt7h6OD981cpHdXT8lEHHJRe57b5LcpdJb2nHZyn3r7Y8SjLSqEnnGDC8G1L1MoazSHGGClzdQYTFyDH9jnnwitfwLAKDB8OioMNo4qWliFmRRNsB+J7TvX2o6JreCtMiDeCzb3U7i79tLK5cF/wAXnxLtvZ06PqIUMQY3JToAWRWcXEhKxSeVf6BVdWKUb5ndEZSBmsIkA5WiLfhRm48xVdSxSGKUPG8ZEdITpogxwczfG7e0q0tzwZjINyVgnJIsgjbBKyclxSbEhhaEtkWTkiELZIhoACSKRQMkQLJdKKHBCyRASOaIzQQskQ0gFAtF04IJiRAsEUkDkhDSEShvKICRPQhJEhWKtRjYw9zjnK6w8wUMETp5gxvtPQFPM9r5AGeI0bLUdOOWVrmeysEamhla1pilF4z9XaoUlaayZ5LLCYxtNO0w5OCiUkUz4j4Ju05tORUhNNJv3xH5wmy1xFjkV0lNzcHxZoz7UubO+PH3knJCSZCgclPzZ/x4+8gaZ1vKRd5C5INIg4pKfmzusi7yXNX9ZF3kLaJEQIHIKxzV/WRd5Dmr7eUi7yFtBpkAyKHBWOav6yLvIc1f1kXeQthpor8CgrHNH9ZF3kuaP6yLvJmyRSRXQKsc0f1kXeS5pc+FUQt/mQsNTjzK/BPhgknfssHnJyCsCOkYLue6U9AFgk+Zz27DQGM+K1FGm5ATuYx4Bc5kURggNwfHf8b/ACUSSSsxiorCKE5uTyz/2Q==";
 
   // js/pdf-metrics.js
   var HELVETICA = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 761, 556, 0, 222, 556, 333, 1e3, 556, 556, 333, 1e3, 667, 333, 1e3, 0, 611, 0, 0, 222, 222, 333, 333, 350, 556, 1e3, 333, 1e3, 500, 333, 944, 0, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1e3, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500];
@@ -4933,21 +5076,25 @@ Public License instead of this License.  But first, please read
   var H = 842;
   var M = 36;
   var CW = W2 - 2 * M;
-  var FOOTER = 28;
-  var hex = (n) => [n >> 16 & 255, n >> 8 & 255, n & 255];
-  var INK = hex(1581624);
-  var MUTED = hex(5989753);
-  var ACCENT = hex(3825608);
-  var GREEN = hex(1798993);
-  var RED = hex(11549263);
-  var CARD = hex(15988477);
-  var LINE = hex(14541806);
-  var TRACK = hex(15133685);
-  var WHITE = hex(16777215);
-  var ZEBRA = hex(16317182);
-  var SERIES = [3825608, 14711343, 1810039, 11549263, 8085961, 2792885, 12884506, 9080729].map(hex);
-  var PDF_SERIES = [3825608, 14711343, 1810039, 11549263, 8085961, 2792885, 12884506, 9080729].map((n) => "#" + n.toString(16).toUpperCase().padStart(6, "0"));
-  var over = (a, fg, bg) => fg.map((c, i) => Math.round(c * a + bg[i] * (1 - a)));
+  var BOTTOM = H - 48;
+  var IN = 15;
+  var hex2 = (n3) => [n3 >> 16 & 255, n3 >> 8 & 255, n3 & 255];
+  var INK = hex2(1581624);
+  var MUTED = hex2(5660794);
+  var SOFT = hex2(4410470);
+  var ACCENT = hex2(3825608);
+  var GREEN = hex2(1202750);
+  var RED = hex2(9839674);
+  var PANEL = hex2(16054012);
+  var LINE = hex2(14475755);
+  var TRACK = hex2(14673393);
+  var WHITE = hex2(16777215);
+  var BAR_GREEN = hex2(1798993);
+  var BAR_RED = hex2(11351884);
+  var AMBER = hex2(10768136);
+  var WASH = { accent: hex2(14411262), inc: hex2(14086114), exp: hex2(16507365), card: hex2(15129851), goal: hex2(16377802), neutral: hex2(15002099) };
+  var TONE = { accent: ACCENT, inc: BAR_GREEN, exp: BAR_RED, card: hex2(7620304), goal: AMBER, neutral: MUTED };
+  var BARS = [5995488, 4103796, 9134808, 13928763, 13656698, 4035752, 12092696, 11558840, 7313980, 12871743].map(hex2);
   var CP1252 = {
     8364: 128,
     8218: 130,
@@ -5002,6 +5149,7 @@ Public License instead of this License.  But first, please read
     const r = Math.round(v * 100) / 100;
     return Object.is(r, -0) ? "0" : String(r);
   };
+  var n4 = (v) => String(Math.round(v * 1e5) / 1e5);
   var rgb = (c, op) => `${n2(c[0] / 255)} ${n2(c[1] / 255)} ${n2(c[2] / 255)} ${op}`;
   var Pen = class {
     constructor(total, r, draw) {
@@ -5019,17 +5167,20 @@ Public License instead of this License.  But first, please read
       this.finishPage();
       this.pages++;
       this.ops = [];
-      if (this.pages === 1) this.y = 0;
-      else {
-        this.text(`Finan+ · Relatório financeiro · ${brDate(this.r.from)} a ${brDate(this.r.to)}`, M, M + 4, 8, MUTED);
-        this.line(M, M + 12, W2 - M, M + 12);
-        this.y = M + 26;
+      if (this.pages === 1) {
+        this.y = 30;
+        return;
       }
+      this.logo(M, 30, 18);
+      this.text("Finan+", M + 24, 43, 10.5, INK, { bold: true });
+      this.text("Relatório financeiro", M + 63, 43, 10.5, MUTED);
+      this.text(`${brDate(this.r.from)} a ${brDate(this.r.to)}`, W2 - M, 43, 10.5, MUTED, { align: "right" });
+      this.y = 62;
     }
     finishPage() {
       if (this.pages === 0 || !this.ops) return;
-      this.text("Gerado no navegador pelo Finan+ · os dados não saem do aparelho", M, H - 18, 7.5, MUTED);
-      this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W2 - M, H - 18, 7.5, MUTED, { align: "right" });
+      this.text("Gerado no navegador pelo Finan+ · os dados não saem do aparelho", M, H - 24, 8.5, MUTED);
+      this.text(`Página ${this.pages} de ${this.total > 0 ? this.total : this.pages}`, W2 - M, H - 24, 8.5, MUTED, { align: "right" });
       this.out.push(this.ops.join("\n"));
       this.ops = null;
     }
@@ -5038,7 +5189,7 @@ Public License instead of this License.  But first, please read
     }
     /** garante espaço vertical h; senão, nova página */
     need(h) {
-      if (this.pages === 0 || this.y + h > H - M - FOOTER) this.newPage();
+      if (this.pages === 0 || this.y + h > BOTTOM) this.newPage();
     }
     font(size, bold) {
       this.size = size;
@@ -5058,24 +5209,66 @@ Public License instead of this License.  But first, please read
       const s = o.maxW > 0 ? this.fit(t, o.maxW) : t;
       if (!this.draw) return;
       const w = this.measure(s), xx = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
-      this.ops.push(`BT ${rgb(color, "rg")} /${o.bold ? "F2" : "F1"} ${n2(size)} Tf ${n2(xx)} ${n2(H - base2)} Td ${pdfStr(winAnsi(s))} Tj ET`);
+      this.ops.push(`BT ${rgb(color, "rg")} /${o.bold ? "F2" : "F1"} ${n2(size)} Tf ${o.track ? n2(o.track) + " Tc " : ""}${n2(xx)} ${n2(H - base2)} Td ${pdfStr(winAnsi(s))} Tj ${o.track ? "0 Tc " : ""}ET`);
+    }
+    /** número gigante: a letra diminui quando o valor é longo. Devolve o tamanho usado. */
+    giant(t, x, base2, max, color, size = 57) {
+      this.font(size, true);
+      const w = this.measure(t) - 0.03 * size * [...t].length, z = w > max ? size * max / w : size;
+      this.text(t, x, base2, z, color, { bold: true, track: -0.03 * z });
+      return z;
+    }
+    /** retângulo branco (ou escuro, no trilho) translúcido sobre o fundo colorido */
+    veil(x, y0, w, h, radius, dark = false) {
+      if (!this.draw) return;
+      this.ops.push(`q /${dark ? "A12" : "A66"} gs`);
+      this.rect(x, y0, w, h, dark ? INK : WHITE, radius);
+      this.ops.push("Q");
+    }
+    /** fundo na cor do assunto, no topo da página: 'inicio' ou 'verde' */
+    ground(name) {
+      if (this.draw) this.ops.push(`/${GROUND_PDF[name].id} sh`);
+    }
+    logo(x, y0, size) {
+      if (!this.draw) return;
+      this.ops.push(`q ${this.path(x, y0, size, size, size * 0.24)} W n ${n2(size)} 0 0 ${n2(size)} ${n2(x)} ${n2(H - y0 - size)} cm /Logo Do Q`);
+    }
+    icon(name, x, y0, size, color, fill = true) {
+      if (!this.draw) return;
+      const svg = (fill ? FILL[name] : null) ?? ICONS[name] ?? ICONS["more-horiz"];
+      this.ops.push(`q ${rgb(color, "rg")} ${n4(size / 256)} 0 0 ${n4(-size / 256)} ${n2(x)} ${n2(H - y0)} cm ${svgToPdf(svg)} f Q`);
+    }
+    /** bolinha com o ícone cheio no meio */
+    dot(name, x, y0, d, color, wash) {
+      this.rect(x, y0, d, d, wash, d / 2);
+      this.icon(name, x + d * 0.24, y0 + d * 0.24, d * 0.52, color);
+    }
+    bar(x, y0, w, h, pct3, color, track = TRACK) {
+      if (track) this.rect(x, y0, w, h, track, h / 2);
+      else this.veil(x, y0, w, h, h / 2, true);
+      if (pct3 > 0) this.rect(x, y0, Math.max(h, w * Math.min(100, pct3) / 100), h, color, h / 2);
+    }
+    chip(t, right, base2, size, color, wash) {
+      this.font(size, true);
+      const w = this.measure(t) + size * 1.6;
+      this.rect(right - w, base2 - size * 1.12, w, size * 1.6, wash, size * 0.8);
+      this.text(t, right - w / 2, base2, size, color, { bold: true, align: "center" });
     }
     rect(x, y0, w, h, color, radius = 0) {
       if (!this.draw || w <= 0 || h <= 0) return;
-      const r = Math.min(radius, w / 2, h / 2);
-      const X = x, Y = H - y0 - h;
-      if (r <= 0) {
-        this.ops.push(`${rgb(color, "rg")} ${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re f`);
-        return;
-      }
+      this.ops.push(`${rgb(color, "rg")} ${this.path(x, y0, w, h, radius)} f`);
+    }
+    path(x, y0, w, h, radius = 0) {
+      const r = Math.min(radius, w / 2, h / 2), X = x, Y = H - y0 - h;
+      if (r <= 0) return `${n2(X)} ${n2(Y)} ${n2(w)} ${n2(h)} re`;
       const k = r * 0.5523;
-      this.ops.push(`${rgb(color, "rg")} ${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l ${n2(X + w - r + k)} ${n2(Y)} ${n2(X + w)} ${n2(Y + r - k)} ${n2(X + w)} ${n2(Y + r)} c ${n2(X + w)} ${n2(Y + h - r)} l ${n2(X + w)} ${n2(Y + h - r + k)} ${n2(X + w - r + k)} ${n2(Y + h)} ${n2(X + w - r)} ${n2(Y + h)} c ${n2(X + r)} ${n2(Y + h)} l ${n2(X + r - k)} ${n2(Y + h)} ${n2(X)} ${n2(Y + h - r + k)} ${n2(X)} ${n2(Y + h - r)} c ${n2(X)} ${n2(Y + r)} l ${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c f`);
+      return `${n2(X + r)} ${n2(Y)} m ${n2(X + w - r)} ${n2(Y)} l ${n2(X + w - r + k)} ${n2(Y)} ${n2(X + w)} ${n2(Y + r - k)} ${n2(X + w)} ${n2(Y + r)} c ${n2(X + w)} ${n2(Y + h - r)} l ${n2(X + w)} ${n2(Y + h - r + k)} ${n2(X + w - r + k)} ${n2(Y + h)} ${n2(X + w - r)} ${n2(Y + h)} c ${n2(X + r)} ${n2(Y + h)} l ${n2(X + r - k)} ${n2(Y + h)} ${n2(X)} ${n2(Y + h - r + k)} ${n2(X)} ${n2(Y + h - r)} c ${n2(X)} ${n2(Y + r)} l ${n2(X)} ${n2(Y + r - k)} ${n2(X + r - k)} ${n2(Y)} ${n2(X + r)} ${n2(Y)} c h`;
     }
     line(x0, y0, x1, y1, color = LINE, w = 0.7) {
       if (!this.draw) return;
       this.ops.push(`${rgb(color, "RG")} ${n2(w)} w ${n2(x0)} ${n2(H - y0)} m ${n2(x1)} ${n2(H - y1)} l S`);
     }
-    /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso */
+    /** arco (graus, sentido horário a partir das 3 h, como no Canvas do Android) com traço grosso e pontas redondas */
     arc(cx, cy, rad, start, sweep, color, width) {
       if (!this.draw || sweep <= 0) return;
       const segs = Math.ceil(sweep / 90), step = sweep / segs, P = (deg) => {
@@ -5093,332 +5286,304 @@ Public License instead of this License.  But first, please read
         const c2 = [e[0] + k * Math.sin(a1), e[1] - k * Math.cos(a1)];
         parts.push(`${n2(c1[0])} ${n2(H - c1[1])} ${n2(c2[0])} ${n2(H - c2[1])} ${n2(e[0])} ${n2(H - e[1])} c`);
       }
-      this.ops.push(`${rgb(color, "RG")} ${n2(width)} w 0 J ${parts.join(" ")} S`);
+      this.ops.push(`${rgb(color, "RG")} ${n2(width)} w 1 J ${parts.join(" ")} S 0 J`);
+    }
+    ring(x, y0, d, width, pct3, color, track) {
+      const r = (d - width) / 2, c = d / 2;
+      this.arc(x + c, y0 + c, r, 0, 360, track, width);
+      if (pct3 > 0) this.arc(x + c, y0 + c, r, -90, 360 * Math.min(100, pct3) / 100, color, width);
     }
   };
   var money2 = (c) => Money.format(c);
   var pct2 = (v) => String(Math.round(v * 10) / 10).replace(".", ",") + "%";
-  var changeText = (v, label) => v == null ? "sem base no período anterior" : (v >= 0 ? "+" : "−") + pct2(Math.abs(v)) + ` vs. ${label}`;
-  var chg = (cur, prev) => prev > 0 ? (cur - prev) * 100 / prev : null;
+  var changeText = (cur, prev) => {
+    if (!(prev > 0)) return "Sem base no período anterior";
+    const v = (cur - prev) * 100 / prev;
+    return Math.round(Math.abs(v) * 10) === 0 ? "Igual ao período anterior" : `${pct2(Math.abs(v))} a ${v > 0 ? "mais" : "menos"} que no período anterior`;
+  };
   var cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  var count = (n3) => Words.count(n3, "lançamento", "lançamentos");
   function layout(pen, r, s, opt) {
     pen.newPage();
-    header(pen, r, opt.now);
-    kpis(pen, r);
-    section(pen, "Despesas por categoria", "Valores realizados. Média mensal comparada com o limite mensal definido em Meu dinheiro.", 160);
+    cover(pen, r, opt.now);
+    section(pen, "Para onde foi", "Despesas pagas no período, por categoria.");
     if (!r.expenseByCategory.length) note(pen, "Sem despesas realizadas no período.");
-    else {
-      donut(pen, r.expenseByCategory, r.expense);
-      categoryTable(pen, r.expenseByCategory, true);
-    }
-    section(pen, "Evolução mensal", r.months.length > 1 ? "Receitas e despesas realizadas por mês." : "Receitas e despesas realizadas no mês.", r.months.length > 1 ? 200 : 60);
+    else categories(pen, r.expenseByCategory, false);
+    section(pen, "Mês a mês", r.months.length > 1 ? "Receitas recebidas e despesas pagas em cada mês." : "Receitas recebidas e despesas pagas no mês.", r.months.length > 1 ? 240 : 60);
     if (r.months.length > 1) monthChart(pen, r);
     monthTable(pen, r);
-    section(pen, "Receitas por categoria", "Valores recebidos no período.");
+    section(pen, "De onde veio", "Receitas recebidas no período, por categoria.");
     if (!r.incomeByCategory.length) note(pen, "Sem receitas recebidas no período.");
-    else categoryTable(pen, r.incomeByCategory, false);
-    section(pen, "Maiores despesas", `As ${TOP} maiores despesas realizadas do período.`);
+    else categories(pen, r.incomeByCategory, true);
+    section(pen, "Maiores despesas", `As ${TOP} maiores despesas pagas do período.`, 100);
     if (!r.topExpenses.length) note(pen, "Sem despesas realizadas no período.");
     else topTable(pen, r.topExpenses);
-    section(pen, "Contas e metas", "Saldos e metas na data de hoje (não dependem do período).");
+    section(pen, "Contas e metas", "Saldos de hoje. Não dependem do período.");
     accountsAndGoals(pen, r);
     if (opt.includeTransactions) {
-      section(pen, "Lançamentos do período", `${Words.count(r.txs.length, "lançamento", "lançamentos")}, incluindo pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`);
+      section(pen, "Lançamentos", `${count(r.txs.length)}, incluindo os pendentes. Pagamentos de fatura aparecem, mas não contam como despesa.`, 90);
       if (!r.txs.length) note(pen, "Nenhum lançamento no período.");
-      else txTable(pen, r, s);
+      else txTables(pen, r, s);
     }
-    section(pen, "Como ler este relatório", "", 40);
-    for (const l of [
+    howTo(pen, [
       "Receitas e despesas consideram só o que foi pago ou recebido. O que está pendente aparece em “A receber” e “A pagar”.",
       "Compras no cartão contam na data da compra; o pagamento da fatura não é uma despesa nova.",
       `A comparação usa o período anterior com o mesmo número de dias (${brDate(r.prevFrom)} a ${brDate(r.prevTo)}).`,
-      "Média mensal = valor da categoria ÷ meses do período (meses incompletos contam pela fração de dias)."
-    ]) para(pen, `• ${l}`);
+      "Média por mês é o valor da categoria dividido pelos meses do período. Meses incompletos contam pela fração de dias."
+    ]);
   }
-  function header(pen, r, now) {
-    pen.rect(0, 0, W2, 112, ACCENT);
-    pen.text("FINAN+", M, 40, 10, over(0.8, WHITE, ACCENT), { bold: true });
-    pen.text("Relatório financeiro", M, 68, 24, WHITE, { bold: true });
-    pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, "dia", "dias")}`, M, 92, 12, WHITE);
+  function cover(pen, r, now) {
+    pen.ground("inicio");
     const d = now || /* @__PURE__ */ new Date();
     const ds = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-    pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W2 - M, 40, 9, over(0.87, WHITE, ACCENT), { align: "right" });
-    pen.y = 132;
-  }
-  function kpis(pen, r) {
-    pen.need(150);
-    const gap = 10, w3 = (CW - 2 * gap) / 3;
-    const big2 = [
-      ["Receitas", r.income, GREEN, changeText(chg(r.income, r.prevIncome), "período anterior")],
-      ["Despesas", r.expense, RED, changeText(chg(r.expense, r.prevExpense), "período anterior")],
-      ["Saldo do período", r.balance, r.balance < 0 ? RED : ACCENT, r.savingsRate != null ? `${pct2(r.savingsRate)} das receitas` : "sem receitas no período"]
-    ];
-    big2.forEach(([t, v, c, sub], i) => {
-      const x = M + i * (w3 + gap);
-      pen.rect(x, pen.y, w3, 72, CARD, 12);
-      pen.text(t, x + 12, pen.y + 20, 9, MUTED);
-      pen.text(money2(v), x + 12, pen.y + 44, 16, c, { bold: true, maxW: w3 - 24 });
-      pen.text(sub, x + 12, pen.y + 61, 7.5, MUTED, { maxW: w3 - 24 });
+    pen.logo(M, 30, 33);
+    pen.text("Finan+", M + 42, 52, 15, INK, { bold: true });
+    pen.text(`Gerado em ${brDate(ds)} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`, W2 - M, 50, 9.5, SOFT, { align: "right" });
+    pen.text("Relatório financeiro", M + 3, 101, 23, INK, { bold: true });
+    pen.text(`${brDate(r.from)} a ${brDate(r.to)} · ${Words.count(r.days, "dia", "dias")}`, M + 3, 120, 11, SOFT);
+    pen.text("Saldo do período", M + 3, 152, 12, INK, { bold: true });
+    pen.giant(money2(r.balance), M + 2, 209, CW - 6, r.balance < 0 ? RED : INK);
+    const rate = r.savingsRate;
+    pen.text(rate == null ? "Sem receitas no período." : r.balance < 0 ? "As despesas passaram das receitas." : `Sobraram ${pct2(rate)} do que entrou.`, M + 3, 233, 12, SOFT);
+    pen.y = 251;
+    const gap = 8, w2 = (CW - gap) / 2, w4 = (CW - 3 * gap) / 4;
+    [["Receitas", r.income, changeText(r.income, r.prevIncome), "arrow-upward", GREEN], ["Despesas", r.expense, changeText(r.expense, r.prevExpense), "arrow-downward", RED]].forEach(([l, v, sub, ic, c], i) => {
+      const x = M + i * (w2 + gap);
+      pen.veil(x, pen.y, w2, 72, 17);
+      pen.icon(ic, x + 12, pen.y + 10, 14, c, false);
+      pen.text(l, x + 31, pen.y + 21, 10.5, SOFT);
+      pen.text(money2(v), x + 12, pen.y + 43, 18, INK, { bold: true, maxW: w2 - 24 });
+      pen.text(sub, x + 12, pen.y + 60, 9.5, SOFT, { maxW: w2 - 24 });
     });
-    pen.y += 82;
+    pen.y += 72 + gap;
     if (r.carried != null && r.accumulated != null) {
-      pen.need(70);
-      const w2 = (CW - gap) / 2;
       [
-        ["Saldo anterior (meses anteriores)", r.carried, `Saldo das contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
-        ["Saldo acumulado", r.accumulated, `Saldo das contas em ${brDate(r.to)}, somando os meses anteriores`]
+        ["Saldo anterior", r.carried, `Contas em ${brDate(addDays(r.from, -1))}, com o saldo inicial`],
+        ["Saldo acumulado", r.accumulated, `Contas em ${brDate(r.to)}, somando os meses anteriores`]
       ].forEach(([l, v, sub], i) => {
         const x = M + i * (w2 + gap);
-        pen.rect(x, pen.y, w2, 58, CARD, 12);
-        pen.text(l, x + 12, pen.y + 18, 9, MUTED, { maxW: w2 - 24 });
-        pen.text(money2(v), x + 12, pen.y + 38, 14, v < 0 ? RED : ACCENT, { bold: true, maxW: w2 - 24 });
-        pen.text(sub, x + 12, pen.y + 51, 7.5, MUTED, { maxW: w2 - 24 });
+        pen.veil(x, pen.y, w2, 64, 17);
+        pen.text(l, x + 12, pen.y + 18, 9.5, SOFT);
+        pen.text(money2(v), x + 12, pen.y + 37, 15, v < 0 ? RED : INK, { bold: true, maxW: w2 - 24 });
+        pen.text(sub, x + 12, pen.y + 53, 9, SOFT, { maxW: w2 - 24 });
       });
-      pen.y += 68;
+      pen.y += 64 + gap;
     }
-    const w4 = (CW - 3 * gap) / 4;
-    [
-      ["A receber (pendente)", money2(r.pendingIncome)],
-      ["A pagar (pendente)", money2(r.pendingExpense)],
-      ["Média diária de gastos", money2(r.dailyAverage)],
-      ["Lançamentos", String(r.txs.length)]
-    ].forEach(([l, v], i) => {
+    [["A receber", money2(r.pendingIncome)], ["A pagar", money2(r.pendingExpense)], ["Média por dia", money2(r.dailyAverage)], ["Lançamentos", String(r.txs.length)]].forEach(([l, v], i) => {
       const x = M + i * (w4 + gap);
-      pen.rect(x, pen.y, w4, 48, CARD, 10);
-      pen.text(l, x + 10, pen.y + 17, 8, MUTED, { maxW: w4 - 20 });
-      pen.text(v, x + 10, pen.y + 36, 12, INK, { bold: true, maxW: w4 - 20 });
+      pen.veil(x, pen.y, w4, 50, 17);
+      pen.text(l, x + 12, pen.y + 19, 9.5, SOFT);
+      pen.text(v, x + 12, pen.y + 37, 13, INK, { bold: true, maxW: w4 - 20 });
     });
-    pen.y += 60;
+    pen.y += 54;
   }
   function section(pen, title, sub, keep = 60) {
-    pen.need(56 + keep);
-    pen.y += 12;
-    pen.text(title, M, pen.y + 14, 14, INK, { bold: true });
+    pen.need(52 + keep);
+    pen.y += 14;
+    pen.text(title, M + 3, pen.y + 16, 15.5, INK, { bold: true });
     pen.y += 22;
-    if (sub) para(pen, sub);
-    pen.y += 2;
+    if (sub) {
+      pen.text(sub, M + 3, pen.y + 10, 9.5, MUTED, { maxW: CW - 6 });
+      pen.y += 15;
+    }
+    pen.y += 7;
   }
   function note(pen, t) {
-    pen.need(20);
-    pen.text(t, M, pen.y + 12, 9.5, MUTED);
-    pen.y += 22;
+    pen.need(44);
+    pen.rect(M, pen.y, CW, 40, PANEL, 20);
+    pen.text(t, M + IN, pen.y + 24, 10.5, MUTED);
+    pen.y += 48;
   }
-  function para(pen, t) {
-    pen.font(8.5, false);
-    let line2 = "";
-    const flush = () => {
-      pen.need(13);
-      pen.text(line2, M, pen.y + 10, 8.5, MUTED);
-      pen.y += 13;
-    };
-    for (const w of t.split(" ")) {
-      const cand = line2 ? `${line2} ${w}` : w;
-      pen.font(8.5, false);
-      if (pen.measure(cand) > CW) {
-        flush();
-        line2 = w;
-      } else line2 = cand;
-    }
-    if (line2) flush();
-    pen.y += 3;
-  }
-  function donut(pen, rows, total) {
-    pen.need(160);
-    const rest = rows.slice(7);
-    const slices = rows.slice(0, 7).map((x) => [x.name, x.value]);
-    if (rest.length) slices.push([`Outras (${rest.length})`, rest.reduce((n, x) => n + x.value, 0)]);
-    const d = 130, cx = M + d / 2 + 6, cy = pen.y + d / 2 + 6, rad = d / 2 - 11;
-    let start = -90;
-    slices.forEach(([, v], i) => {
-      const sweep = total > 0 ? 360 * v / total : 0;
-      if (sweep > 0) pen.arc(cx, cy, rad, start, Math.max(sweep - 0.8, 0.5), SERIES[i % SERIES.length], 22);
-      start += sweep;
-    });
-    pen.text("Total", cx, cy - 4, 8, MUTED, { align: "center" });
-    pen.text(compact(total), cx, cy + 11, 11, INK, { bold: true, align: "center" });
-    const lx = M + d + 30;
-    let ly = pen.y + 14;
-    slices.forEach(([name, v], i) => {
-      pen.rect(lx, ly - 8, 9, 9, SERIES[i % SERIES.length], 2);
-      pen.text(name, lx + 16, ly, 9.5, INK, { maxW: 200 });
-      pen.text(money2(v), W2 - M - 52, ly, 9.5, INK, { bold: true, align: "right" });
-      pen.text(pct2(total > 0 ? v * 100 / total : 0), W2 - M, ly, 9, MUTED, { align: "right" });
-      ly += 16;
-    });
-    pen.y += Math.max(d + 16, ly - pen.y + 4);
-  }
-  function tableHeader(pen, cols3, rightFrom) {
-    pen.need(40);
-    pen.rect(M, pen.y, CW, 18, CARD, 4);
-    let x = M + 6;
-    cols3.forEach(([t, w], i) => {
-      if (i >= rightFrom) pen.text(t, x + w - 8, pen.y + 12.5, 8, MUTED, { bold: true, align: "right" });
-      else pen.text(t, x, pen.y + 12.5, 8, MUTED, { bold: true });
-      x += w;
-    });
-    pen.y += 22;
-  }
-  var rowBreak = (pen, h, cols3, right) => {
-    if (pen.y + h > H - M - FOOTER) {
-      pen.newPage();
-      tableHeader(pen, cols3, right);
-    }
-  };
-  function categoryTable(pen, rows, withLimit) {
-    const cols3 = withLimit ? [["Categoria", 128], ["", 92], ["%", 46], ["Lanç.", 38], ["Média/mês", 74], ["Limite/mês", 70], ["Valor", CW - 448]] : [["Categoria", 150], ["", 150], ["%", 50], ["Lanç.", 50], ["Valor", CW - 400]];
-    tableHeader(pen, cols3, 2);
-    rows.forEach((row2, i) => {
-      rowBreak(pen, 18, cols3, 2);
-      const base2 = pen.y + 11, color = SERIES[Math.min(i, 7) % SERIES.length];
-      let x = M + 6;
-      pen.text(row2.name, x, base2, 9, INK, { maxW: cols3[0][1] - 8 });
-      x += cols3[0][1];
-      pen.rect(x, pen.y + 5, cols3[1][1] - 10, 6, TRACK, 3);
-      pen.rect(x, pen.y + 5, Math.max(2, (cols3[1][1] - 10) * row2.percent / 100), 6, color, 3);
-      x += cols3[1][1];
-      pen.text(pct2(row2.percent), x + cols3[2][1] - 8, base2, 8.5, MUTED, { align: "right" });
-      x += cols3[2][1];
-      pen.text(String(row2.count), x + cols3[3][1] - 8, base2, 8.5, MUTED, { align: "right" });
-      x += cols3[3][1];
-      if (withLimit) {
-        pen.text(money2(row2.monthlyAverage), x + cols3[4][1] - 8, base2, 8.5, row2.overLimit ? RED : INK, { align: "right" });
-        x += cols3[4][1];
-        pen.text(
-          row2.monthlyLimit != null ? money2(row2.monthlyLimit) + (row2.overLimit ? " · acima" : "") : "—",
-          x + cols3[5][1] - 8,
-          base2,
-          8,
-          row2.overLimit ? RED : MUTED,
-          { align: "right", maxW: cols3[5][1] - 6 }
-        );
-        x += cols3[5][1];
+  function rowsPanel(pen, n3, rowH, row2, o = {}) {
+    const pad = o.pad ?? 6, headH = o.head?.h ?? 0;
+    for (let i = 0; i < n3; ) {
+      pen.need(2 * pad + headH + rowH * Math.min(2, n3 - i));
+      const bottom = o.bottom ?? BOTTOM, k = Math.max(1, Math.min(n3 - i, Math.floor((bottom - pen.y - 2 * pad - headH) / rowH)));
+      const y = pen.y;
+      pen.rect(M, y, CW, 2 * pad + headH + k * rowH, PANEL, Math.min(20, (2 * pad + headH + k * rowH) / 2));
+      if (headH) o.head.draw(y + pad, i > 0);
+      for (let j = 0; j < k; j++) {
+        const ry = y + pad + headH + j * rowH;
+        if (j || headH) pen.line(M + IN, ry, W2 - M - IN, ry);
+        row2(i + j, ry);
       }
-      pen.text(money2(row2.value), x + cols3.at(-1)[1] - 8, base2, 9, INK, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    });
-    pen.y += 6;
+      i += k;
+      pen.y = y + 2 * pad + headH + k * rowH + 9;
+      if (i < n3) pen.newPage();
+    }
   }
-  var monthLabel = (ym) => MONTHS[ymMonth(ym) - 1].slice(0, 3) + "/" + pad2(ymYear(ym) % 100);
+  var tableHead = (pen, cols3) => ({ h: 19, draw: (y) => cols3.forEach(([t, x, right]) => pen.text(t, x, y + 13, 8.8, MUTED, { bold: true, align: right ? "right" : "left" })) });
+  function categories(pen, rows, income) {
+    const colors = catColors(rows.map((x2) => x2.name)), max = rows[0].value;
+    const right = W2 - M - IN, x = M + IN + 41;
+    rowsPanel(pen, rows.length, 52, (i, y) => {
+      const c = rows[i], tone = income ? "inc" : catTone(c.name);
+      pen.dot(catIcon(c.name), M + IN, y + 11, 30, TONE[tone], WASH[tone]);
+      pen.text(c.name, x, y + 18, 11, INK, { bold: true, maxW: 220 });
+      pen.text(money2(c.value), right, y + 18, 11, INK, { bold: true, align: "right" });
+      pen.text(pct2(c.percent), right - 88, y + 18, 9.5, MUTED, { align: "right" });
+      pen.bar(x, y + 25, right - x, 6, c.value * 100 / max, income ? BAR_GREEN : BARS[+/\d+/.exec(colors.get(c.name))[0]]);
+      const sub = `${count(c.count)} · média de ${money2(c.monthlyAverage)} por mês`;
+      pen.text(sub, x, y + 43, 9, MUTED);
+      if (c.monthlyLimit != null) {
+        pen.font(9, false);
+        pen.text(` · limite de ${money2(c.monthlyLimit)}${c.overLimit ? ", acima" : ""}`, x + pen.measure(sub), y + 43, 9, c.overLimit ? RED : MUTED, { bold: true });
+      }
+    });
+  }
+  var shortMonth = (ym) => MONTHS[ymMonth(ym) - 1].slice(0, 3) + "/" + pad2(ymYear(ym) % 100);
   function monthChart(pen, r) {
-    const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150;
-    pen.need(ch + 40);
+    const months = r.months.slice(-MAX_CHART_MONTHS), ch = 150, few = months.length <= 3, cut = r.months.length > months.length;
+    const h = ch + (cut ? 84 : 72);
+    pen.need(h);
     const max = Math.max(...months.map((m3) => Math.max(m3.income, m3.expense)));
     const step = niceStep(max), top = Math.max(step, Math.ceil(max / step) * step);
-    const left = M + 52, right = W2 - M, y0 = pen.y + 6, y1 = y0 + ch;
+    pen.rect(M, pen.y, CW, h, PANEL, 20);
+    const left = M + IN, right = W2 - M - IN, y0 = pen.y + 24, y1 = y0 + ch;
     for (let v = 0; v <= top; v += step) {
       const yy = y1 - ch * v / top;
       pen.line(left, yy, right, yy);
-      pen.text(compact(v), left - 6, yy + 3, 7.5, MUTED, { align: "right" });
+      pen.text(compact(v), left, yy - 4, 8.5, MUTED);
     }
-    const slot = (right - left) / months.length, bw = Math.min(14, slot * 0.32);
+    const x0 = left + 56, slot = (right - x0) / months.length, bw = Math.min(33, slot * 0.34), gap = few ? 22 : Math.min(4, slot * 0.08);
+    const column = (x, v, color, text) => {
+      const bh = ch * v / top;
+      if (bh <= 0) return;
+      pen.rect(x, y1 - bh, bw, bh, color, Math.min(10, bw * 0.3));
+      const foot = Math.min(10, bw * 0.3, bh / 2);
+      pen.rect(x, y1 - foot, bw, foot, color);
+      if (few) pen.text(money2(v), x + bw / 2, y1 - bh - 5, 8.5, text, { bold: true, align: "center" });
+    };
     months.forEach((m3, i) => {
-      const x = left + i * slot + slot / 2, hi = ch * m3.income / top, he = ch * m3.expense / top;
-      if (hi > 0) pen.rect(x - bw - 1, y1 - hi, bw, hi, GREEN, 2);
-      if (he > 0) pen.rect(x + 1, y1 - he, bw, he, RED, 2);
-      if (months.length <= 12 || i % 2 === 0) pen.text(monthLabel(m3.ym), x, y1 + 12, 7.5, MUTED, { align: "center" });
+      const x = x0 + i * slot + slot / 2;
+      column(x - bw - gap / 2, m3.income, BAR_GREEN, GREEN);
+      column(x + gap / 2, m3.expense, BAR_RED, RED);
+      if (months.length <= 12 || i % 2 === 0) pen.text(months.length <= 6 ? cap(MONTHS[ymMonth(m3.ym) - 1]) : shortMonth(m3.ym), x, y1 + 16, months.length <= 6 ? 10 : 7.5, INK, { align: "center" });
     });
-    pen.y = y1 + 22;
-    pen.rect(left, pen.y - 7, 8, 8, GREEN, 2);
-    pen.text("Receitas", left + 12, pen.y, 8, MUTED);
-    pen.rect(left + 70, pen.y - 7, 8, 8, RED, 2);
-    pen.text("Despesas", left + 82, pen.y, 8, MUTED);
-    if (r.months.length > months.length) pen.text(`Gráfico com os últimos ${months.length} meses do período; a tabela abaixo traz todos.`, right, pen.y, 7.5, MUTED, { align: "right" });
-    pen.y += 14;
+    const ly = y1 + 36;
+    pen.rect(left, ly - 7, 8, 8, BAR_GREEN, 4);
+    pen.text("Receitas", left + 12, ly, 9.5, MUTED);
+    pen.rect(left + 70, ly - 7, 8, 8, BAR_RED, 4);
+    pen.text("Despesas", left + 82, ly, 9.5, MUTED);
+    if (cut) pen.text(`O gráfico mostra os últimos ${months.length} meses. A tabela traz todos.`, left, ly + 13, 8.5, MUTED);
+    pen.y += h + 9;
   }
   function monthTable(pen, r) {
-    const acc = r.months.some((m3) => m3.accumulated != null);
-    const cols3 = acc ? [["Mês", 130], ["Receitas", 100], ["Despesas", 100], ["Saldo", 95], ["Acumulado", CW - 425]] : [["Mês", 160], ["Receitas", 120], ["Despesas", 120], ["Saldo", CW - 400]];
-    tableHeader(pen, cols3, 1);
-    for (const m3 of r.months) {
-      rowBreak(pen, 18, cols3, 1);
-      const base2 = pen.y + 11;
-      let x = M + 6;
-      pen.text(cap(brMonthYear(m3.ym)), x, base2, 9, INK);
-      x += cols3[0][1];
-      pen.text(money2(m3.income), x + cols3[1][1] - 8, base2, 9, GREEN, { align: "right" });
-      x += cols3[1][1];
-      pen.text(money2(m3.expense), x + cols3[2][1] - 8, base2, 9, RED, { align: "right" });
-      x += cols3[2][1];
-      pen.text(money2(m3.balance), x + cols3[3][1] - 8, base2, 9, m3.balance < 0 ? RED : INK, { bold: true, align: "right" });
-      if (acc && m3.accumulated != null) {
-        x += cols3[3][1];
-        pen.text(money2(m3.accumulated), x + cols3[4][1] - 8, base2, 9, m3.accumulated < 0 ? RED : ACCENT, { bold: true, align: "right" });
-      }
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    }
-    pen.y += 6;
+    const acc = r.months.some((m3) => m3.accumulated != null), R2 = W2 - M - IN, many = r.months.length > 1;
+    const xs = acc ? [R2 - 294, R2 - 196, R2 - 98, R2] : [R2 - 220, R2 - 110, R2];
+    const cols3 = [["Mês", M + IN], ["Receitas", xs[0], true], ["Despesas", xs[1], true], ["Saldo", xs[2], true], ...acc ? [["Acumulado", xs[3], true]] : []];
+    const rows = r.months.map((m3) => ({ name: cap(brMonthYear(m3.ym)), ...m3 }));
+    if (many) rows.push({ name: "Total", income: r.income, expense: r.expense, balance: r.balance, accumulated: null, total: true });
+    rowsPanel(pen, rows.length, 27, (i, y) => {
+      const m3 = rows[i], b = y + 17.5, bold = !!m3.total;
+      pen.text(m3.name, M + IN, b, 10.5, INK, { bold: true });
+      pen.text(money2(m3.income), xs[0], b, 10.5, GREEN, { bold, align: "right" });
+      pen.text(money2(m3.expense), xs[1], b, 10.5, RED, { bold, align: "right" });
+      pen.text(money2(m3.balance), xs[2], b, 10.5, m3.balance < 0 ? RED : INK, { bold: true, align: "right" });
+      if (acc && m3.accumulated != null) pen.text(money2(m3.accumulated), xs[3], b, 10.5, m3.accumulated < 0 ? RED : INK, { bold: true, align: "right" });
+    }, { head: tableHead(pen, cols3) });
   }
   function topTable(pen, list2) {
-    const cols3 = [["Data", 70], ["Descrição", 230], ["Categoria", 120], ["Valor", CW - 420]];
-    tableHeader(pen, cols3, 3);
-    for (const t of list2) {
-      rowBreak(pen, 18, cols3, 3);
-      const base2 = pen.y + 11;
-      let x = M + 6;
-      pen.text(brDate(t.date), x, base2, 8.5, MUTED);
-      x += cols3[0][1];
-      pen.text(t.desc, x, base2, 9, INK, { maxW: cols3[1][1] - 8 });
-      x += cols3[1][1];
-      pen.text(t.category, x, base2, 8.5, MUTED, { maxW: cols3[2][1] - 8 });
-      x += cols3[2][1];
-      pen.text(money2(t.value), x + cols3[3][1] - 8, base2, 9, RED, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
+    const x = [M + IN, M + 222, M + 325, W2 - M - IN];
+    rowsPanel(pen, list2.length, 29, (i, y) => {
+      const t = list2[i], b = y + 18.5;
+      pen.text(t.desc, x[0], b, 10.5, INK, { bold: true, maxW: 200 });
+      pen.text(t.category, x[1], b, 10.5, MUTED, { maxW: 97 });
+      pen.text(brDate(t.date), x[2], b, 10.5, MUTED);
+      pen.text(money2(t.value), x[3], b, 10.5, INK, { bold: true, align: "right" });
+    }, { head: tableHead(pen, [["Descrição", x[0]], ["Categoria", x[1]], ["Data", x[2]], ["Valor", x[3], true]]) });
+  }
+  function pairs(pen, items, h, draw) {
+    const gap = 8, w = (CW - gap) / 2;
+    for (let i = 0; i < items.length; i += 2) {
+      pen.need(h);
+      items.slice(i, i + 2).forEach((it, j) => draw(it, M + j * (w + gap), pen.y, w));
+      pen.y += h + gap;
     }
-    pen.y += 6;
   }
   function accountsAndGoals(pen, r) {
-    const cols3 = [["Conta", 300], ["Saldo atual", CW - 300]];
-    tableHeader(pen, cols3, 1);
-    for (const [name, bal] of r.accounts) {
-      rowBreak(pen, 18, cols3, 1);
-      pen.text(name, M + 6, pen.y + 11, 9, INK, { maxW: 290 });
-      pen.text(money2(bal), W2 - M - 8, pen.y + 11, 9, bal < 0 ? RED : INK, { bold: true, align: "right" });
-      pen.line(M, pen.y + 17, W2 - M, pen.y + 17);
-      pen.y += 18;
-    }
-    pen.y += 8;
+    pairs(pen, r.accounts, 58, ([name, bal], x, y, w) => {
+      pen.rect(x, y, w, 58, WASH.accent, 20);
+      pen.dot("account-balance", x + 13, y + 13, 32, ACCENT, WHITE);
+      pen.text(name, x + 56, y + 23, 10.5, SOFT, { maxW: w - 68 });
+      pen.text(money2(bal), x + 56, y + 42, 15, bal < 0 ? RED : INK, { bold: true, maxW: w - 68 });
+    });
     if (!r.goals.length) {
       note(pen, "Nenhuma meta cadastrada.");
       return;
     }
-    for (const g of r.goals) {
-      pen.need(34);
-      pen.text(g.name, M, pen.y + 11, 9.5, INK, { bold: true, maxW: 260 });
-      pen.text(`${money2(g.saved)} de ${money2(g.target)} · ${pct2(g.percent)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ""), W2 - M, pen.y + 11, 8.5, MUTED, { align: "right", maxW: 260 });
-      pen.rect(M, pen.y + 17, CW, 7, TRACK, 3.5);
-      pen.rect(M, pen.y + 17, Math.max(3, CW * g.percent / 100), 7, ACCENT, 3.5);
-      pen.y += 32;
+    pairs(pen, r.goals, 71, (g, x, y, w) => {
+      pen.rect(x, y, w, 71, WASH.goal, 20);
+      pen.ring(x + 13, y + 13, 45, 5, g.percent, AMBER, hex2(14667704));
+      pen.text(`${g.percent < 100 ? Math.min(99, Math.round(g.percent)) : 100}%`, x + 35.5, y + 39, 9.5, INK, { bold: true, align: "center" });
+      pen.text(g.name, x + 69, y + 22, 10.5, SOFT, { maxW: w - 81 });
+      pen.text(money2(g.saved), x + 69, y + 41, 15, INK, { bold: true, maxW: w - 81 });
+      pen.text(`de ${money2(g.target)}` + (g.deadline ? ` · até ${brDate(g.deadline)}` : ""), x + 69, y + 57, 9.5, SOFT, { maxW: w - 81 });
+    });
+  }
+  function txTables(pen, r, s) {
+    const byMonth = /* @__PURE__ */ new Map();
+    for (const t of r.txs) {
+      const k = ymOf(t.date);
+      if (byMonth.has(k)) byMonth.get(k).push(t);
+      else byMonth.set(k, [t]);
+    }
+    const x = [M + 14, M + 53, M + 196, M + 291, M + 371, W2 - M - 14];
+    for (const [ym, list2] of byMonth) {
+      const balance = r.months.find((m3) => m3.ym === ym)?.balance ?? 0, cols3 = tableHead(pen, [["Data", x[0]], ["Descrição", x[1]], ["Categoria", x[2]], ["Conta ou cartão", x[3]], ["Situação", x[4]], ["Valor", x[5], true]]);
+      const head = { h: 36, draw: (y, more) => {
+        pen.text(cap(brMonthYear(ym)) + (more ? ", continuação" : ""), x[0], y + 13, 11, INK, { bold: true });
+        pen.text(`${count(list2.length)} · saldo de ${money2(balance)}`, x[5], y + 13, 9, MUTED, { align: "right" });
+        cols3.draw(y + 18);
+      } };
+      rowsPanel(pen, list2.length, 16.5, (i, y) => {
+        const t = list2[i], b = y + 11.5, payment = !isFlow(t);
+        const where = isCard(t) ? card(s, t.cardId)?.name ?? "" : account(s, t.accountId)?.name ?? "";
+        const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : isRefund(t) ? "Estorno" : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
+        pen.text(brDate(t.date).slice(0, 5), x[0], b, 9, MUTED);
+        pen.text(t.desc, x[1], b, 9, payment ? MUTED : INK, { bold: !payment, maxW: 138 });
+        pen.text(t.category, x[2], b, 9, MUTED, { maxW: 90 });
+        pen.text(where, x[3], b, 9, MUTED, { maxW: 75 });
+        if (!t.paid && !payment) {
+          pen.font(8.2, true);
+          pen.chip(status, x[4] + pen.measure(status) + 8.2 * 1.6 - 5, b, 8.2, ACCENT, WASH.accent);
+        } else pen.text(status, x[4], b, 9, MUTED, { maxW: 58 });
+        const plus = t.kind === "income" || isRefund(t);
+        pen.text((plus ? "+ " : "− ") + money2(Math.abs(t.value)), x[5], b, 9, payment ? MUTED : plus ? GREEN : INK, { bold: !payment, align: "right" });
+      }, { head });
     }
   }
-  function txTable(pen, r, s) {
-    const cols3 = [["Data", 58], ["Descrição", 150], ["Categoria", 90], ["Conta / cartão", 86], ["Situação", 62], ["Valor", CW - 446]];
-    tableHeader(pen, cols3, 5);
-    r.txs.forEach((t, i) => {
-      rowBreak(pen, 17, cols3, 5);
-      if (i % 2 === 1) pen.rect(M, pen.y, CW, 17, ZEBRA);
-      const base2 = pen.y + 11.5, payment = !isFlow(t);
-      let x = M + 6;
-      const where = isCard(t) ? "Cartão " + (card(s, t.cardId)?.name ?? "") : account(s, t.accountId)?.name ?? "";
-      const status = isGoal(t) ? t.kind === "expense" ? "Meta" : "Da meta" : isTransfer(t) ? "Transf." : isRefund(t) ? "Estorno" : payment ? "Pag. fatura" : isCard(t) ? "Cartão" : t.paid ? t.kind === "income" ? "Recebido" : "Pago" : t.kind === "income" ? "A receber" : "A pagar";
-      pen.text(brDate(t.date), x, base2, 8, MUTED);
-      x += cols3[0][1];
-      pen.text(t.desc, x, base2, 8.5, payment ? MUTED : INK, { maxW: cols3[1][1] - 8 });
-      x += cols3[1][1];
-      pen.text(t.category, x, base2, 8, MUTED, { maxW: cols3[2][1] - 8 });
-      x += cols3[2][1];
-      pen.text(where, x, base2, 8, MUTED, { maxW: cols3[3][1] - 8 });
-      x += cols3[3][1];
-      pen.text(status, x, base2, 8, !t.paid && !payment ? ACCENT : MUTED, { maxW: cols3[4][1] - 6 });
-      x += cols3[4][1];
-      const color = payment ? MUTED : t.kind === "income" || isRefund(t) ? GREEN : RED;
-      pen.text((t.kind === "income" || isRefund(t) ? "+ " : "− ") + money2(Math.abs(t.value)), x + cols3[5][1] - 8, base2, 8.5, color, { bold: !payment, align: "right" });
-      pen.y += 17;
-    });
-    pen.line(M, pen.y, W2 - M, pen.y);
+  function wrapText(s, max, size, bold = false) {
+    const lines = [];
+    for (const para of String(s).split("\n")) {
+      let cur = "";
+      for (const word of para.split(" ")) {
+        const next = cur ? `${cur} ${word}` : word;
+        if (textWidth(next, size, bold) <= max || !cur) cur = next;
+        else {
+          lines.push(cur);
+          cur = word;
+        }
+      }
+      lines.push(cur);
+    }
+    return lines;
+  }
+  function howTo(pen, items) {
+    const all = items.map((t) => wrapText(t, CW - 2 * IN - 12, 9.5)), h = 40 + all.reduce((n3, l) => n3 + l.length * 14, 0);
+    pen.need(h + 8);
     pen.y += 8;
+    pen.rect(M, pen.y, CW, h, WASH.accent, 20);
+    pen.text("Como ler este relatório", M + IN, pen.y + 22, 12, INK, { bold: true });
+    let y = pen.y + 40;
+    for (const lines of all) {
+      pen.text("•", M + IN, y, 9.5, SOFT);
+      for (const l of lines) {
+        pen.text(l, M + IN + 12, y, 9.5, SOFT);
+        y += 14;
+      }
+    }
+    pen.y += h;
   }
   var pdfDate = (d) => `D:${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
   function assemble(pages, info) {
@@ -5430,6 +5595,21 @@ Public License instead of this License.  But first, please read
     const catalog = add(null), pagesId = add(null);
     const f1 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
     const f2 = add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+    const uses = (k) => pages.some((p) => p.includes(k));
+    const a66 = add("<< /Type /ExtGState /ca 0.66 >>"), a12 = add("<< /Type /ExtGState /ca 0.12 >>");
+    const shades = Object.values(GROUND_PDF).filter((g) => uses(`/${g.id} sh`)).map((g) => {
+      const m3 = groundMesh(g, W2, H);
+      return `/${g.id} ${add(`<< ${m3.dict} /Length ${m3.data.length} >>
+stream
+${m3.data}
+endstream`)} 0 R`;
+    });
+    const jpeg = atob(LOGO_JPEG);
+    const logo = add(`<< /Type /XObject /Subtype /Image /Width ${LOGO_SIZE} /Height ${LOGO_SIZE} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>
+stream
+${jpeg}
+endstream`);
+    const res = `<< /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> /ExtGState << /A66 ${a66} 0 R /A12 ${a12} 0 R >> /XObject << /Logo ${logo} 0 R >>${shades.length ? ` /Shading << ${shades.join(" ")} >>` : ""} >>`;
     const kids = [];
     for (const content of pages) {
       const bytes2 = content.length;
@@ -5437,7 +5617,7 @@ Public License instead of this License.  But first, please read
 stream
 ${content}
 endstream`);
-      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W2} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${c} 0 R >>`));
+      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${W2} ${H}] /Resources ${res} /Contents ${c} 0 R >>`));
     }
     objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
     objs[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(" ")}] /Count ${kids.length} >>`;
@@ -5468,10 +5648,10 @@ ${xref}
   }
   function renderPdf(r, s, opt = {}) {
     const o = { includeTransactions: opt.includeTransactions !== false, now: opt.now || /* @__PURE__ */ new Date() };
-    const count = new Pen(0, r, false);
-    layout(count, r, s, o);
-    count.finish();
-    const pen = new Pen(count.pages, r, true);
+    const count2 = new Pen(0, r, false);
+    layout(count2, r, s, o);
+    count2.finish();
+    const pen = new Pen(count2.pages, r, true);
     layout(pen, r, s, o);
     pen.finish();
     const bytes = assemble(pen.out, { title: `Relatório financeiro ${brDate(r.from)} a ${brDate(r.to)}`, producer: `Finan+ web ${opt.appVersion || ""}`.trim(), now: o.now });
@@ -5775,7 +5955,7 @@ ${xref}
     person: (e, id) => e.people.find((p) => p.id === id) ?? null,
     payer: (e) => Shared.person(e, e.payerId),
     /** partes iguais: reaproveita a divisão das parcelas (o resto dos centavos fica com o primeiro) */
-    equalShares: (total, n) => n <= 0 ? [] : Finance.splitInstallments(total, n),
+    equalShares: (total, n3) => n3 <= 0 ? [] : Finance.splitInstallments(total, n3),
     /**
      * Resumo: { people: [{ person, isPayer, owed, paid, remaining, state }], toReceive (o que os outros devem a quem
      * pagou), received, pending, state } — state do participante: NONE | PAID | PARTIAL | PENDING; da despesa:
@@ -5790,8 +5970,8 @@ ${xref}
         const state2 = isPayer || owed === 0 ? "NONE" : remaining === 0 ? "PAID" : paid > 0 ? "PARTIAL" : "PENDING";
         return { person: p, isPayer, owed, paid, remaining, state: state2 };
       });
-      const toReceive = people.reduce((n, x) => n + x.owed, 0);
-      const received = people.reduce((n, x) => n + Math.min(x.paid, x.owed), 0);
+      const toReceive = people.reduce((n3, x) => n3 + x.owed, 0);
+      const received = people.reduce((n3, x) => n3 + Math.min(x.paid, x.owed), 0);
       const pending2 = Math.max(0, toReceive - received);
       const state = toReceive === 0 || pending2 === 0 ? "SETTLED" : received > 0 ? "PARTIAL" : "OPEN";
       return { people, toReceive, received, pending: pending2, state };
@@ -5939,187 +6119,156 @@ ${xref}
   };
 
   // js/sharedpdf.js
-  var W3 = 595;
-  var H2 = 842;
-  var M2 = 40;
-  var CW2 = W3 - 2 * M2;
-  var BOTTOM = H2 - 48;
   var m = (c) => Money.format(c);
+  var R = W2 - M - 15;
+  var L = M + 15;
   var stamp = (d) => `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()} às ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  var TONES2 = ["accent", "card", "inc", "goal"];
   var SharedPen = class extends Pen {
-    constructor(o) {
-      super(0, null, true);
+    constructor(o, total, draw) {
+      super(total, null, draw);
       this.o = o;
     }
     newPage() {
       this.finishPage();
       this.pages++;
       this.ops = [];
-      this.y = M2;
+      const first = this.pages === 1, size = first ? 33 : 18;
+      if (first) this.ground("verde");
+      this.logo(M, 30, size);
+      this.text("Finan+", M + size * 1.28, first ? 52 : 43, first ? 15 : 10.5, INK, { bold: true });
+      this.text("Comprovante de despesa compartilhada", W2 - M, first ? 50 : 43, 10.5, SOFT, { align: "right" });
+      this.y = first ? 78 : 62;
     }
     finishPage() {
       if (this.pages === 0 || !this.ops) return;
-      this.text(`Gerado pelo Finan+${this.o.appVersion ? " web " + this.o.appVersion : ""} em ${stamp(this.o.now)} · página ${this.pages}`, M2, H2 - 24, 8, MUTED);
+      this.text(`Gerado pelo Finan+${this.o.appVersion ? " web " + this.o.appVersion : ""} em ${stamp(this.o.now)}`, M, H - 24, 8.5, MUTED);
+      this.text(`Página ${this.pages} de ${this.total || this.pages}`, W2 - M, H - 24, 8.5, MUTED, { align: "right" });
       this.out.push(this.ops.join("\n"));
       this.ops = null;
     }
-    /** garante [h] pontos livres na página (senão começa outra) */
-    need(h) {
-      if (!this.ops || this.y + h > BOTTOM) this.newPage();
-    }
-    box(top, h, color) {
-      this.rect(M2, top, CW2, h, color, 10);
-    }
-    rule(at) {
-      this.line(M2, at, W3 - M2, at, LINE, 0.8);
-    }
   };
-  function wrapText(s, max, size, bold = false) {
-    const lines = [];
-    for (const para2 of String(s).split("\n")) {
-      let cur = "";
-      for (const word of para2.split(" ")) {
-        const next = cur ? `${cur} ${word}` : word;
-        if (textWidth(next, size, bold) <= max || !cur) cur = next;
-        else {
-          lines.push(cur);
-          cur = word;
-        }
-      }
-      lines.push(cur);
-    }
-    return lines;
+  function heading(p, t, keep) {
+    p.need(34 + keep);
+    p.y += 10;
+    p.text(t, M + 3, p.y + 14, 15.5, INK, { bold: true });
+    p.y += 24;
   }
   function layout2(p, e) {
-    const st2 = Shared.summary(e), payer = Shared.payer(e);
+    const st2 = Shared.summary(e), payer = Shared.payer(e), open = st2.pending > 0;
     p.newPage();
-    p.text("COMPROVANTE DE DESPESA COMPARTILHADA", M2, p.y + 10, 9, ACCENT, { bold: true });
-    p.y += 34;
-    for (const line2 of wrapText(e.name, CW2, 22, true)) {
-      p.text(line2, M2, p.y, 22, INK, { bold: true });
+    p.y += 22;
+    for (const line2 of wrapText(e.name, CW - 6, 23, true)) {
+      p.text(line2, M + 3, p.y, 23, INK, { bold: true, maxW: CW - 6 });
       p.y += 26;
     }
-    p.text(`Data da despesa: ${brDate(e.date)}`, M2, p.y, 11, MUTED);
-    p.y += 22;
-    const top = p.y, col = CW2 / 3;
-    p.box(top, 92, CARD);
-    const stat2 = (i, label, value) => {
-      const x = M2 + 14 + i * col;
-      p.text(label, x, top + 24, 9, MUTED);
-      p.text(value, x, top + 44, 15, INK, { bold: true, maxW: col - 20 });
-    };
-    stat2(0, "Valor total", m(e.total));
-    stat2(1, "Pago por", payer?.name ?? "—");
-    stat2(2, "Divisão", e.split === SPLIT.EQUAL ? `Igual (${e.people.length})` : "Personalizada");
-    p.text(`Recebido: ${m(st2.received)}`, M2 + 14, top + 72, 11, GREEN, { bold: true, maxW: col - 20 });
-    p.text(`Pendente: ${m(st2.pending)}`, M2 + 14 + col, top + 72, 11, st2.pending > 0 ? RED : GREEN, { bold: true, maxW: col - 20 });
-    p.text(`Situação: ${SHARED_STATE[st2.state]}`, M2 + 14 + 2 * col, top + 72, 11, INK, { bold: true, maxW: col - 20 });
-    p.y = top + 92 + 24;
-    p.text("Participantes", M2, p.y, 13, INK, { bold: true });
-    p.y += 16;
-    const cols3 = [M2, M2 + 200, M2 + 290, M2 + 380, W3 - M2];
-    const header2 = () => {
-      p.text("Nome", cols3[0], p.y, 9, MUTED, { bold: true });
-      p.text("Parte", cols3[2] - 8, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Devolveu", cols3[3] - 8, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Falta", cols3[4] - 92, p.y, 9, MUTED, { bold: true, align: "right" });
-      p.text("Situação", cols3[4], p.y, 9, MUTED, { bold: true, align: "right" });
-      p.y += 6;
-      p.rule(p.y);
-      p.y += 14;
-    };
-    header2();
-    for (const ps of st2.people) {
-      if (p.y + 20 > BOTTOM) {
-        p.newPage();
-        header2();
-      }
-      p.text(ps.person.name + (ps.isPayer ? " (pagou)" : ""), cols3[0], p.y, 10.5, INK, { bold: ps.isPayer, maxW: cols3[1] - cols3[0] - 8 });
-      p.text(m(ps.person.share), cols3[2] - 8, p.y, 10.5, INK, { align: "right" });
-      p.text(ps.isPayer ? "—" : m(ps.paid), cols3[3] - 8, p.y, 10.5, GREEN, { align: "right" });
-      p.text(ps.isPayer ? "—" : m(ps.remaining), cols3[4] - 92, p.y, 10.5, ps.remaining > 0 ? RED : INK, { align: "right" });
-      const c = ps.state === "PAID" ? GREEN : ps.state === "PENDING" ? RED : MUTED;
-      p.text(PERSON_STATE[ps.state], cols3[4], p.y, 9.5, c, { bold: true, align: "right" });
-      p.y += 6;
-      p.rule(p.y);
-      p.y += 14;
-    }
-    p.y += 8;
-    const to = payer?.name ?? "quem pagou";
-    const debtors = st2.people.filter((x) => x.remaining > 0);
-    p.need(30 + 16 * Math.max(1, debtors.length));
-    p.text("Quem deve e quanto", M2, p.y, 13, INK, { bold: true });
+    p.y -= 8;
+    p.text(`Data da despesa: ${brDate(e.date)}`, M + 3, p.y, 11, SOFT);
+    p.y += 31;
+    p.text(open ? "Falta receber" : "Total da despesa", M + 3, p.y, 12, INK, { bold: true });
+    p.y += 56;
+    p.giant(m(open ? st2.pending : e.total), M + 2, p.y, CW - 6, INK);
     p.y += 18;
+    p.bar(M + 3, p.y, CW - 6, 7.5, st2.toReceive > 0 ? st2.received * 100 / st2.toReceive : 100, BAR_GREEN, null);
+    p.y += 24;
+    p.text(open ? `Já voltaram ${m(st2.received)} de ${m(st2.toReceive)} · ${SHARED_STATE[st2.state]}` : "Quitada: todo mundo já devolveu a sua parte.", M + 3, p.y, 11, SOFT, { maxW: CW - 6 });
+    p.y += 13;
+    const w = (CW - 16) / 3;
+    [["Valor total", m(e.total)], ["Pago por", payer?.name ?? "—"], ["Divisão", e.split === SPLIT.EQUAL ? `Igual, ${e.people.length} pessoas` : "Personalizada"]].forEach(([l, v], i) => {
+      const x = M + i * (w + 8);
+      p.veil(x, p.y, w, 50, 17);
+      p.text(l, x + 12, p.y + 19, 9.5, SOFT);
+      p.text(v, x + 12, p.y + 37, 13, INK, { bold: true, maxW: w - 24 });
+    });
+    p.y += 54;
+    heading(p, "Participantes", 80);
+    const xs = [L, M + 230, M + 314, M + 398, R];
+    rowsPanel(p, st2.people.length, 27, (i, y) => {
+      const ps = st2.people[i], b = y + 17.5;
+      p.text(ps.person.name, xs[0], b, 10.5, INK, { bold: true, maxW: 140 });
+      p.text(m(ps.person.share), xs[1], b, 10.5, INK, { align: "right" });
+      p.text(ps.isPayer ? "—" : m(ps.paid), xs[2], b, 10.5, ps.paid > 0 && !ps.isPayer ? GREEN : INK, { align: "right" });
+      p.text(ps.isPayer ? "—" : m(ps.remaining), xs[3], b, 10.5, ps.remaining > 0 ? RED : INK, { bold: ps.remaining > 0, align: "right" });
+      const [c, wash] = ps.state === "PAID" ? [GREEN, WASH.inc] : ps.state === "PENDING" ? [RED, WASH.exp] : [ACCENT, WASH.accent];
+      p.chip(PERSON_STATE[ps.state], xs[4], b, 9, c, wash);
+    }, { head: tableHead(p, [["Nome", xs[0]], ["Parte", xs[1], true], ["Devolveu", xs[2], true], ["Falta", xs[3], true], ["Situação", xs[4], true]]) });
+    const to = payer?.name ?? "quem pagou";
+    const debtors = st2.people.map((x, i) => [x, i]).filter(([x]) => x.remaining > 0);
+    heading(p, "Quem deve e quanto", 55);
     if (!debtors.length) {
-      p.text("Ninguém deve nada: a despesa está quitada.", M2, p.y, 10.5, GREEN);
-      p.y += 16;
+      p.rect(M, p.y, CW, 40, WASH.inc, 20);
+      p.text("Ninguém deve nada: a despesa está quitada.", L, p.y + 24, 10.5, GREEN, { bold: true });
+      p.y += 48;
     }
-    for (const d of debtors) {
-      p.need(16);
-      p.text(`${d.person.name} deve ${m(d.remaining)} a ${to}`, M2, p.y, 10.5, INK, { maxW: CW2 });
-      p.y += 16;
-    }
-    p.y += 6;
-    p.need(20);
-    p.text(`Total a receber: ${m(st2.toReceive)}   ·   Recebido: ${m(st2.received)}   ·   Pendente: ${m(st2.pending)}`, M2, p.y, 10.5, INK, { bold: true, maxW: CW2 });
-    p.y += 26;
+    pairs(p, debtors, 55, ([d, i], x, y, bw) => {
+      p.rect(x, y, bw, 55, WASH.exp, 20);
+      p.rect(x + 13, y + 14, 27, 27, WHITE, 13.5);
+      p.text([...d.person.name.trim()][0]?.toUpperCase() || "?", x + 26.5, y + 32, 12, TONE[TONES2[i % TONES2.length]], { bold: true, align: "center" });
+      p.text(`${d.person.name} deve a ${to}`, x + 50, y + 22, 10.5, SOFT, { maxW: bw - 62 });
+      p.text(m(d.remaining), x + 50, y + 41, 15, INK, { bold: true, maxW: bw - 62 });
+    });
     if (e.payments.length) {
-      p.need(40);
-      p.text("Pagamentos registrados", M2, p.y, 13, INK, { bold: true });
-      p.y += 18;
+      heading(p, "Pagamentos registrados", 70);
       const list2 = [...e.payments].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      for (const pay of list2) {
-        p.need(16);
-        p.text(`${brDate(pay.date)}  ·  ${Shared.person(e, pay.personId)?.name ?? "Participante"}`, M2, p.y, 10.5, INK, { maxW: CW2 - 110 });
-        p.text(m(pay.value), W3 - M2, p.y, 10.5, GREEN, { bold: true, align: "right" });
-        p.y += 16;
-      }
-      p.y += 10;
+      rowsPanel(p, list2.length, 25.5, (i, y) => {
+        const pay = list2[i], b = y + 16.5;
+        p.text(Shared.person(e, pay.personId)?.name ?? "Participante", L, b, 10.5, INK, { bold: true, maxW: 185 });
+        p.text(brDate(pay.date), M + 212, b, 10.5, MUTED);
+        p.text(m(pay.value), R, b, 10.5, GREEN, { bold: true, align: "right" });
+      }, { head: tableHead(p, [["Quem", L], ["Data", M + 212], ["Valor", R, true]]) });
     }
     if (String(e.note ?? "").trim()) {
       p.need(40);
-      p.text("Observação", M2, p.y, 13, INK, { bold: true });
-      p.y += 18;
-      for (const line2 of wrapText(e.note, CW2, 10.5)) {
+      p.y += 6;
+      p.text("Observação", M + 3, p.y + 10, 11.5, INK, { bold: true });
+      p.y += 25;
+      for (const line2 of wrapText(e.note, CW - 6, 10.5)) {
         p.need(15);
-        p.text(line2, M2, p.y, 10.5, INK);
+        p.text(line2, M + 3, p.y, 10.5, SOFT);
         p.y += 15;
       }
-      p.y += 10;
+      p.y += 6;
     }
     if (e.receipt) {
-      p.need(16);
-      p.text("Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.", M2, p.y, 9.5, MUTED);
+      p.need(20);
+      p.text("Há uma nota fiscal ou comprovante anexado a esta despesa no Finan+.", M + 3, p.y + 8, 9.5, MUTED);
       p.y += 16;
     }
   }
   function renderSharedPdf(e, opt = {}) {
-    const p = new SharedPen({ now: opt.now || /* @__PURE__ */ new Date(), appVersion: opt.appVersion || "" });
+    const o = { now: opt.now || /* @__PURE__ */ new Date(), appVersion: opt.appVersion || "" };
+    const count2 = new SharedPen(o, 0, false);
+    layout2(count2, e);
+    count2.finishPage();
+    const p = new SharedPen(o, count2.pages, true);
     layout2(p, e);
     p.finishPage();
-    const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${opt.appVersion || ""}`.trim(), now: opt.now || /* @__PURE__ */ new Date() });
+    const bytes = assemble(p.out, { title: `Despesa compartilhada: ${e.name}`, producer: `Finan+ web ${o.appVersion}`.trim(), now: o.now });
     return { bytes, pages: p.pages };
   }
 
   // js/sharedimage.js
-  var W4 = 1080;
-  var PAD = 64;
-  var CARD_PAD = 56;
-  var ROW_H = 132;
-  var CARD_TOP = 300;
-  var FOOTER_H = 340;
-  var BG = "#EEF4FF";
+  var W3 = 1080;
+  var PAD = 56;
+  var IN2 = 40;
+  var ROW_H = 156;
+  var TITLE_H = 71;
+  var CARD_TOP = 794;
+  var BG = "#F1F4FB";
   var INK2 = "#182238";
-  var MUTED2 = "#5B6579";
+  var SOFT2 = "#434C66";
+  var MUTED2 = "#56607A";
   var ACCENT2 = "#3A5FC8";
-  var GREEN2 = "#1B7351";
-  var RED2 = "#B03A4F";
-  var TRACK2 = "#E3E9F5";
-  var LINE2 = "#E6EBF5";
-  var AVATARS = ["#3A5FC8", "#7B61C9", "#1B9E77", "#E07A2F", "#2A9DB5", "#B03A4F"];
+  var GREEN2 = "#125A3E";
+  var BAR = "#1B7351";
+  var RED2 = "#96243A";
+  var TRACK2 = "#DFE5F1";
+  var LINE2 = "rgba(24,34,56,.10)";
+  var WASH2 = { accent: "#DBE5FE", card: "#E6DCFB", inc: "#D6EFE2", goal: "#F9E7CA", exp: "#FBE1E5" };
+  var AVATARS = [[ACCENT2, WASH2.accent], ["#7446D0", WASH2.card], [BAR, WASH2.inc], ["#A44F08", WASH2.goal]];
   var SITE = "finanplus-web.github.io";
-  var FONT = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
-  var imageHeight = (titleLines, people) => CARD_TOP + (570 + titleLines * 70) + people * ROW_H + CARD_PAD + FOOTER_H;
+  var FONT = 'Roboto, Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
+  var imageHeight = (titleLines, people) => CARD_TOP + titleLines * TITLE_H + 83 + people * ROW_H + 218;
   function shareText(e, st2 = Shared.summary(e)) {
     const lines = [`${e.name} — ${Money.format(e.total)} (${brDate(e.date)})`, `Pago por ${Shared.payer(e)?.name ?? "—"}`];
     const debtors = st2.people.filter((x) => x.remaining > 0);
@@ -6127,7 +6276,6 @@ ${xref}
     else for (const d of debtors) lines.push(`• ${d.person.name}: falta ${Money.format(d.remaining)}`);
     return lines.join("\n");
   }
-  var alpha = (hex2, a) => `rgba(${parseInt(hex2.slice(1, 3), 16)},${parseInt(hex2.slice(3, 5), 16)},${parseInt(hex2.slice(5, 7), 16)},${a / 255})`;
   function fit(c, s, max) {
     if (c.measureText(s).width <= max) return s;
     let t = [...s];
@@ -6181,160 +6329,145 @@ ${xref}
     c.restore();
   }
   async function renderSharedImage(e) {
-    const st2 = Shared.summary(e), payer = Shared.payer(e);
+    const st2 = Shared.summary(e), payer = Shared.payer(e), open = st2.pending > 0;
     const img = await loadIcon();
-    const cardW = W4 - 2 * PAD, inner = cardW - 2 * CARD_PAD;
     const canvas = document.createElement("canvas");
     const c0 = canvas.getContext("2d");
-    c0.font = `800 60px ${FONT}`;
+    c0.font = `700 62px ${FONT}`;
+    const x0 = PAD + 8, x1 = W3 - PAD - 8, inner = x1 - x0;
     const title = wrapLines((s) => c0.measureText(s).width, e.name, inner, 2);
     const h = imageHeight(title.length, st2.people.length);
-    canvas.width = W4;
+    canvas.width = W3;
     canvas.height = h;
     const c = canvas.getContext("2d");
-    const text = (s, x, y2, size, weight, color, align = "left") => {
-      c.font = `${weight} ${size}px ${FONT}`;
-      c.fillStyle = color;
-      c.textAlign = align;
-      c.textBaseline = "alphabetic";
-      c.fillText(s, x, y2);
-    };
     const setFont = (size, weight) => {
       c.font = `${weight} ${size}px ${FONT}`;
     };
+    const text = (s, x, y, size, weight, color, align = "left") => {
+      setFont(size, weight);
+      c.fillStyle = color;
+      c.textAlign = align;
+      c.textBaseline = "alphabetic";
+      c.fillText(s, x, y);
+    };
+    const box = (x, y, w, bh, r, color) => {
+      c.fillStyle = color;
+      c.beginPath();
+      c.roundRect(x, y, w, bh, r);
+      c.fill();
+    };
     c.fillStyle = BG;
-    c.fillRect(0, 0, W4, h);
-    const glow = (cx2, cy, r, color, a) => {
-      const g = c.createRadialGradient(cx2, cy, 0, cx2, cy, r);
-      g.addColorStop(0, alpha(color, a));
-      g.addColorStop(1, alpha(color, 0));
+    c.fillRect(0, 0, W3, h);
+    const base2 = c.createLinearGradient(0, 0, 0, 1200);
+    base2.addColorStop(0, "#D0EEDF");
+    base2.addColorStop(1, BG);
+    c.fillStyle = base2;
+    c.fillRect(0, 0, W3, 1200);
+    const glow = (cx, rx, ry, from, to) => {
+      c.save();
+      c.translate(cx, 0);
+      c.scale(rx, ry);
+      const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, from);
+      g.addColorStop(1, to);
       c.fillStyle = g;
-      c.beginPath();
-      c.arc(cx2, cy, r, 0, Math.PI * 2);
-      c.fill();
+      c.fillRect(-1, 0, 2, 1);
+      c.restore();
     };
-    glow(W4 * 0.95, 40, 700, ACCENT2, 90);
-    glow(0, h * 0.35, 620, "#C9BBFF", 110);
-    glow(W4 * 0.9, h * 0.75, 600, "#A9E5CF", 90);
-    glow(W4 * 0.1, h, 560, ACCENT2, 60);
-    const iconSize = 136;
-    drawIcon(c, img, PAD, 78, iconSize);
-    text("Finan+", PAD + iconSize + 32, 150, 64, 800, INK2);
-    text("Despesa compartilhada", PAD + iconSize + 34, 198, 32, 400, MUTED2);
-    const cardH = 570 + title.length * 70 + st2.people.length * ROW_H + CARD_PAD;
-    c.fillStyle = "rgba(38,62,140,.14)";
-    c.beginPath();
-    c.roundRect(PAD, CARD_TOP + 14, cardW, cardH, 56);
-    c.fill();
-    c.fillStyle = "rgba(255,255,255,.96)";
-    c.beginPath();
-    c.roundRect(PAD, CARD_TOP, cardW, cardH, 56);
-    c.fill();
-    c.strokeStyle = "#fff";
-    c.lineWidth = 3;
-    c.stroke();
-    const x0 = PAD + CARD_PAD, x1 = PAD + cardW - CARD_PAD;
-    let y = CARD_TOP + CARD_PAD + 20;
-    for (const line2 of title) {
-      y += 52;
-      text(line2, x0, y, 60, 800, INK2);
-      y += 18;
-    }
-    y += 44;
-    setFont(32, 400);
-    text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? "—"} · ${e.split === SPLIT.EQUAL ? "dividida igualmente" : "valor de cada um"}`, inner), x0, y, 32, 400, MUTED2);
-    y += 40;
-    y += 34;
-    c.letterSpacing = "1.7px";
-    text("TOTAL", x0, y, 28, 700, MUTED2);
+    glow(W3, 1080, 1150, "rgba(196,221,255,1)", "rgba(196,221,255,0)");
+    glow(0, 1250, 1120, "rgba(180,230,203,1)", "rgba(180,230,203,0)");
+    drawIcon(c, img, PAD, 64, 100);
+    text("Finan+", PAD + 126, 113, 44, 700, INK2);
+    text("Despesa compartilhada", PAD + 126, 150, 30, 400, SOFT2);
+    title.forEach((line2, i) => text(line2, x0, 273 + i * TITLE_H, 62, 700, INK2));
+    const d = (title.length - 1) * TITLE_H;
+    setFont(31, 400);
+    text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? "—"} · ${e.split === SPLIT.EQUAL ? "dividida igualmente" : "valor de cada um"}`, inner), x0, 323 + d, 31, 400, SOFT2);
+    text(open ? "Falta receber" : "Total da despesa", x0, 401 + d, 36, 500, INK2);
+    const value = Money.format(open ? st2.pending : e.total);
+    setFont(156, 700);
+    c.letterSpacing = "-5.4px";
+    const big2 = Math.min(156, 156 * inner / c.measureText(value).width);
+    c.letterSpacing = `${-0.035 * big2}px`;
+    text(value, x0 - 4, 552 + d, big2, 700, INK2);
     c.letterSpacing = "0px";
-    y += 92;
-    text(Money.format(e.total), x0, y, 92, 800, ACCENT2);
-    y += 40;
-    const colW = inner / 3;
-    const stat2 = (i, label, value, color, size = 40) => {
-      const x = x0 + i * colW;
-      text(label, x, y + 30, 28, 400, MUTED2);
+    const share = st2.toReceive > 0 ? Math.min(1, st2.received / st2.toReceive) : 1;
+    box(x0, 603 + d, inner, 20, 10, "rgba(24,34,56,.12)");
+    if (share > 0) box(x0, 603 + d, Math.max(20, inner * share), 20, 10, BAR);
+    text(open ? `Já voltaram ${Money.format(st2.received)} de ${Money.format(st2.toReceive)}` : "Todo mundo já devolveu a sua parte.", x0, 665 + d, 31, 400, SOFT2);
+    const bw = (W3 - 2 * PAD - 40) / 3;
+    [
+      open ? ["Total", Money.format(e.total)] : ["Recebido", Money.format(st2.received)],
+      open ? ["Recebido", Money.format(st2.received)] : ["Pendente", Money.format(st2.pending)],
+      ["Situação", SHARED_STATE[st2.state]]
+    ].forEach(([l, v], i) => {
+      const x = PAD + i * (bw + 20);
+      box(x, 698 + d, bw, 140, 40, "rgba(255,255,255,.66)");
+      text(l, x + 30, 751 + d, 29, 400, SOFT2);
+      setFont(42, 700);
+      const size = Math.max(26, Math.min(42, 42 * (bw - 60) / c.measureText(v).width));
       setFont(size, 700);
-      text(fit(c, value, colW - 8), x, y + 82, size, 700, color);
-    };
-    const stateColor = st2.state === "SETTLED" ? GREEN2 : st2.state === "PARTIAL" ? ACCENT2 : RED2;
-    stat2(0, "Recebido", Money.format(st2.received), GREEN2);
-    stat2(1, "Pendente", Money.format(st2.pending), st2.pending > 0 ? RED2 : GREEN2);
-    stat2(2, "Situação", { OPEN: "Pendente", PARTIAL: "Parcialmente paga", SETTLED: "Quitada" }[st2.state], stateColor, 32);
-    y += 110;
-    c.fillStyle = TRACK2;
-    c.beginPath();
-    c.roundRect(x0, y, x1 - x0, 18, 9);
-    c.fill();
-    if (st2.toReceive > 0 && st2.received > 0) {
-      const f2 = Math.min(1, Math.max(0, st2.received / st2.toReceive));
-      c.fillStyle = GREEN2;
-      c.beginPath();
-      c.roundRect(x0, y, (x1 - x0) * f2, 18, 9);
-      c.fill();
-    }
-    y += 18 + 46;
-    c.strokeStyle = LINE2;
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(x0, y);
-    c.lineTo(x1, y);
-    c.stroke();
-    y += 70;
-    text("Quem deve e quanto", x0, y - 16, 40, 800, INK2);
-    st2.people.forEach((ps, i) => {
-      row(c, ps, i, x0, x1, y, st2.toReceive, i === st2.people.length - 1, text, setFont);
-      y += ROW_H;
+      text(fit(c, v, bw - 44), x + 30, 804 + d, size, 700, INK2);
     });
-    const cx = W4 / 2, small = 72, iconTop = CARD_TOP + cardH + 60;
-    drawIcon(c, img, cx - small / 2, iconTop, small);
-    text("Feito com Finan+", cx, iconTop + small + 50, 34, 800, INK2, "center");
-    text("Finanças pessoais livres e privadas", cx, iconTop + small + 90, 26, 400, MUTED2, "center");
-    text(SITE, cx, iconTop + small + 142, 28, 700, ACCENT2, "center");
+    const top = CARD_TOP + title.length * TITLE_H, cardH = 83 + st2.people.length * ROW_H;
+    box(PAD, top, W3 - 2 * PAD, cardH, 56, "#fff");
+    text(open ? "Quem deve e quanto" : "Quem participou", PAD + IN2, top + 65, 38, 700, INK2);
+    st2.people.forEach((ps, i) => row({ c, text, box, setFont }, ps, i, PAD + IN2, W3 - PAD - IN2, top + 73 + i * ROW_H, st2, open));
+    const f2 = top + cardH + 86;
+    drawIcon(c, img, x0, f2, 76);
+    text("Feito com Finan+", x0 + 98, f2 + 31, 32, 700, INK2);
+    text("Finanças pessoais livres e privadas", x0 + 98, f2 + 65, 27, 400, MUTED2);
+    text(SITE, x1, f2 + 48, 29, 500, ACCENT2, "right");
     return canvas;
   }
-  function row(c, ps, i, x0, x1, top, toReceive, last, text, setFont) {
-    const cy = top + ROW_H / 2, nameX = x0 + 104;
-    const color = AVATARS[i % AVATARS.length];
-    c.fillStyle = alpha(color, 40);
-    c.beginPath();
-    c.arc(x0 + 40, cy, 40, 0, Math.PI * 2);
-    c.fill();
-    const initial = [...ps.person.name.trim()][0]?.toUpperCase() || "?";
-    setFont(36, 800);
-    c.fillStyle = color;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(initial, x0 + 40, cy + 2);
-    const [label, fg] = { NONE: ["Pagou", ACCENT2], PAID: ["Quitado", GREEN2], PARTIAL: ["Pagou parte", ACCENT2], PENDING: ["Pendente", RED2] }[ps.state];
-    setFont(26, 700);
-    const pw = c.measureText(label).width + 44;
-    c.fillStyle = alpha(fg, 30);
-    c.beginPath();
-    c.roundRect(x1 - pw, cy - 52, pw, 44, 22);
-    c.fill();
-    c.fillStyle = fg;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(label, x1 - pw / 2, cy - 29);
-    const amount = ps.isPayer ? `recebe ${Money.format(toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
-    text(amount, x1, cy + 36, 32, 700, !ps.isPayer && ps.remaining > 0 ? RED2 : INK2, "right");
-    setFont(32, 700);
-    const amountW = c.measureText(amount).width;
-    setFont(36, 700);
-    text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 10, 36, 700, INK2);
-    const sub = ps.isPayer ? `Pagou a despesa · parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · devolveu ${Money.format(ps.paid)}`;
-    setFont(28, 400);
-    text(fit(c, sub, x1 - amountW - 28 - nameX), nameX, cy + 34, 28, 400, MUTED2);
-    if (!last) {
+  function row({ c, text, box, setFont }, ps, i, x0, x1, top, st2, open) {
+    const cx = x0 + 52, cy = top + ROW_H / 2, nameX = x0 + 130;
+    if (i) {
       c.strokeStyle = LINE2;
       c.lineWidth = 2;
       c.beginPath();
-      c.moveTo(nameX, top + ROW_H - 1);
-      c.lineTo(x1, top + ROW_H - 1);
+      c.moveTo(x0, top);
+      c.lineTo(x1, top);
       c.stroke();
     }
+    const [fg, wash] = AVATARS[i % AVATARS.length];
+    c.fillStyle = wash;
+    c.beginPath();
+    c.arc(cx, cy, 38, 0, Math.PI * 2);
+    c.fill();
+    if (!ps.isPayer) {
+      const part = ps.owed > 0 ? Math.min(1, ps.paid / ps.owed) : 1;
+      c.lineWidth = 8;
+      c.lineCap = "round";
+      c.strokeStyle = TRACK2;
+      c.beginPath();
+      c.arc(cx, cy, 48, 0, Math.PI * 2);
+      c.stroke();
+      if (part > 0) {
+        c.strokeStyle = BAR;
+        c.beginPath();
+        c.arc(cx, cy, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part);
+        c.stroke();
+      }
+      c.lineCap = "butt";
+    }
+    text([...ps.person.name.trim()][0]?.toUpperCase() || "?", cx, cy + 13, 36, 700, fg, "center");
+    const [label, color, pill] = { NONE: ["Pagou", ACCENT2, WASH2.accent], PAID: ["Quitado", GREEN2, WASH2.inc], PARTIAL: ["Pagou parte", ACCENT2, WASH2.accent], PENDING: ["Pendente", RED2, WASH2.exp] }[ps.state];
+    setFont(27, 500);
+    const pw = c.measureText(label).width + 44;
+    box(x1 - pw, cy - 47, pw, 48, 24, pill);
+    text(label, x1 - pw / 2, cy - 14, 27, 500, color, "center");
+    const amount = ps.isPayer ? `${open ? "recebe" : "recebeu"} ${Money.format(st2.toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
+    text(amount, x1, cy + 40, 34, 700, ps.remaining > 0 ? RED2 : INK2, "right");
+    const amountW = c.measureText(amount).width;
+    setFont(40, 700);
+    text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 8, 40, 700, INK2);
+    const room = x1 - amountW - 24 - nameX, back = `devolveu ${Money.format(ps.paid)}`;
+    let sub = ps.isPayer ? `Parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · ${back}`;
+    setFont(29, 400);
+    if (!ps.isPayer && c.measureText(sub).width * 23 / 29 > room) sub = back;
+    const size = Math.min(29, 29 * room / c.measureText(sub).width);
+    text(sub, nameX, cy + 35, size, 400, MUTED2);
   }
   async function sharedImageBlob(e) {
     const canvas = await renderSharedImage(e);
@@ -6391,7 +6524,7 @@ ${xref}
       <button type="button" class="chip${LF.from || LF.to || LF.person ? " on" : ""}" id="shMore" aria-expanded="${LF.more}" aria-controls="shMoreBox">${icon("tune", 16)} ${LF.more ? "Menos filtros" : "Período e pessoa"}</button></div>
     <div id="shMoreBox"${LF.more ? "" : " hidden"}>
       <div class="row2">${field("De", input("shFrom", LF.from, { type: "date" }))}${field("Até", input("shTo", LF.to, { type: "date" }))}</div>
-      ${field("Participante", select("shPerson", [["", "Todos"], ...Shared.peopleNames(all).map((n) => [n, n])], LF.person))}</div>` : "";
+      ${field("Participante", select("shPerson", [["", "Todos"], ...Shared.peopleNames(all).map((n3) => [n3, n3])], LF.person))}</div>` : "";
     return `${giant("A receber", money(pending2), { support: `${money(received)} já recebidos` })}
     ${btn("Nova despesa compartilhada", { act: "sh-new", cls: "primary wide", icon: "add", iconSize: 18 })}
     ${filters}<div id="shList" class="list sharedList" aria-live="polite">${listRows()}</div>`;
@@ -6500,9 +6633,9 @@ ${xref}
           el.textContent = eq.length ? money(eq[i]) : "";
         });
       } else if (t != null && t > 0) {
-        const sum4 = st2.rows.reduce((n, r) => {
+        const sum4 = st2.rows.reduce((n3, r) => {
           const v = Money.parse(r.share);
-          return n + (v != null && v >= 0 ? v : 0);
+          return n3 + (v != null && v >= 0 ? v : 0);
         }, 0), diff = t - sum4;
         hint.textContent = diff === 0 ? "As partes somam o total." : diff > 0 ? `Soma ${money(sum4)} · faltam ${money(diff)}` : `Soma ${money(sum4)} · passou ${money(-diff)}`;
         hint.classList.add(diff === 0 ? "green" : "red");
@@ -6838,7 +6971,7 @@ ${xref}
           parcels: sorted,
           next: pending2[0] ?? null,
           pendingCount,
-          pendingTotal: pending2.reduce((n, t) => n + t.value, 0),
+          pendingTotal: pending2.reduce((n3, t) => n3 + t.value, 0),
           paidCount: sorted.filter((t) => t.paid).length,
           totalCount: Math.max(sorted.length, ...sorted.map((t) => t.parcelTotal)),
           done: pendingCount === 0
@@ -6850,13 +6983,13 @@ ${xref}
     summary(s, hide) {
       const open = Debts.list(s).filter((d) => !d.done);
       if (!open.length) return null;
-      const n = Words.count(open.length, "dívida", "dívidas");
+      const n3 = Words.count(open.length, "dívida", "dívidas");
       let next = null;
       for (const d of open) if (d.next && (!next || d.next.date < next.date)) next = d.next;
-      if (!next) return n;
+      if (!next) return n3;
       const v = hide ? "R$ ••••" : Money.format(next.value);
       const dm5 = `${next.date.slice(8, 10)}/${next.date.slice(5, 7)}`;
-      return open.length === 1 ? `${n} · parcela de ${v} em ${dm5}` : `${n} · próxima parcela de ${v} em ${dm5}`;
+      return open.length === 1 ? `${n3} · parcela de ${v} em ${dm5}` : `${n3} · próxima parcela de ${v} em ${dm5}`;
     }
   };
 
@@ -6957,7 +7090,7 @@ ${xref}
      * "Usadas recentemente": até [n] categorias do tipo, da usada mais recentemente para a menos (data do lançamento;
      * empate: o gravado depois). Só as que ainda existem em [available]. Reservas para meta e pagamentos de fatura não contam.
      */
-    recentCategories(txs, kind, available, n = 4) {
+    recentCategories(txs, kind, available, n3 = 4) {
       const ok2 = /* @__PURE__ */ new Map();
       for (const c of available) ok2.set(Text.fold(c), c);
       const out = [];
@@ -6965,7 +7098,7 @@ ${xref}
       for (const [t] of list2) {
         const c = ok2.get(Text.fold(t.category));
         if (c != null && !out.includes(c)) out.push(c);
-        if (out.length >= n) break;
+        if (out.length >= n3) break;
       }
       return out;
     },
@@ -6973,7 +7106,7 @@ ${xref}
      * Sugestões de descrição: as mais usadas do tipo (empate: a mais recente), sem repetir. Descrição igual à
      * categoria não entra (é o que o app grava quando a descrição fica em branco).
      */
-    descriptionSuggestions(txs, kind, n = 8) {
+    descriptionSuggestions(txs, kind, n3 = 8) {
       const groups = /* @__PURE__ */ new Map();
       txs.forEach((t, i) => {
         if (t.kind !== kind || !isFlow(t) || isRefund(t) || isBlank2(t.desc) || t.desc.trim() === String(t.category).trim()) return;
@@ -6986,7 +7119,7 @@ ${xref}
         let last = g[0];
         for (const x of g) if (cmp4(x[0].date, last[0].date) > 0 || x[0].date === last[0].date && x[1] > last[1]) last = x;
         return { desc: last[0].desc.trim(), count: g.length, date: last[0].date, index: last[1] };
-      }).sort((a, b) => b.count - a.count || cmp4(b.date, a.date) || b.index - a.index).slice(0, n).map((x) => x.desc);
+      }).sort((a, b) => b.count - a.count || cmp4(b.date, a.date) || b.index - a.index).slice(0, n3).map((x) => x.desc);
     }
   };
 
@@ -7023,7 +7156,7 @@ ${xref}
       if (!bills.length) return null;
       const eff = (d) => d < today2 ? today2 : d;
       const day = bills.map((b) => eff(b.date)).reduce((a, b) => b < a ? b : a);
-      const c = bills.filter((b) => eff(b.date) <= day).reduce((n, b) => n + b.amount, 0);
+      const c = bills.filter((b) => eff(b.date) <= day).reduce((n3, b) => n3 + b.amount, 0);
       const balance = Finance.currentBalance(s);
       if (balance >= c) return null;
       let best = null;
@@ -7061,7 +7194,7 @@ ${xref}
     /** faixa da barra de uso do limite */
     BAND: { NORMAL: "NORMAL", ALERT: "ALERT", CRITICAL: "CRITICAL" },
     /** singular ou plural (pt-BR: só 1 é singular) */
-    plural: (n, one2, many) => n === 1 ? one2 : many,
+    plural: (n3, one2, many) => n3 === 1 ? one2 : many,
     /** % do limite usado, arredondado para baixo (0 quando o limite é zero) */
     pct: (used, limit) => limit <= 0 ? 0 : Math.min(Math.trunc(Math.max(used, 0) * 100 / limit), 2147483647),
     /** até 69%: primária; 70% a 89%: alerta; 90% ou mais: alerta com ícone e negrito */
@@ -7093,12 +7226,12 @@ ${xref}
     cards: (s, today2) => s.cards.map((c) => MoneyView.cardRow(s, c, today2)).sort((a, b) => !a.invoice - !b.invoice || cmp6(a.invoice?.due ?? "", b.invoice?.due ?? "") || cmp6(a.card.name.toLowerCase(), b.card.name.toLowerCase())),
     /** { inAccounts, inGoals, openInvoices } */
     overview: (s, today2) => ({
-      inAccounts: s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0),
-      inGoals: s.goals.reduce((n, g) => n + g.saved, 0),
-      openInvoices: MoneyView.cards(s, today2).reduce((n, r) => n + r.open, 0)
+      inAccounts: s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
+      inGoals: s.goals.reduce((n3, g) => n3 + g.saved, 0),
+      openInvoices: MoneyView.cards(s, today2).reduce((n3, r) => n3 + r.open, 0)
     }),
     /** quanto saiu desta conta para metas e ainda não voltou (lançamentos de reserva da conta) */
-    reservedFrom: (s, account2) => Math.max(0, s.txs.filter((t) => isGoal(t) && t.accountId === account2.id).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0)),
+    reservedFrom: (s, account2) => Math.max(0, s.txs.filter((t) => isGoal(t) && t.accountId === account2.id).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0)),
     /** sufixo do vencimento quando faltam 15 dias ou menos: "· daqui a 12 dias", "· amanhã", "· vence hoje", "· vencida" */
     dueSuffix(days) {
       if (days == null || days > 15) return null;
@@ -7110,7 +7243,7 @@ ${xref}
     /** resumo de Metas: "Notebook · R$ 100,00 guardado" ou "2 metas · R$ X guardados" */
     goalsSummary(goals, hide) {
       if (!goals.length) return null;
-      const total = hide ? HIDDEN : Money.format(goals.reduce((n, g) => n + g.saved, 0));
+      const total = hide ? HIDDEN : Money.format(goals.reduce((n3, g) => n3 + g.saved, 0));
       return goals.length === 1 ? `${goals[0].name} · ${total} guardado` : `${goals.length} metas · ${total} guardados`;
     },
     /** resumo de Limites: "3 limites · 1 perto do teto" (perto do teto = 80% ou mais). [limits]/[usage]: Map categoria → centavos */
@@ -7122,12 +7255,12 @@ ${xref}
     },
     /** cabeçalho recolhido de Contas: "Contas · R$ 266,88" (+ "· 2 contas" com mais de uma) */
     accountsCollapsed(s, hide) {
-      const total = hide ? HIDDEN : Money.format(s.accounts.reduce((n, a) => n + Finance.accountBalance(s, a), 0));
+      const total = hide ? HIDDEN : Money.format(s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0));
       return `Contas · ${total}` + (s.accounts.length > 1 ? ` · ${s.accounts.length} contas` : "");
     },
     /** cabeçalho recolhido de Cartões: "Cartões · 3 · R$ 979,39 em faturas" */
     cardsCollapsed(s, today2, hide) {
-      const total = hide ? HIDDEN : Money.format(MoneyView.cards(s, today2).reduce((n, r) => n + r.open, 0));
+      const total = hide ? HIDDEN : Money.format(MoneyView.cards(s, today2).reduce((n3, r) => n3 + r.open, 0));
       return `Cartões · ${s.cards.length} · ${total} em faturas`;
     },
     /** linha de alerta: "Sofisa 6333 · vence 15/11 · 98% do limite" (só as partes que se aplicam) */
@@ -7157,14 +7290,14 @@ ${xref}
     },
     /** linha de apoio de "Falta receber": "Próximo: R$ X em dd/MM", "Tudo recebido este mês" ou "Nada a receber este mês" */
     receiveNote(s, today2, hide = false) {
-      const n = HomeAdvice.nextIncome(s, today2);
-      if (n) return `Próximo: ${hide ? HIDDEN2 : Money.format(n.amount)} em ${dm2(n.date < today2 ? today2 : n.date)}`;
+      const n3 = HomeAdvice.nextIncome(s, today2);
+      if (n3) return `Próximo: ${hide ? HIDDEN2 : Money.format(n3.amount)} em ${dm2(n3.date < today2 ? today2 : n3.date)}`;
       return Finance.monthFlow(s, ymOf(today2)).income > 0 ? "Tudo recebido este mês" : "Nada a receber este mês";
     },
     /** linha de apoio de "Falta pagar": "2 contas até 30/11" ou "Tudo pago neste mês" */
     payNote(s, today2) {
-      const ym = ymOf(today2), n = HomeAdvice.monthBills(s, ym, today2).length;
-      return n ? `${Words.count(n, "conta", "contas")} até ${dm2(ymLast(ym))}` : "Tudo pago neste mês";
+      const ym = ymOf(today2), n3 = HomeAdvice.monthBills(s, ym, today2).length;
+      return n3 ? `${Words.count(n3, "conta", "contas")} até ${dm2(ymLast(ym))}` : "Tudo pago neste mês";
     },
     /**
      * Partes do aviso de risco (o texto do HomeAdvice.risk com os valores marcados): [{ text, tone }] com tone
@@ -7209,7 +7342,7 @@ ${xref}
     /** resumo do card "Metas": "1 meta · R$ 100,00 guardados"; sem metas: null */
     goalsSummary(goals, hide = false) {
       if (!goals.length) return null;
-      const total = hide ? HIDDEN2 : Money.format(goals.reduce((n, g) => n + g.saved, 0));
+      const total = hide ? HIDDEN2 : Money.format(goals.reduce((n3, g) => n3 + g.saved, 0));
       return `${Words.count(goals.length, "meta", "metas")} · ${total} guardados`;
     },
     /** resumo do card "Limites mensais": "2 limites · 1 perto do teto"; sem limites: "Nenhum limite ainda" */
@@ -7248,7 +7381,7 @@ ${xref}
       return out;
     },
     /** "Despesas · 8" / "Receitas · 4" */
-    catsTab: (kind, n) => `${kind === "income" ? "Receitas" : "Despesas"} · ${n}`
+    catsTab: (kind, n3) => `${kind === "income" ? "Receitas" : "Despesas"} · ${n3}`
   };
 
   // js/txscreen.js
@@ -7456,7 +7589,7 @@ ${xref}
         value: TxForm.displayCategory(st2.category),
         options: all.map((c) => ({ value: c, label: Words.ordinal(c), icon: catIcon(c) })),
         footer: { label: "Gerenciar categorias", icon: "sell", value: "\0manage" },
-        create: { label: (n) => `Criar categoria “${n}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
+        create: { label: (n3) => `Criar categoria “${n3}”`, newLabel: "Nova categoria", newSub: "Crie aqui, sem perder o que você já preencheu", placeholder: "Nome da nova categoria" }
       });
       if (typeof v === "string" && v.startsWith(CREATE_PREFIX)) {
         const o2 = Ops.addCategory(ctx.state, st2.kind, v.slice(CREATE_PREFIX.length));
@@ -7525,8 +7658,8 @@ ${xref}
     const fitNote = () => {
       noteEl.style.height = "auto";
       noteEl.style.height = `${Math.min(noteEl.scrollHeight + 2, 240)}px`;
-      const n = [...noteEl.value].length;
-      noteCount.textContent = n >= NOTE_MAX * 0.8 ? `${n} de ${NOTE_MAX} caracteres` : "";
+      const n3 = [...noteEl.value].length;
+      noteCount.textContent = n3 >= NOTE_MAX * 0.8 ? `${n3} de ${NOTE_MAX} caracteres` : "";
     };
     noteEl.oninput = () => {
       st2.note = noteEl.value;
@@ -8174,15 +8307,15 @@ ${xref}
   async function restoreBackup() {
     const file = await pickFile("application/json,.json");
     if (!file) return;
-    let n;
+    let n3;
     try {
-      n = await readBackupFile(file);
-      if (!n) return;
+      n3 = await readBackupFile(file);
+      if (!n3) return;
     } catch (e) {
       return notice("Não foi possível restaurar", "Arquivo de backup inválido ou danificado. Nada foi alterado." + (e instanceof BackupError ? `
 (${e.message})` : ""));
     }
-    const st2 = n.state, bad = n.droppedTotal;
+    const st2 = n3.state, bad = n3.droppedTotal;
     const ok2 = await ask("Revisar restauração", `Backup com ${st2.txs.length} lançamentos, ${st2.accounts.length} contas, ${st2.cards.length} cartões e ${st2.goals.length} metas.` + (bad > 0 ? `
 ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos serão ignorados.`}` : "") + "\nSubstituir os dados atuais? O PIN deste aparelho é mantido.", { ok: "Substituir", danger: true });
     if (!ok2 || ctx.locked) return;
@@ -8244,9 +8377,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     });
   }
   async function renameCategory(kind, cat) {
-    const n = await promptDlg("Renomear categoria", `Lançamentos, recorrências e limites de “${cat}” passam a usar o novo nome.`, { label: "Novo nome", value: cat, max: 40 });
-    if (n == null) return;
-    const o = Ops.renameCategory(ctx.state, kind, cat, n);
+    const n3 = await promptDlg("Renomear categoria", `Lançamentos, recorrências e limites de “${cat}” passam a usar o novo nome.`, { label: "Novo nome", value: cat, max: 40 });
+    if (n3 == null) return;
+    const o = Ops.renameCategory(ctx.state, kind, cat, n3);
     if (!o.ok) return notice(o.title, o.message);
     ctx.replace(o.state);
   }
@@ -8349,13 +8482,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var st = null;
   var fresh = () => ({ inc: "", exp: "", adjust: null, save: { per: "200,00", months: 12 }, buy: { what: "", price: "", have: "", per: "" }, income: { pct: "-15" }, debt: { sel: null, pay: {} } });
   var m2 = (c) => hidden() ? "R$ ••••" : Money.format(c);
-  var plural2 = (n, one2, many) => n === 1 ? `1 ${one2}` : `${n} ${many}`;
+  var plural2 = (n3, one2, many) => n3 === 1 ? `1 ${one2}` : `${n3} ${many}`;
   var line = (l, v, cls = "") => `<div class="simLine"><span>${esc(l)}</span><b class="${cls}">${esc(v)}</b></div>`;
   var big = (label, value, sentence, cls = "") => giant(label, value, { cls: cls === "accent" || cls === "muted" ? "" : cls, support: sentence ? esc(sentence) : "" });
   var result = (value, sentence, cls = "") => big("Resultado", value, sentence, cls);
   var whyText = (t) => `<p class="simWhy">${esc(t)}</p>`;
   var msg = (t) => `<p class="muted">${esc(t)}</p>`;
-  var TONE = { save: "inc", buy: "accent", income: "goal", debt: "exp" };
+  var TONE2 = { save: "inc", buy: "accent", income: "goal", debt: "exp" };
   var GROUND = { save: "green", buy: "card", income: "red", debt: "green" };
   var safe = `<div class="simSafe">${icon("shield", 16)}<span>Simulação: seus dados não mudam</span></div>`;
   function base() {
@@ -8423,7 +8556,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var adjustOpen = () => st.adjust ?? Simulator.base(ctx.state, ctx.today).months === 0;
   function baseCard() {
     const { auto, base: b } = base();
-    const mo = (n) => n === 1 ? "mês" : "meses";
+    const mo = (n3) => n3 === 1 ? "mês" : "meses";
     return `${giant("Sobra por mês", m2(b.left), { cls: b.left < 0 ? "negative" : "", support: esc(auto.months > 1 ? `Sua base: média dos últimos ${auto.months} meses` : auto.months === 1 ? "Sua base: média do último mês" : "Sua base") })}
     ${auto.months === 0 && b.income === 0 && b.expense === 0 ? '<p class="muted small">Ainda não há meses completos com valores realizados. Informe abaixo quanto entra e sai num mês típico.</p>' : ""}
     ${statGrid([stat("arrow-upward", "inc", "Entra", m2(b.income)), stat("arrow-downward", "exp", "Sai", m2(b.expense))])}
@@ -8440,7 +8573,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${open ? `<div class="row2 panel pad">${field("Entra por mês", input("inc", st.inc, { inputmode: "decimal", placeholder: Money.input(auto.income), max: 20 }))}${field("Sai por mês", input("exp", st.exp, { inputmode: "decimal", placeholder: Money.input(auto.expense), max: 20 }))}</div>
       <small class="muted">Vazio = usa a média. Vale só para esta simulação.</small>` : ""}
     <h4 class="groupTitle">Escolha uma pergunta</h4>
-    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE[k]}">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>`;
+    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE2[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE2[k]}">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>`;
   }
   function formFor(scen) {
     if (scen === "save") return field("Guardar por mês (R$)", moneyInput("per", st.save.per)) + stepper("months", "Por quantos meses", st.save.months, 1, 600, (v) => v === 1 ? "1 mês" : `${v} meses`);
@@ -8461,14 +8594,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const out = inner.querySelector("#simOut"), goal = inner.querySelector("#simGoal");
     const { base: b } = base();
     let html = "", canGoal = false;
-    let over2 = false;
+    let over = false;
     if (scen === "save") {
-      const v = posMoney(st.save.per), n = st.save.months;
+      const v = posMoney(st.save.per), n3 = st.save.months;
       if (v == null) html = msg("Informe quanto guardar por mês.");
       else {
-        const r = Simulator.save(b, v, n);
-        over2 = r.overLeft;
-        html = big(`Em ${plural2(n, "mês", "meses")} você juntaria`, m2(r.total)) + '<div class="simLines">' + [6, 12, 24].filter((k) => k !== n).map((k) => line(`Em ${k} meses`, m2(v * k))).join("") + line("Sobra por mês guardando", m2(r.newLeft), r.newLeft < 0 ? "red" : "") + "</div>" + (r.overLeft ? `<div class="simAlert" role="note">${icon("warning", 20)}<p>${esc((b.left < 0 ? "Hoje já sai mais do que entra. " : "Esse valor é maior do que sobra por mês. ") + `Para guardar ${m2(v)}, seria preciso reduzir ${m2(v - b.left)} nas saídas do mês.`)}</p></div>` : "") + whyText("Não considera rendimento do dinheiro guardado.");
+        const r = Simulator.save(b, v, n3);
+        over = r.overLeft;
+        html = big(`Em ${plural2(n3, "mês", "meses")} você juntaria`, m2(r.total)) + '<div class="simLines">' + [6, 12, 24].filter((k) => k !== n3).map((k) => line(`Em ${k} meses`, m2(v * k))).join("") + line("Sobra por mês guardando", m2(r.newLeft), r.newLeft < 0 ? "red" : "") + "</div>" + (r.overLeft ? `<div class="simAlert" role="note">${icon("warning", 20)}<p>${esc((b.left < 0 ? "Hoje já sai mais do que entra. " : "Esse valor é maior do que sobra por mês. ") + `Para guardar ${m2(v)}, seria preciso reduzir ${m2(v - b.left)} nas saídas do mês.`)}</p></div>` : "") + whyText("Não considera rendimento do dinheiro guardado.");
       }
       canGoal = v != null;
     } else if (scen === "buy") {
@@ -8510,7 +8643,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     }
     out.innerHTML = html;
-    goal.innerHTML = !canGoal ? "" : over2 ? btn("Testar outro valor", { cls: "primary wide" }).replace("<button ", '<button data-sim="retry" ') + btn("Transformar em meta mesmo assim", { cls: "link wide" }).replace("<button ", '<button data-sim="goal" ') : btn("Transformar em meta", { cls: "primary wide", icon: "flag" }).replace("<button ", '<button data-sim="goal" ');
+    goal.innerHTML = !canGoal ? "" : over ? btn("Testar outro valor", { cls: "primary wide" }).replace("<button ", '<button data-sim="retry" ') + btn("Transformar em meta mesmo assim", { cls: "link wide" }).replace("<button ", '<button data-sim="goal" ') : btn("Transformar em meta", { cls: "primary wide", icon: "flag" }).replace("<button ", '<button data-sim="goal" ');
   }
   function goalFor(scen) {
     if (scen === "save") {
@@ -8543,7 +8676,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         if (!(g.monthly > 0)) continue;
         let left = Math.max(0, g.target - g.saved);
         if (!left) continue;
-        const doneNow = s.txs.filter((t) => t.goalId === g.id && t.paid && ymOf(t.date) === cur).reduce((n, t) => n + (t.kind === "expense" ? t.value : -t.value), 0);
+        const doneNow = s.txs.filter((t) => t.goalId === g.id && t.paid && ymOf(t.date) === cur).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0);
         for (let m3 = cur; m3 <= ym && left > 0; m3++) {
           const want = m3 === cur ? Math.max(0, g.monthly - doneNow) : g.monthly;
           const take = Math.min(want, left);
@@ -8567,8 +8700,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
      * result = entrou − saiu − guardado; resultForecast = result + a receber − a pagar − reservado para metas.
      */
     month(s, ym, today2) {
-      const cur = ymOf(today2), W5 = Totals.WHEN;
-      const whenIs = ym < cur ? W5.PAST : ym === cur ? W5.CURRENT : W5.FUTURE;
+      const cur = ymOf(today2), W4 = Totals.WHEN;
+      const whenIs = ym < cur ? W4.PAST : ym === cur ? W4.CURRENT : W4.FUTURE;
       const ids = new Set(s.accounts.map((a) => a.id));
       let realizedIn = 0, realizedOut = 0, goalsSaved = 0;
       for (const t of s.txs) {
@@ -8582,24 +8715,24 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       let toReceive = 0, toPay = 0;
       for (const t of s.txs) {
         if (t.paid || isCard(t)) continue;
-        const counts = whenIs === W5.CURRENT ? t.date <= end : ymOf(t.date) === ym;
+        const counts = whenIs === W4.CURRENT ? t.date <= end : ymOf(t.date) === ym;
         if (!counts) continue;
         if (t.kind === "income") toReceive += t.value;
         else toPay += t.value;
       }
       for (const c of s.cards) for (const inv of Finance.cardStatus(s, c, today2).invoices) {
         if (inv.open <= 0) continue;
-        const counts = whenIs === W5.CURRENT ? inv.due <= end : ymOf(inv.due) === ym;
+        const counts = whenIs === W4.CURRENT ? inv.due <= end : ymOf(inv.due) === ym;
         if (counts) toPay += inv.open;
       }
-      if (whenIs !== W5.PAST) for (const t of Projection.between(s, ymFirst(ym), end, today2)) {
+      if (whenIs !== W4.PAST) for (const t of Projection.between(s, ymFirst(ym), end, today2)) {
         if (isCard(t)) continue;
         if (t.kind === "income") toReceive += t.value;
         else toPay += t.value;
       }
       const goalsPlanned = Totals.goalsPlanned(s, ym, today2);
-      const opening = whenIs === W5.CURRENT ? Finance.currentBalance(s) : whenIs === W5.FUTURE ? Totals.forecastAt(s, ymLast(ym - 1), today2) : Finance.balanceAt(s, ymLast(ym - 1));
-      const closing = whenIs === W5.PAST ? Finance.balanceAt(s, end) : opening + toReceive - toPay - goalsPlanned;
+      const opening = whenIs === W4.CURRENT ? Finance.currentBalance(s) : whenIs === W4.FUTURE ? Totals.forecastAt(s, ymLast(ym - 1), today2) : Finance.balanceAt(s, ymLast(ym - 1));
+      const closing = whenIs === W4.PAST ? Finance.balanceAt(s, end) : opening + toReceive - toPay - goalsPlanned;
       const result2 = realizedIn - realizedOut - goalsSaved;
       return {
         ym,
@@ -8620,7 +8753,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
 
   // js/summaryview.js
   var cmp7 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  var sum3 = (l) => l.reduce((n, t) => n + t.value, 0);
+  var sum3 = (l) => l.reduce((n3, t) => n3 + t.value, 0);
   var SummaryView = {
     PHASE: { IN_PROGRESS: "IN_PROGRESS", CLOSED: "CLOSED", FUTURE: "FUTURE" },
     MAX_CATEGORIES: 5,
@@ -8695,22 +8828,22 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const rows = [...groups].map(([name, g]) => ({
         name,
         value: sum3(g),
-        cards: [...new Set(g.filter(isCard).map((t) => card(s, t.cardId)?.name).filter((n) => n != null))].sort(cmp7)
+        cards: [...new Set(g.filter(isCard).map((t) => card(s, t.cardId)?.name).filter((n3) => n3 != null))].sort(cmp7)
       })).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp7(a.name, b.name));
-      const total = rows.reduce((n, r) => n + r.value, 0);
+      const total = rows.reduce((n3, r) => n3 + r.value, 0);
       const pct3 = SummaryView.percents(rows.map((r) => r.value));
       const all = rows.map((r, i) => ({ ...r, percent: pct3[i] }));
       const top = all.slice(0, max), rest = all.slice(max);
-      const others = rest.length ? { name: SummaryView.OTHERS, value: rest.reduce((n, r) => n + r.value, 0), cards: [], percent: 0 } : null;
+      const others = rest.length ? { name: SummaryView.OTHERS, value: rest.reduce((n3, r) => n3 + r.value, 0), cards: [], percent: 0 } : null;
       return { total, top, others, othersCount: rest.length, all };
     },
     /**
      * Últimos [n] meses até o de [today], só os que têm lançamentos (receita ou despesa realizada, ou reserva para meta):
      * [{ ym, income, expense, goals (guardado − retirado), current }].
      */
-    evolution(s, today2, n = 6) {
+    evolution(s, today2, n3 = 6) {
       const out = [], cur = ymOf(today2);
-      for (let i = n - 1; i >= 0; i--) {
+      for (let i = n3 - 1; i >= 0; i--) {
         const ym = cur - i;
         const txs = s.txs.filter((t) => ymOf(t.date) === ym);
         const fl = Finance.flow(txs), g = Finance.goalMoves(txs);
@@ -8772,8 +8905,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return `<section class="stack" aria-label="Totais do mês">${giant(past ? "Saldo no fim do mês" : "Previsto no fim do mês", money(t.closing), { center: true, cls: t.closing < 0 ? "negative" : "" })}${statGrid(cells)}</section>`;
   }
   function dayBox(d, day, today2) {
-    const n = day?.count || 0;
-    const count = n === 0 ? "Sem lançamentos" : n === 1 ? "1 lançamento" : `${n} lançamentos`;
+    const n3 = day?.count || 0;
+    const count2 = n3 === 0 ? "Sem lançamentos" : n3 === 1 ? "1 lançamento" : `${n3} lançamentos`;
     const net = day?.flowNet ?? day?.net ?? 0, hasFlow = day && (day.hasFlow ?? !!(day.income || day.expense));
     const netTxt = hidden() || !day || !hasFlow ? "" : ` · resultado das movimentações ${net > 0 ? "+ " : net < 0 ? "− " : ""}${Money.format(Math.abs(net))}`;
     const goalsTxt = hidden() || !day?.goals ? "" : `<small class="dayGoals ${day.goals > 0 ? "goalTxt" : "green"}">${icon("flag", 14)}${esc(day.goals > 0 ? `${Money.format(day.goals)} em metas` : `${Money.format(-day.goals)} retirados de metas`)}</small>`;
@@ -8781,9 +8914,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const f2 = Totals.forecastAt(ctx.state, d, today2);
       return `<div class="forecastRow"><span>Saldo previsto ao fim do dia</span><b class="num${f2 < 0 ? " negative" : ""}">${money(f2)}</b></div>`;
     })() : "";
-    const rows = day && n ? day.txs.map((t) => txRow(t, { noDate: true })).join("") + day.invoices.map(invoiceRow).join("") : "";
+    const rows = day && n3 ? day.txs.map((t) => txRow(t, { noDate: true })).join("") + day.invoices.map(invoiceRow).join("") : "";
     return `<section class="calDayBox stack" aria-label="Lançamentos do dia"><div class="dayBlock w-accent">
-    <h3>${esc(d === today2 ? "Hoje, " + MonthCalendar.dayTitle(d, today2).toLowerCase() : MonthCalendar.dayTitle(d, today2))}</h3><small>${esc(n ? count + netTxt : "Nada neste dia. Use Receita ou Despesa para lançar algo com esta data.")}</small>${goalsTxt}${forecast}
+    <h3>${esc(d === today2 ? "Hoje, " + MonthCalendar.dayTitle(d, today2).toLowerCase() : MonthCalendar.dayTitle(d, today2))}</h3><small>${esc(n3 ? count2 + netTxt : "Nada neste dia. Use Receita ou Despesa para lançar algo com esta data.")}</small>${goalsTxt}${forecast}
     <div class="dayBtns">${btn("Receita", { act: "new-tx", data: { kind: "income", date: d }, icon: "arrow-upward", iconSize: 18, cls: "ink" })}${btn("Despesa", { act: "new-tx", data: { kind: "expense", date: d }, icon: "arrow-downward", iconSize: 18, cls: "ink" })}</div></div>
     ${rows ? `<div class="panel txPanel">${rows}</div>` : ""}
     <p class="msNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p></section>`;
@@ -8815,7 +8948,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   var setConfig = (patch) => ctx.setDevice((d) => ({ ...d, autoBackup: { ...config(d), ...patch } }));
   function toPrune(names, keep) {
-    return names.filter((n) => NAME_RE.test(n)).sort().reverse().slice(keep);
+    return names.filter((n3) => NAME_RE.test(n3)).sort().reverse().slice(keep);
   }
   function unavailable() {
     if (ctx.remote) return "No acesso pela rede, os dados ficam no celular: use o backup automático do Finan+ Android.";
@@ -8880,10 +9013,10 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       await w.close();
       if (ctx.state.txs.length > 0) {
         const names = [];
-        for await (const [n, h] of sec.dir.entries()) if (h.kind === "file") names.push(n);
-        for (const n of toPrune(names, config().keep)) {
+        for await (const [n3, h] of sec.dir.entries()) if (h.kind === "file") names.push(n3);
+        for (const n3 of toPrune(names, config().keep)) {
           try {
-            await sec.dir.removeEntry(n);
+            await sec.dir.removeEntry(n3);
           } catch {
           }
         }
@@ -8960,24 +9093,24 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const cardBlocks = !on("cartoes") ? "" : cardList.length ? cardList.map((r) => cardBlock(r)).join("") : panel([panelRow({ act: "new-card", icon: "credit-card", tone: "card", title: "Cadastrar um cartão", sub: "Para acompanhar fatura, limite e vencimento", chevron: true })]);
     const pg = (page) => ({ act: "page", data: { view: "money", page } });
     const usage = Finance.budgetUsage(s, ymOf(today2)), lims = [...s.limits].filter(([, l]) => l > 0);
-    const over2 = lims.filter(([c, l]) => (usage.get(c) || 0) > l).length, near = lims.filter(([c, l]) => {
+    const over = lims.filter(([c, l]) => (usage.get(c) || 0) > l).length, near = lims.filter(([c, l]) => {
       const u = usage.get(c) || 0;
       return u >= l * 0.8 && u <= l;
     }).length;
-    const target = s.goals.reduce((n, g) => n + g.target, 0), debts = Debts.list(s).filter((d) => !d.done), shared = s.shared ?? [];
+    const target = s.goals.reduce((n3, g) => n3 + g.target, 0), debts = Debts.list(s).filter((d) => !d.done), shared = s.shared ?? [];
     const tiles = tileGrid([
       on("metas") && tile({ ...pg("metas"), icon: "flag", tone: "goal", label: `Metas${s.goals.length ? ` · ${s.goals.length}` : ""}`, value: s.goals.length ? money(o.inGoals) : "Criar", sub: s.goals.length ? "guardados" : "Organize objetivos como viagens e reservas", hide: hidden(), pct: target > 0 ? Math.min(100, o.inGoals * 100 / target) : null }),
       on("limites") && tile({
         ...pg("limites"),
         icon: "speed",
-        tone: over2 ? "exp" : "accent",
+        tone: over ? "exp" : "accent",
         label: `Limites${s.limits.size ? ` · ${s.limits.size}` : ""}`,
-        value: !s.limits.size ? "Definir" : over2 ? Words.count(over2, "categoria", "categorias") : near ? Words.count(near, "categoria", "categorias") : "Tudo dentro",
-        sub: !s.limits.size ? "Nenhum limite ainda" : over2 ? "acima do limite" : near ? "perto do limite" : "nenhum perto do teto",
+        value: !s.limits.size ? "Definir" : over ? Words.count(over, "categoria", "categorias") : near ? Words.count(near, "categoria", "categorias") : "Tudo dentro",
+        sub: !s.limits.size ? "Nenhum limite ainda" : over ? "acima do limite" : near ? "perto do limite" : "nenhum perto do teto",
         hide: hidden(),
         pct: lims.length ? Math.max(...lims.map(([c, l]) => Math.max(0, (usage.get(c) || 0) * 100 / l))) : null
       }),
-      on("dividas") && tile({ ...pg("dividas"), icon: "request-quote", tone: "exp", label: "Dívidas", value: debts.length ? money(debts.reduce((n, d) => n + d.pendingTotal, 0)) : "Nenhuma", sub: debts.length ? `${debts.length} em aberto` : "em aberto" }),
+      on("dividas") && tile({ ...pg("dividas"), icon: "request-quote", tone: "exp", label: "Dívidas", value: debts.length ? money(debts.reduce((n3, d) => n3 + d.pendingTotal, 0)) : "Nenhuma", sub: debts.length ? `${debts.length} em aberto` : "em aberto" }),
       on("compartilhadas") && tile({ act: "shared-list", icon: "group", tone: "inc", label: "Compartilhadas", value: shared.length ? null : "Dividir", sub: shared.length ? sharedCardSubtitle(s) : "e ver quem já pagou" }),
       on("simulador") && tile({ act: "simulator", icon: "science", tone: "neutral", label: "E se…?", value: "Testar", sub: "antes de decidir" }),
       tile({ ...pg("categorias"), icon: "sell", tone: "neutral", label: "Categorias", value: String(s.cats.expense.length + s.cats.income.length), sub: `${s.cats.expense.length} de despesa · ${s.cats.income.length} de receita` })
@@ -9070,7 +9203,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function debtsPage() {
     const s = ctx.state, list2 = Debts.list(s);
-    const openD = list2.filter((d) => !d.done), total = openD.reduce((n, d) => n + d.pendingTotal, 0);
+    const openD = list2.filter((d) => !d.done), total = openD.reduce((n3, d) => n3 + d.pendingTotal, 0);
     const rows = list2.map((d) => {
       const paidPct = d.totalCount > 0 ? d.paidCount * 100 / d.totalCount : 0;
       return `<button type="button" class="ringRow${d.done ? "" : " w-exp"}" data-act="${d.next ? "edit-tx" : "open-moves"}" data-id="${attr(d.next?.id ?? "")}" data-q="${attr(d.name)}">
@@ -9092,7 +9225,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         <b class="num">${left < 0 ? `passou ${money(-left)}` : `${p >= 80 ? "só " : ""}${money(left)} livres`}</b><small class="num">${money(u)} de ${money(lim)}</small></span>
       ${hidden() ? "" : `<b class="tilePct num t-${tone}">${pct0(p)}%</b>`}</button>`;
     }).join("");
-    const lims = [...s.limits], total = lims.reduce((n, [, l]) => n + l, 0), used = lims.reduce((n, [c]) => n + (usage.get(c) || 0), 0), free = total - used;
+    const lims = [...s.limits], total = lims.reduce((n3, [, l]) => n3 + l, 0), used = lims.reduce((n3, [c]) => n3 + (usage.get(c) || 0), 0), free = total - used;
     return pageHead("Limites mensais", "Inclui lançamentos pendentes deste mês.") + `<div class="stack narrow">${lims.length ? giant(free < 0 ? "Passou neste mês" : "Livres neste mês", money(Math.abs(free)), { cls: free < 0 ? "negative" : "", support: `${money(used)} usados de ${money(total)}` }) : ""}
     ${rows || '<p class="panel pad muted">Defina quanto deseja gastar por categoria para acompanhar seus gastos do mês.</p>'}
     ${btn("Adicionar limite", { act: "new-limit", cls: "quiet wide", icon: "add", iconSize: 18 })}</div>`;
@@ -9110,7 +9243,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       ${ring(hidden() ? 0 : p, "flag", "goal", 56)}<span class="meta"><small>${esc(g.name)}</small><b class="num">${money(g.saved)}</b><small class="num">de ${money(g.target)}${g.deadline ? ` até ${brDate(g.deadline)}` : " · sem prazo"}${plan.pastDue ? " · prazo vencido" : ""}</small>
         ${planTxt ? `<small class="${late ? "red" : ""}">${esc(planTxt)}</small>` : ""}</span>${hidden() ? "" : `<b class="tilePct num t-goal">${pct0(p)}%</b>`}</button>`;
     }).join("");
-    const saved = s.goals.reduce((n, g) => n + g.saved, 0), target = s.goals.reduce((n, g) => n + g.target, 0);
+    const saved = s.goals.reduce((n3, g) => n3 + g.saved, 0), target = s.goals.reduce((n3, g) => n3 + g.target, 0);
     return pageHead("Metas", s.goals.length ? "Toque numa meta para editar, guardar ou retirar." : "") + `<div class="stack narrow">${s.goals.length ? giant("Guardado em metas", money(saved), { support: `de ${money(target)} em ${Words.count(s.goals.length, "meta", "metas")}` }) : ""}
     ${rows || '<p class="panel pad muted">Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</p>'}
     ${btn("Criar meta", { act: "new-goal", cls: "primary wide", icon: "add", iconSize: 18 })}
@@ -9246,12 +9379,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         const f2 = d.querySelector("#catF");
         f2.onsubmit = (e) => {
           e.preventDefault();
-          const n = f2.name.value;
-          if (n.trim() === cat) {
+          const n3 = f2.name.value;
+          if (n3.trim() === cat) {
             closeSheet();
             return;
           }
-          const o = Ops.renameCategory(ctx.state, kind, cat, n);
+          const o = Ops.renameCategory(ctx.state, kind, cat, n3);
           if (!o.ok) return notice(o.title, o.message);
           ctx.replace(o.state);
           closeSheet();
@@ -9265,9 +9398,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     });
   }
   async function newCategory(kind) {
-    const n = await promptDlg("Nova categoria", kind === "income" ? "Categoria de receita." : "Categoria de despesa.", { label: "Nome", max: 40 }, { ok: "Adicionar" });
-    if (n == null) return;
-    const o = Ops.addCategory(ctx.state, kind, n);
+    const n3 = await promptDlg("Nova categoria", kind === "income" ? "Categoria de receita." : "Categoria de despesa.", { label: "Nome", max: 40 }, { ok: "Adicionar" });
+    if (n3 == null) return;
+    const o = Ops.addCategory(ctx.state, kind, n3);
     if (!o.ok) return notice(o.title, o.message);
     ctx.replace(o.state);
     toast("Categoria adicionada");
@@ -9586,12 +9719,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     });
   }
   function catRowHtml(r, max, color, detailed = false) {
-    const lim = ctx.state.limits.get(r.name), over2 = lim != null && r.value > lim;
+    const lim = ctx.state.limits.get(r.name), over = lim != null && r.value > lim;
     const sub = detailed && r.cards.length ? r.cards.length === 1 ? `No cartão ${r.cards[0]}` : `Nos cartões ${r.cards.join(", ")}` : "";
-    const limTxt = lim != null && (over2 || detailed) ? `${over2 ? "Acima do" : "Dentro do"} limite mensal de ${money(lim)}` : "";
+    const limTxt = lim != null && (over || detailed) ? `${over ? "Acima do" : "Dentro do"} limite mensal de ${money(lim)}` : "";
     return `<div class="catRow"><div class="catTop"><span>${esc(Words.ordinal(r.name))}</span><b class="num">${money(r.value)}</b></div>
     <div class="catBar2${hidden() ? " sensitive" : ""}"><i style="width:${Math.max(3, r.value * 100 / max)}%;background:${color}"></i></div>
-    ${sub || limTxt ? `<small class="${over2 ? "red" : "muted"}">${esc([sub, limTxt].filter(Boolean).join(" · "))}</small>` : ""}</div>`;
+    ${sub || limTxt ? `<small class="${over ? "red" : "muted"}">${esc([sub, limTxt].filter(Boolean).join(" · "))}</small>` : ""}</div>`;
   }
   function reportsView() {
     movesDefaults();
@@ -9604,7 +9737,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const head = screenHead("reportsTitle", title, esc(sub), topPill([["moves-shift", "chevron-left", "Mês anterior", { d: -1 }], ["moves-shift", "chevron-right", "Próximo mês", { d: 1 }], ["pdf", "picture-as-pdf", "Exportar relatório em PDF"]]));
     let accBox = "";
     if (ctx.device.accumulateBalance) {
-      const carried = f2.from ? Finance.balanceAt(s, addDays(f2.from, -1)) : s.accounts.reduce((n, a) => n + a.initial, 0);
+      const carried = f2.from ? Finance.balanceAt(s, addDays(f2.from, -1)) : s.accounts.reduce((n3, a) => n3 + a.initial, 0);
       const until = f2.to || s.txs.reduce((m3, t) => t.date > m3 ? t.date : m3, today2);
       const closing = Finance.balanceAt(s, until);
       accBox = `<section class="insetBox accBox"><span>Saldo acumulado</span><b class="midNum num ${closing < 0 ? "negative" : ""}">${money(closing)}</b>
@@ -9692,7 +9825,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function prefsPages(env2) {
     const s = ctx.state, d = ctx.device, hasPin = !!d.pinHash;
     const nperm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
-    const n = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
+    const n3 = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
     const P = {};
     P.aparencia = { tone: "card", title: "Aparência", icon: "palette", sub: `Tema: ${themeLabel(s.theme)}${d.glass ? " · efeito vidro" : ""}`, body: () => `
     ${check("glass", "Efeito vidro", d.glass, { sub: "Cartões translúcidos sobre um fundo com brilhos suaves nas cores do tema. Vale para todos os temas e fica só neste aparelho." })}
@@ -9710,7 +9843,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     P.saldo = { tone: "accent", title: "Cálculo do saldo", icon: "calculate", sub: d.accumulateBalance ? "Saldo acumulado entre os meses" : "Cada mês com o seu saldo", body: () => `
     ${check("accumulateBalance", "Acumular saldo entre os meses", d.accumulateBalance, { sub: "Ligado, o resumo de cada mês em Lançamentos parte do saldo das contas e mostra o previsto no fim do mês; o Resumo e o relatório em PDF mostram o saldo acumulado. Desligado, cada mês mostra o resultado do que entrou e saiu nele." })}
     <p class="muted small">Fica só neste aparelho (não vai para o backup). Receitas e despesas continuam sendo só as do período.</p>` };
-    P.assistente = { tone: "card", title: "Assistente", icon: "auto-awesome", sub: `${n} de 3 funções ligadas`, body: () => `
+    P.assistente = { tone: "card", title: "Assistente", icon: "auto-awesome", sub: `${n3} de 3 funções ligadas`, body: () => `
     <p class="muted small">Funciona só neste aparelho, sem internet e sem enviar dados. Cada função pode ser desligada.</p>
     ${check("assistCategory", "Sugerir categoria", d.assistCategory, { sub: "Ao digitar a descrição de um lançamento novo" })}
     ${check("assistTips", "Resumo e dicas", d.assistTips, { sub: "No Início: um aviso do mês, gastos fora do padrão, fixos, duplicados" })}
@@ -9797,7 +9930,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const part = (k) => {
       const c = new Categorizer(s, k, ctx.dict), w = c.learnedWords();
       return `<small class="eyebrow">${k === "expense" ? "Despesas" : "Receitas"} · ${Words.count(c.trainingSize, "lançamento analisado", "lançamentos analisados")}</small>
-      ${w.length ? `<div class="manageList">${w.map(([cat, ws]) => manage(cat, ws.map(([x, n]) => `${x} (${n})`).join(", "), "")).join("")}</div>` : '<p class="muted small">Ainda não há palavras repetidas o suficiente.</p>'}`;
+      ${w.length ? `<div class="manageList">${w.map(([cat, ws]) => manage(cat, ws.map(([x, n3]) => `${x} (${n3})`).join(", "), "")).join("")}</div>` : '<p class="muted small">Ainda não há palavras repetidas o suficiente.</p>'}`;
     };
     return `<p class="muted small">O aprendizado vem dos seus próprios lançamentos (que ficam criptografados no aparelho). Não existe uma cópia separada: corrigir a categoria de um lançamento corrige o aprendizado, e apagar o lançamento apaga o que ele ensinou.</p>
     ${part("expense")}${part("income")}
@@ -9896,7 +10029,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   }
   function bottomNavHtml() {
     const item = (id) => {
-      const [, label, ic, icOn] = NAV.find((n) => n[0] === id);
+      const [, label, ic, icOn] = NAV.find((n3) => n3[0] === id);
       const on = ctx.view === id || id === "home" && ["assist", "prefs"].includes(ctx.view);
       return `<button type="button" class="${on ? "active" : ""}" data-act="go" data-view="${id}" aria-label="${label}" aria-current="${ctx.view === id ? "page" : "false"}">${icon(on ? icOn : ic, 22, on ? "fill" : "")}<span>${id === "money" ? "Dinheiro" : label}</span></button>`;
     };
@@ -9983,8 +10116,8 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       return true;
     }
     async open() {
-      const n = __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state"));
-      return { status: "ok", state: n.state, dropped: n.droppedTotal };
+      const n3 = __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state"));
+      return { status: "ok", state: n3.state, dropped: n3.droppedTotal };
     }
     async reload() {
       return __privateMethod(this, _RemoteStore_instances, take_fn).call(this, await __privateMethod(this, _RemoteStore_instances, call_fn).call(this, "GET", "/api/remote/state")).state;
@@ -10524,9 +10657,9 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
       $$("#prefsView input[type=checkbox][role=switch]").forEach((i) => i.onchange = () => onSwitch(i));
       const keep = $("#prefsView input[name=abKeep]");
       if (keep) keep.onchange = () => setKeep(parseInt(keep.value, 10));
-      if ($("#abPermit")) needsPermission().then((n) => {
+      if ($("#abPermit")) needsPermission().then((n3) => {
         const b = $("#abPermit");
-        if (b) b.hidden = !n;
+        if (b) b.hidden = !n3;
       }).catch(() => {
       });
       const al = $("#prefsView input[name=autoLock]");
@@ -11018,7 +11151,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     <h2 id="lockTitle">Finan+</h2><p>Digite seu PIN para entrar.</p>
     <form id="lockForm" novalidate><input id="pinIn" type="password" inputmode="none" autocomplete="off" maxlength="8" aria-label="PIN" placeholder="PIN">
     <div class="pinDots" aria-hidden="true">${"<i></i>".repeat(8)}</div>
-    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button type="button" data-k="${n}">${n}</button>`).join("")}
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n3) => `<button type="button" data-k="${n3}">${n3}</button>`).join("")}
       <button type="button" data-k="back" aria-label="Apagar">${icon("backspace", 22)}</button><button type="button" data-k="0">0</button>
       <button type="submit" class="ok" aria-label="Entrar">${icon("lock-open", 22)}</button></div></form>
     <small id="pinErr" class="pinErr" role="alert"></small></div>`;
@@ -11137,15 +11270,15 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     $("#pbRestore").onclick = async () => {
       const file = await pickFile("application/json,.json");
       if (!file) return;
-      let n;
+      let n3;
       try {
-        n = await readBackupFile(file);
+        n3 = await readBackupFile(file);
       } catch {
         notice("Não foi possível restaurar", "Arquivo de backup inválido ou danificado.");
         return;
       }
-      if (!n) return;
-      await fresh2(n.state);
+      if (!n3) return;
+      await fresh2(n3.state);
       toast("Backup restaurado");
     };
   }
@@ -11205,8 +11338,8 @@ e mais ${list2.length - 5}` : "");
       ctx.moves.to = ymLast(ymOf(t));
     }
     ctx.today = t;
-    const [s, n] = Finance.generateRecurring(ctx.state, t);
-    if (n > 0) ctx.replace(s);
+    const [s, n3] = Finance.generateRecurring(ctx.state, t);
+    if (n3 > 0) ctx.replace(s);
     else render();
     checkNotifications();
     autoBackupTick();
@@ -11246,10 +11379,10 @@ e mais ${list2.length - 5}` : "");
   var started = false;
   function afterOpen(r) {
     if (r.legacyPin && !loadDevice().pinHash) updateDevice({ pinHash: r.legacyPin });
-    const [g0, n] = Finance.generateRecurring(r.state, ctx.today);
+    const [g0, n3] = Finance.generateRecurring(r.state, ctx.today);
     const g = migrated(g0);
     ctx.state = g;
-    if (n > 0 || r.status === "new" || r.migrated || g !== g0) persist();
+    if (n3 > 0 || r.status === "new" || r.migrated || g !== g0) persist();
     ctx.view = viewFromHash();
     if (ctx.device.pinHash) {
       ctx.locked = true;
@@ -11442,10 +11575,10 @@ ${r.dropped === 1 ? "1 item inválido foi ignorado." : `${r.dropped} itens invá
     while (pending.length) notice(...pending.shift());
   }
   function launchParams() {
-    const p = new URLSearchParams(location.search), n = p.get("novo");
-    if (!n) return;
+    const p = new URLSearchParams(location.search), n3 = p.get("novo");
+    if (!n3) return;
     history.replaceState(null, "", location.pathname + location.hash);
-    txEditor(n === "receita" ? "income" : "expense");
+    txEditor(n3 === "receita" ? "income" : "expense");
   }
   async function onPeer(m3) {
     if (m3.data?.type !== "saved" || ctx.problem || !ctx.store) return;

@@ -3,20 +3,21 @@
 //
 // Resumo de uma despesa compartilhada como imagem (PNG, 1080 px de largura), para mandar no WhatsApp,
 // Telegram ou e-mail: tradução de export/SharedImage.kt do Finan+ Android, desenhada num <canvas>, no
-// navegador, sem internet. Na identidade do Finan+: ícone e nome do app no topo, fundo azul-claro com brilhos
-// suaves, cartão branco com o total, quem pagou e quem deve e quanto, e o endereço do site no rodapé.
+// navegador, sem internet. Visual "Saldo gigante" (docs/design/SALDO-GIGANTE.md): o que falta receber em número grande
+// sobre fundo verde, três blocos com o resumo, quem deve e quanto (com um anel do que já voltou) e o site no rodapé.
 // Usa sempre as cores claras do app (em qualquer tema) e mostra os valores mesmo com "Ocultar valores".
 import { Money, brDate } from './core.js';
-import { Shared, SPLIT } from './shared.js';
+import { Shared, SPLIT, SHARED_STATE } from './shared.js';
 
-const W = 1080, PAD = 64, CARD_PAD = 56, ROW_H = 132, CARD_TOP = 300, FOOTER_H = 340;
-const BG = '#EEF4FF', INK = '#182238', MUTED = '#5B6579', ACCENT = '#3A5FC8', GREEN = '#1B7351', RED = '#B03A4F', TRACK = '#E3E9F5', LINE = '#E6EBF5';
-const AVATARS = ['#3A5FC8', '#7B61C9', '#1B9E77', '#E07A2F', '#2A9DB5', '#B03A4F'];
+const W = 1080, PAD = 56, IN = 40, ROW_H = 156, TITLE_H = 71, CARD_TOP = 794; // CARD_TOP sem as linhas do nome
+const BG = '#F1F4FB', INK = '#182238', SOFT = '#434C66', MUTED = '#56607A', ACCENT = '#3A5FC8', GREEN = '#125A3E', BAR = '#1B7351', RED = '#96243A', TRACK = '#DFE5F1', LINE = 'rgba(24,34,56,.10)';
+const WASH = { accent: '#DBE5FE', card: '#E6DCFB', inc: '#D6EFE2', goal: '#F9E7CA', exp: '#FBE1E5' };
+const AVATARS = [[ACCENT, WASH.accent], ['#7446D0', WASH.card], [BAR, WASH.inc], ['#A44F08', WASH.goal]];
 export const SITE = 'finanplus-web.github.io';
-const FONT = 'Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif';
+const FONT = 'Roboto, Inter, "Segoe UI", system-ui, -apple-system, sans-serif';
 
-/** altura da imagem: cresce com as linhas do título e o número de pessoas (mesma conta do Android) */
-export const imageHeight = (titleLines, people) => CARD_TOP + (570 + titleLines * 70) + people * ROW_H + CARD_PAD + FOOTER_H;
+/** altura da imagem: cresce com as linhas do nome e o número de pessoas */
+export const imageHeight = (titleLines, people) => CARD_TOP + titleLines * TITLE_H + 83 + people * ROW_H + 218;
 
 /** texto que acompanha a imagem ou o PDF: quem falta pagar */
 export function shareText(e, st = Shared.summary(e)) {
@@ -26,8 +27,6 @@ export function shareText(e, st = Shared.summary(e)) {
   else for (const d of debtors) lines.push(`• ${d.person.name}: falta ${Money.format(d.remaining)}`);
   return lines.join('\n');
 }
-
-const alpha = (hex, a) => `rgba(${parseInt(hex.slice(1, 3), 16)},${parseInt(hex.slice(3, 5), 16)},${parseInt(hex.slice(5, 7), 16)},${a / 255})`;
 
 function fit(c, s, max) {
   if (c.measureText(s).width <= max) return s;
@@ -71,109 +70,115 @@ function drawIcon(c, img, x, y, size) {
 
 /** desenha a imagem e devolve o <canvas> */
 export async function renderSharedImage(e) {
-  const st = Shared.summary(e), payer = Shared.payer(e);
+  const st = Shared.summary(e), payer = Shared.payer(e), open = st.pending > 0;
   const img = await loadIcon();
-  const cardW = W - 2 * PAD, inner = cardW - 2 * CARD_PAD;
   const canvas = document.createElement('canvas');
   const c0 = canvas.getContext('2d');
-  c0.font = `800 60px ${FONT}`;
+  c0.font = `700 62px ${FONT}`;
+  const x0 = PAD + 8, x1 = W - PAD - 8, inner = x1 - x0;
   const title = wrapLines(s => c0.measureText(s).width, e.name, inner, 2);
   const h = imageHeight(title.length, st.people.length);
   canvas.width = W; canvas.height = h;
   const c = canvas.getContext('2d');
-  const text = (s, x, y, size, weight, color, align = 'left') => { c.font = `${weight} ${size}px ${FONT}`; c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
   const setFont = (size, weight) => { c.font = `${weight} ${size}px ${FONT}`; };
+  const text = (s, x, y, size, weight, color, align = 'left') => { setFont(size, weight); c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillText(s, x, y); };
+  const box = (x, y, w, bh, r, color) => { c.fillStyle = color; c.beginPath(); c.roundRect(x, y, w, bh, r); c.fill(); };
 
-  // ---- fundo azul-claro com brilhos suaves
+  // ---- fundo verde do topo (as mesmas cores do Resumo no tema Claro)
   c.fillStyle = BG; c.fillRect(0, 0, W, h);
-  const glow = (cx, cy, r, color, a) => { const g = c.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, alpha(color, a)); g.addColorStop(1, alpha(color, 0)); c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill(); };
-  glow(W * 0.95, 40, 700, ACCENT, 90);
-  glow(0, h * 0.35, 620, '#C9BBFF', 110);
-  glow(W * 0.9, h * 0.75, 600, '#A9E5CF', 90);
-  glow(W * 0.1, h, 560, ACCENT, 60);
+  const base = c.createLinearGradient(0, 0, 0, 1200);
+  base.addColorStop(0, '#D0EEDF'); base.addColorStop(1, BG);
+  c.fillStyle = base; c.fillRect(0, 0, W, 1200);
+  const glow = (cx, rx, ry, from, to) => { c.save(); c.translate(cx, 0); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, from); g.addColorStop(1, to); c.fillStyle = g; c.fillRect(-1, 0, 2, 1); c.restore(); };
+  glow(W, 1080, 1150, 'rgba(196,221,255,1)', 'rgba(196,221,255,0)');
+  glow(0, 1250, 1120, 'rgba(180,230,203,1)', 'rgba(180,230,203,0)');
 
-  // ---- topo: ícone do app + nome
-  const iconSize = 136;
-  drawIcon(c, img, PAD, 78, iconSize);
-  text('Finan+', PAD + iconSize + 32, 150, 64, 800, INK);
-  text('Despesa compartilhada', PAD + iconSize + 34, 198, 32, 400, MUTED);
+  // ---- topo: ícone e nome do app
+  drawIcon(c, img, PAD, 64, 100);
+  text('Finan+', PAD + 126, 113, 44, 700, INK);
+  text('Despesa compartilhada', PAD + 126, 150, 30, 400, SOFT);
 
-  // ---- cartão branco
-  const cardH = 570 + title.length * 70 + st.people.length * ROW_H + CARD_PAD;
-  c.fillStyle = 'rgba(38,62,140,.14)'; c.beginPath(); c.roundRect(PAD, CARD_TOP + 14, cardW, cardH, 56); c.fill();
-  c.fillStyle = 'rgba(255,255,255,.96)'; c.beginPath(); c.roundRect(PAD, CARD_TOP, cardW, cardH, 56); c.fill();
-  c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke();
+  // ---- nome, data e quem pagou
+  title.forEach((line, i) => text(line, x0, 273 + i * TITLE_H, 62, 700, INK));
+  const d = (title.length - 1) * TITLE_H;
+  setFont(31, 400);
+  text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? '—'} · ${e.split === SPLIT.EQUAL ? 'dividida igualmente' : 'valor de cada um'}`, inner), x0, 323 + d, 31, 400, SOFT);
 
-  const x0 = PAD + CARD_PAD, x1 = PAD + cardW - CARD_PAD;
-  let y = CARD_TOP + CARD_PAD + 20;
-  for (const line of title) { y += 52; text(line, x0, y, 60, 800, INK); y += 18; }
-  y += 44;
-  setFont(32, 400);
-  text(fit(c, `${brDate(e.date)} · pago por ${payer?.name ?? '—'} · ${e.split === SPLIT.EQUAL ? 'dividida igualmente' : 'valor de cada um'}`, inner), x0, y, 32, 400, MUTED);
+  // ---- número grande: o que falta receber (ou o total, quando está quitada)
+  text(open ? 'Falta receber' : 'Total da despesa', x0, 401 + d, 36, 500, INK);
+  const value = Money.format(open ? st.pending : e.total);
+  setFont(156, 700); c.letterSpacing = '-5.4px';
+  const big = Math.min(156, 156 * inner / c.measureText(value).width);
+  c.letterSpacing = `${-0.035 * big}px`;
+  text(value, x0 - 4, 552 + d, big, 700, INK);
+  c.letterSpacing = '0px';
+  const share = st.toReceive > 0 ? Math.min(1, st.received / st.toReceive) : 1;
+  box(x0, 603 + d, inner, 20, 10, 'rgba(24,34,56,.12)');
+  if (share > 0) box(x0, 603 + d, Math.max(20, inner * share), 20, 10, BAR);
+  text(open ? `Já voltaram ${Money.format(st.received)} de ${Money.format(st.toReceive)}` : 'Todo mundo já devolveu a sua parte.', x0, 665 + d, 31, 400, SOFT);
 
-  // total
-  y += 40;
-  y += 34; c.letterSpacing = '1.7px'; text('TOTAL', x0, y, 28, 700, MUTED); c.letterSpacing = '0px';
-  y += 92; text(Money.format(e.total), x0, y, 92, 800, ACCENT);
-
-  // recebido / pendente / situação
-  y += 40;
-  const colW = inner / 3;
-  const stat = (i, label, value, color, size = 40) => {
-    const x = x0 + i * colW;
-    text(label, x, y + 30, 28, 400, MUTED);
+  // ---- resumo em três blocos
+  const bw = (W - 2 * PAD - 40) / 3;
+  [open ? ['Total', Money.format(e.total)] : ['Recebido', Money.format(st.received)], open ? ['Recebido', Money.format(st.received)] : ['Pendente', Money.format(st.pending)],
+    ['Situação', SHARED_STATE[st.state]]].forEach(([l, v], i) => {
+    const x = PAD + i * (bw + 20);
+    box(x, 698 + d, bw, 140, 40, 'rgba(255,255,255,.66)');
+    text(l, x + 30, 751 + d, 29, 400, SOFT);
+    setFont(42, 700);
+    const size = Math.max(26, Math.min(42, 42 * (bw - 60) / c.measureText(v).width));
     setFont(size, 700);
-    text(fit(c, value, colW - 8), x, y + 82, size, 700, color);
-  };
-  const stateColor = st.state === 'SETTLED' ? GREEN : st.state === 'PARTIAL' ? ACCENT : RED;
-  stat(0, 'Recebido', Money.format(st.received), GREEN);
-  stat(1, 'Pendente', Money.format(st.pending), st.pending > 0 ? RED : GREEN);
-  stat(2, 'Situação', { OPEN: 'Pendente', PARTIAL: 'Parcialmente paga', SETTLED: 'Quitada' }[st.state], stateColor, 32);
-  y += 110;
-  c.fillStyle = TRACK; c.beginPath(); c.roundRect(x0, y, x1 - x0, 18, 9); c.fill();
-  if (st.toReceive > 0 && st.received > 0) { const f = Math.min(1, Math.max(0, st.received / st.toReceive)); c.fillStyle = GREEN; c.beginPath(); c.roundRect(x0, y, (x1 - x0) * f, 18, 9); c.fill(); }
-  y += 18 + 46;
+    text(fit(c, v, bw - 44), x + 30, 804 + d, size, 700, INK);
+  });
 
   // ---- quem deve e quanto
-  c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
-  y += 70;
-  text('Quem deve e quanto', x0, y - 16, 40, 800, INK);
-  st.people.forEach((ps, i) => { row(c, ps, i, x0, x1, y, st.toReceive, i === st.people.length - 1, text, setFont); y += ROW_H; });
+  const top = CARD_TOP + title.length * TITLE_H, cardH = 83 + st.people.length * ROW_H;
+  box(PAD, top, W - 2 * PAD, cardH, 56, '#fff');
+  text(open ? 'Quem deve e quanto' : 'Quem participou', PAD + IN, top + 65, 38, 700, INK);
+  st.people.forEach((ps, i) => row({ c, text, box, setFont }, ps, i, PAD + IN, W - PAD - IN, top + 73 + i * ROW_H, st, open));
 
-  // ---- rodapé: marca, centralizada
-  const cx = W / 2, small = 72, iconTop = CARD_TOP + cardH + 60;
-  drawIcon(c, img, cx - small / 2, iconTop, small);
-  text('Feito com Finan+', cx, iconTop + small + 50, 34, 800, INK, 'center');
-  text('Finanças pessoais livres e privadas', cx, iconTop + small + 90, 26, 400, MUTED, 'center');
-  text(SITE, cx, iconTop + small + 142, 28, 700, ACCENT, 'center');
+  // ---- rodapé: marca e site
+  const f = top + cardH + 86;
+  drawIcon(c, img, x0, f, 76);
+  text('Feito com Finan+', x0 + 98, f + 31, 32, 700, INK);
+  text('Finanças pessoais livres e privadas', x0 + 98, f + 65, 27, 400, MUTED);
+  text(SITE, x1, f + 48, 29, 500, ACCENT, 'right');
   return canvas;
 }
 
-function row(c, ps, i, x0, x1, top, toReceive, last, text, setFont) {
-  const cy = top + ROW_H / 2, nameX = x0 + 104;
-  const color = AVATARS[i % AVATARS.length];
-  c.fillStyle = alpha(color, 40); c.beginPath(); c.arc(x0 + 40, cy, 40, 0, Math.PI * 2); c.fill();
-  const initial = [...ps.person.name.trim()][0]?.toUpperCase() || '?';
-  setFont(36, 800); c.fillStyle = color; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(initial, x0 + 40, cy + 2);
+function row({ c, text, box, setFont }, ps, i, x0, x1, top, st, open) {
+  const cx = x0 + 52, cy = top + ROW_H / 2, nameX = x0 + 130;
+  if (i) { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, top); c.lineTo(x1, top); c.stroke(); }
 
-  const [label, fg] = { NONE: ['Pagou', ACCENT], PAID: ['Quitado', GREEN], PARTIAL: ['Pagou parte', ACCENT], PENDING: ['Pendente', RED] }[ps.state];
-  setFont(26, 700);
+  // inicial do nome e, para quem deve, o anel do que já voltou
+  const [fg, wash] = AVATARS[i % AVATARS.length];
+  c.fillStyle = wash; c.beginPath(); c.arc(cx, cy, 38, 0, Math.PI * 2); c.fill();
+  if (!ps.isPayer) {
+    const part = ps.owed > 0 ? Math.min(1, ps.paid / ps.owed) : 1;
+    c.lineWidth = 8; c.lineCap = 'round';
+    c.strokeStyle = TRACK; c.beginPath(); c.arc(cx, cy, 48, 0, Math.PI * 2); c.stroke();
+    if (part > 0) { c.strokeStyle = BAR; c.beginPath(); c.arc(cx, cy, 48, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * part); c.stroke(); }
+    c.lineCap = 'butt';
+  }
+  text([...ps.person.name.trim()][0]?.toUpperCase() || '?', cx, cy + 13, 36, 700, fg, 'center');
+
+  const [label, color, pill] = { NONE: ['Pagou', ACCENT, WASH.accent], PAID: ['Quitado', GREEN, WASH.inc], PARTIAL: ['Pagou parte', ACCENT, WASH.accent], PENDING: ['Pendente', RED, WASH.exp] }[ps.state];
+  setFont(27, 500);
   const pw = c.measureText(label).width + 44;
-  c.fillStyle = alpha(fg, 30); c.beginPath(); c.roundRect(x1 - pw, cy - 52, pw, 44, 22); c.fill();
-  c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(label, x1 - pw / 2, cy - 29);
-
-  const amount = ps.isPayer ? `recebe ${Money.format(toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
-  text(amount, x1, cy + 36, 32, 700, !ps.isPayer && ps.remaining > 0 ? RED : INK, 'right');
-  setFont(32, 700);
+  box(x1 - pw, cy - 47, pw, 48, 24, pill);
+  text(label, x1 - pw / 2, cy - 14, 27, 500, color, 'center');
+  const amount = ps.isPayer ? `${open ? 'recebe' : 'recebeu'} ${Money.format(st.toReceive)}` : ps.remaining > 0 ? `falta ${Money.format(ps.remaining)}` : Money.format(ps.owed);
+  text(amount, x1, cy + 40, 34, 700, ps.remaining > 0 ? RED : INK, 'right');
   const amountW = c.measureText(amount).width;
 
-  setFont(36, 700);
-  text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 10, 36, 700, INK);
-  const sub = ps.isPayer ? `Pagou a despesa · parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · devolveu ${Money.format(ps.paid)}`;
-  setFont(28, 400);
-  text(fit(c, sub, x1 - amountW - 28 - nameX), nameX, cy + 34, 28, 400, MUTED);
-
-  if (!last) { c.strokeStyle = LINE; c.lineWidth = 2; c.beginPath(); c.moveTo(nameX, top + ROW_H - 1); c.lineTo(x1, top + ROW_H - 1); c.stroke(); }
+  setFont(40, 700);
+  text(fit(c, ps.person.name, x1 - pw - 24 - nameX), nameX, cy - 8, 40, 700, INK);
+  // o valor nunca é cortado no meio: a letra diminui e, se ainda faltar espaço, a linha mostra só o que foi devolvido
+  const room = x1 - amountW - 24 - nameX, back = `devolveu ${Money.format(ps.paid)}`;
+  let sub = ps.isPayer ? `Parte ${Money.format(ps.person.share)}` : `Parte ${Money.format(ps.owed)} · ${back}`;
+  setFont(29, 400);
+  if (!ps.isPayer && c.measureText(sub).width * 23 / 29 > room) sub = back;
+  const size = Math.min(29, 29 * room / c.measureText(sub).width);
+  text(sub, nameX, cy + 35, size, 400, MUTED);
 }
 
 /** PNG (Blob) da despesa */

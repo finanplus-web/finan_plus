@@ -6,6 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tx, newState } from '../js/core.js';
 import { buildReport } from '../js/report.js';
+import { svgToPdf } from '../js/pdf-art.js';
+import { FILL, ICONS } from '../js/icons.js';
 import { renderPdf, winAnsi, textWidth } from '../js/pdf.js';
 
 const latin = b => Array.from(b, c => String.fromCharCode(c)).join('');
@@ -47,4 +49,14 @@ test('pdf: texto em WinAnsi e medição', () => {
   assert.deepEqual(winAnsi('😀'), [63]);
   assert.ok(Math.abs(textWidth('Finan+', 10) - 30.85) < 0.01);
   assert.ok(textWidth('A', 10, true) > textWidth('i', 10));
+});
+
+test('pdf: ícones viram caminhos do PDF, sem número inválido', () => {
+  assert.equal(svgToPdf('<path d="M10,20h5v-5H1Z"/>'), '10 20 m 15 20 l 15 15 l 1 15 l h');
+  // meia volta com as marcas do arco coladas: termina no ponto certo
+  assert.match(svgToPdf('<path d="M0,0a8,8,0,0116,0"/>'), / 16 0 c$/);
+  for (const [name, svg] of [...Object.entries(FILL), ...Object.entries(ICONS)]) {
+    const out = svgToPdf(svg);
+    assert.ok(out.length > 0 && !/NaN|Infinity|e-/.test(out), name);
+  }
 });
