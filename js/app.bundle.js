@@ -33,6 +33,7 @@
     Features: () => Features,
     Finance: () => Finance,
     GOAL_CAT: () => GOAL_CAT,
+    GoalMonths: () => GoalMonths,
     LIMITS: () => LIMITS,
     MAIN_ACCOUNT: () => MAIN_ACCOUNT,
     MAX_ABS_CENTS: () => MAX_ABS_CENTS,
@@ -70,6 +71,7 @@
     isCard: () => isCard,
     isFlow: () => isFlow,
     isGoal: () => isGoal,
+    isIsolated: () => isIsolated,
     isProjected: () => isProjected,
     isRefund: () => isRefund,
     isTransfer: () => isTransfer,
@@ -308,6 +310,9 @@
       theme: "auto",
       /** despesas compartilhadas (shared.js): quem pagou, quem divide e quem já devolveu */
       shared: [],
+      /** simulações salvas do "E se…?" (SIMULADOR.md): não entram em nenhuma conta do app
+       *  { id, name, start, per, months, target, created, buy } */
+      sims: [],
       /** recursos ocultos pelo usuário (Features, igual ao Android 1.16, RECURSOS.md de lá): só esconde da tela */
       hiddenFeatures: [],
       ...over
@@ -317,19 +322,21 @@
   var clone = (s) => ({
     ...s,
     txs: s.txs.map((t) => ({ ...t })),
-    goals: s.goals.map((g) => ({ ...g })),
+    goals: s.goals.map((g) => ({ ...g, ...g.marks ? { marks: { ...g.marks } } : {}, ...g.closed ? { closed: [...g.closed] } : {} })),
     accounts: s.accounts.map((a) => ({ ...a })),
     cards: s.cards.map((c) => ({ ...c })),
     recurring: s.recurring.map((r) => ({ ...r })),
     cats: { expense: [...s.cats.expense], income: [...s.cats.income] },
     limits: new Map(s.limits),
     shared: (s.shared ?? []).map(cloneShared),
+    sims: (s.sims ?? []).map((x) => ({ ...x })),
     hiddenFeatures: [...s.hiddenFeatures ?? []]
   });
   var account = (s, id) => s.accounts.find((a) => a.id === id);
+  var isIsolated = (a) => a.inTotal === false;
   var card = (s, id) => s.cards.find((c) => c.id === id);
   var sumOf = (l) => l.reduce((n3, t) => n3 + t.value, 0);
-  var LIMITS = { txs: 5e4, accounts: 100, cards: 100, recurring: 1e3, goals: 1e3, shared: 1e3, categoriesPerKind: 500 };
+  var LIMITS = { txs: 5e4, accounts: 100, cards: 100, recurring: 1e3, goals: 1e3, shared: 1e3, sims: 200, categoriesPerKind: 500 };
   function hasSafeMoneyTotals(s) {
     let total = 0;
     const add = (v) => {
@@ -338,7 +345,7 @@
       total += a;
       return total <= Number.MAX_SAFE_INTEGER;
     };
-    return s.txs.every((t) => add(t.value)) && s.accounts.every((a) => add(a.initial)) && s.cards.every((c) => add(c.limit)) && s.goals.every((g) => add(g.target) && add(g.saved) && add(g.monthly)) && s.recurring.every((r) => add(r.value)) && [...s.limits.values()].every(add);
+    return s.txs.every((t) => add(t.value)) && s.accounts.every((a) => add(a.initial)) && s.cards.every((c) => add(c.limit)) && s.goals.every((g) => add(g.target) && add(g.saved) && add(g.monthly)) && s.recurring.every((r) => add(r.value)) && [...s.limits.values()].every(add) && (s.sims ?? []).every((x) => add(x.target) && add(x.per) && add(x.start));
   }
   function growthError(s, next) {
     const grew = (a, b, max) => b > max && b > a;
@@ -348,6 +355,7 @@
     if (grew(s.recurring.length, next.recurring.length, LIMITS.recurring)) return `Limite de ${LIMITS.recurring.toLocaleString("pt-BR")} recorrências atingido.`;
     if (grew(s.goals.length, next.goals.length, LIMITS.goals)) return `Limite de ${LIMITS.goals.toLocaleString("pt-BR")} metas atingido.`;
     if (grew((s.shared ?? []).length, (next.shared ?? []).length, LIMITS.shared)) return `Limite de ${LIMITS.shared.toLocaleString("pt-BR")} despesas compartilhadas atingido.`;
+    if (grew((s.sims ?? []).length, (next.sims ?? []).length, LIMITS.sims)) return `Limite de ${LIMITS.sims} simulações salvas atingido.`;
     if (["expense", "income"].some((k) => grew(s.cats[k].length, next.cats[k].length, LIMITS.categoriesPerKind))) return `Limite de ${LIMITS.categoriesPerKind} categorias atingido.`;
     return null;
   }
@@ -408,6 +416,25 @@
     },
     // ---- saldos
     accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n3, t) => t.kind === "income" ? n3 + t.value : n3 - t.value, 0),
+    /**
+     * O que o Início enxerga (SALDO-ISOLADO.md): sem as contas isoladas (inTotal: false) e sem os lançamentos e as
+     * recorrências fora do cartão delas. Pagamentos de fatura feitos por elas ficam, para a fatura não parecer em
+     * aberto, e as reservas para meta também, para o mês não parecer por guardar. Uma meta que sai de uma conta isolada
+     * não desconta do Previsto: o dinheiro dela não está no Saldo atual. Sem conta isolada, devolve o próprio estado.
+     */
+    homeView(s) {
+      const out = new Set(s.accounts.filter(isIsolated).map((a) => a.id));
+      if (!out.size) return s;
+      return {
+        ...s,
+        accounts: s.accounts.filter((a) => !out.has(a.id)),
+        txs: s.txs.filter((t) => isCard(t) || !out.has(t.accountId) || (!!t.cardPayment || isGoal(t)) && t.paid),
+        goals: s.goals.filter((g) => g.outside || !out.has(GoalMonths.account(s, g).id)),
+        recurring: s.recurring.filter((r) => !!r.cardId || !out.has(r.accountId))
+      };
+    },
+    /** soma do saldo das contas que ficam fora do Saldo atual */
+    isolatedBalance: (s) => s.accounts.filter(isIsolated).reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
     currentBalance: (s) => s.accounts.reduce((n3, a) => n3 + Finance.accountBalance(s, a), 0),
     /** saldo previsto em [until]: pendências das contas + faturas em aberto que vencem até lá */
     futureBalance(s, until, today2) {
@@ -483,21 +510,26 @@
       return Array.from({ length: n3 }, (_, i) => base2 + (i === 0 ? rest : 0));
     },
     // ---- metas
-    goalPlan(g, today2) {
+    /**
+     * Quanto falta, o que o prazo pede por mês e quando a meta termina. O que já foi guardado neste mês conta: com o mês
+     * resolvido (guardado ou pulado), a conta do fim começa no mês que vem (METAS.md).
+     */
+    goalPlan(s, g, today2) {
+      const now = g.monthly > 0 ? GoalMonths.want(s, g, today2) : 0, cur = ymOf(today2);
       const remaining = Math.max(0, g.target - g.saved);
       if (remaining === 0) return { remaining: 0, done: true, needed: null, eta: null, late: false, pastDue: false };
       let needed = null, pastDue = false;
       if (g.deadline) {
         if (g.deadline < today2) pastDue = true;
         else {
-          const months = ymOf(g.deadline) - ymOf(today2) + 1;
+          const months = Math.max(1, ymOf(g.deadline) - cur + (g.monthly > 0 && now <= 0 ? 0 : 1));
           needed = Math.floor((remaining + months - 1) / months);
         }
       }
       let eta = null, late = false;
       if (g.monthly > 0) {
-        const months = Math.min(1200, Math.floor((remaining + g.monthly - 1) / g.monthly));
-        eta = ymOf(today2) + months - 1;
+        const rest = Math.max(0, remaining - Math.max(0, now));
+        eta = cur + Math.min(1200, Math.floor((rest + g.monthly - 1) / g.monthly));
         if (g.deadline && eta > ymOf(g.deadline)) late = true;
       }
       return { remaining, done: false, needed, eta, late, pastDue };
@@ -554,6 +586,74 @@
       return [...bills, ...invs].map((r, i) => [r, i]).sort((a, b) => a[0].date < b[0].date ? -1 : a[0].date > b[0].date ? 1 : a[1] - b[1]).slice(0, limit).map((x) => x[0]);
     },
     nextDue: (s, today2) => Finance.upcomingDues(s, today2, 1)[0] ?? null
+  };
+  var MARKS_MAX = 600;
+  var withClosed = (g, ym, on) => {
+    const rest = (g.closed ?? []).filter((m3) => m3 !== ym);
+    return on ? [...rest, ym].sort((a, b) => a - b) : rest;
+  };
+  var withMark = (g, ym, v) => {
+    const m3 = { ...g.marks ?? {} };
+    if (v > 0) m3[ym] = v;
+    else delete m3[ym];
+    return m3;
+  };
+  var GoalMonths = {
+    mark: (g, ym) => g.marks?.[ym] ?? 0,
+    isClosed: (g, ym) => (g.closed ?? []).includes(ym),
+    /** guardado na meta no mês: o que saiu das contas (menos o que voltou) mais o que foi guardado por fora */
+    saved(s, g, ym) {
+      let n3 = GoalMonths.mark(g, ym);
+      for (const t of s.txs) if (t.goalId === g.id && t.paid && ymOf(t.date) === ym) n3 += t.kind === "expense" ? t.value : -t.value;
+      return n3;
+    },
+    /** quanto falta guardar neste mês (0 = já guardou, pulou, não tem valor por mês ou a meta terminou) */
+    want(s, g, today2) {
+      const left = Math.max(0, g.target - g.saved), cur = ymOf(today2);
+      if (!(g.monthly > 0) || !left || GoalMonths.isClosed(g, cur)) return 0;
+      return Math.min(Math.max(0, g.monthly - GoalMonths.saved(s, g, cur)), left);
+    },
+    /** conta de onde sai o dinheiro: a escolhida na meta; sem escolha, a do último depósito; senão, a primeira */
+    account(s, g) {
+      const own = g.account && account(s, g.account);
+      if (own) return own;
+      let last = null;
+      for (const t of s.txs) if (t.goalId === g.id && t.kind === "expense" && (!last || t.date > last.date)) last = t;
+      return last && account(s, last.accountId) || s.accounts[0];
+    },
+    /**
+     * Guarda [value] no mês [ym]. [close] = o mês fica resolvido mesmo com menos do que o combinado (o que faltou vai para
+     * o fim da meta). Mês passado leva a data do último dia dele; mês que ainda não chegou é recusado.
+     */
+    save(s, id, ym, value, today2, close = false) {
+      const g = s.goals.find((x) => x.id === id), cur = ymOf(today2);
+      if (!g) return err("Meta não encontrada.", "Meta");
+      if (ym > cur) return err("Dá para guardar neste mês ou em um que já passou.", "Mês que ainda não chegou");
+      const v = Math.min(value, g.target - g.saved);
+      if (!(v > 0)) return err("Não há valor para guardar neste mês.", "Meta");
+      const next = { ...g, saved: g.saved + v, closed: withClosed(g, ym, close) };
+      if (g.outside) next.marks = withMark(g, ym, GoalMonths.mark(g, ym) + v);
+      const goals = s.goals.map((x) => x.id === id ? next : x);
+      if (g.outside) return ok({ ...s, goals });
+      return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(g.name, id, v, GoalMonths.account(s, g).id, ym === cur ? today2 : ymLast(ym))] });
+    },
+    /** pular o mês: nada é guardado, e ele deixa de contar no previsto e no "falta guardar" */
+    skip: (s, id, ym) => ({ ...s, goals: s.goals.map((g) => g.id === id ? { ...g, closed: withClosed(g, ym, true) } : g) }),
+    /** desmarca o mês: o que foi guardado nele sai da meta e volta para a conta (o lançamento some) */
+    undo(s, id, ym) {
+      const g = s.goals.find((x) => x.id === id);
+      if (!g) return err("Meta não encontrada.", "Meta");
+      const txs = s.txs.filter((t) => t.goalId === id && ymOf(t.date) === ym);
+      if (txs.some((t) => t.kind === "income")) return err("Você guardou e retirou dinheiro neste mês. Para acertar, abra Editar meta ou exclua o lançamento em Lançamentos.", "Este mês tem retirada");
+      const v = sumOf(txs) + GoalMonths.mark(g, ym);
+      if (v > g.saved) return err("Parte desse dinheiro já foi retirada da meta.", "Não dá para desmarcar");
+      const ids = new Set(txs.map((t) => t.id));
+      return ok({
+        ...s,
+        txs: s.txs.filter((t) => !ids.has(t.id)),
+        goals: s.goals.map((x) => x.id === id ? { ...x, saved: x.saved - v, closed: withClosed(x, ym, false), marks: withMark(x, ym, 0) } : x)
+      });
+    }
   };
   var Csv = {
     cell(v) {
@@ -769,6 +869,68 @@
       const ids = /* @__PURE__ */ new Set([t.id, ...Ops.laterInGroup(s, t).map((x) => x.id)]);
       return ok({ ...s, txs: s.txs.map((x) => ids.has(x.id) ? Ops.shiftInvoice(s, x, months) : x) });
     },
+    /** marca no começo da descrição das parcelas antecipadas */
+    ANTICIPATED: "Antecipada · ",
+    /** Parcelas de uma compra no cartão que ainda não chegaram à fatura aberta, por data (ANTECIPAR.md). */
+    futureParcels(s, id, today2 = todayStr()) {
+      const t = s.txs.find((x) => x.id === id), c = t && isCard(t) && card(s, t.cardId);
+      if (!c || !t.groupId || t.value <= 0) return [];
+      const open = Finance.invoiceYm(c, today2);
+      return s.txs.filter((x) => x.groupId === t.groupId && x.cardId === t.cardId && x.value > 0 && Finance.txInvoiceYm(c, x) > open).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.parcelN - b.parcelN);
+    },
+    /**
+     * Antecipar as últimas [count] parcelas futuras: como no app do banco, elas vão para a fatura aberta (data de hoje), e o
+     * [discount] (opcional) entra como estorno no mesmo cartão e na mesma categoria. O parcelamento acaba antes.
+     * [payNow]: o valor (parcelas − desconto) sai hoje da conta [accountId] como pagamento da fatura, e o limite volta na
+     * hora. Desligado, ele fica na fatura aberta, como os outros gastos.
+     */
+    anticipateParcels(s, id, count2, discount, today2 = todayStr(), payNow = false, accountId = "") {
+      const future = Ops.futureParcels(s, id, today2), T = "Antecipar parcelas", D = "Desconto inválido";
+      if (!future.length) return err("Esta compra não tem parcelas em faturas futuras para antecipar.", T);
+      if (!Number.isInteger(count2) || count2 < 1 || count2 > future.length) return err(`Escolha de 1 a ${future.length} parcelas.`, T);
+      const chosen = future.slice(-count2), sum4 = sumOf(chosen);
+      const off = blank(discount) ? 0 : Money.parse(discount);
+      if (off == null) return err("Informe o desconto em reais. Ex.: 12,34", D);
+      if (off < 0) return err("O desconto não pode ser negativo.", D);
+      if (off >= sum4) return err(`O desconto precisa ser menor que o valor das parcelas antecipadas (${Money.format(sum4)}).`, D);
+      const ids = new Set(chosen.map((x) => x.id)), first = chosen[0], cut = (d) => [...d].slice(0, Ops.TX_DESC_MAX).join("").trimEnd();
+      const txs = s.txs.map((x) => !ids.has(x.id) ? x : {
+        ...x,
+        date: today2,
+        scheduledDate: null,
+        invoice: null,
+        desc: x.desc.startsWith(Ops.ANTICIPATED) ? x.desc : cut(Ops.ANTICIPATED + x.desc)
+      });
+      const name = Ops.parcelBase(first.desc);
+      if (off > 0) txs.push(tx({
+        id: newId(),
+        kind: "expense",
+        value: -off,
+        date: today2,
+        desc: cut(`Desconto da antecipação · ${name}`),
+        category: first.category,
+        paid: true,
+        accountId: first.accountId,
+        cardId: first.cardId
+      }));
+      if (payNow) {
+        const acc = (account(s, accountId) ?? account(s, first.accountId) ?? s.accounts[0]).id;
+        txs.push(tx({
+          id: newId(),
+          kind: "expense",
+          value: sum4 - off,
+          date: today2,
+          desc: cut(`Antecipação · ${name}`),
+          category: CARD_PAYMENT_CAT,
+          paid: true,
+          accountId: acc,
+          cardPayment: first.cardId
+        }));
+      }
+      return okGrow(s, { ...s, txs });
+    },
+    /** "Notebook (3/10)" → "Notebook" */
+    parcelBase: (desc) => String(desc ?? "").replace(/\s*\(?\d+\/\d+\)?\s*$/, "").trim() || String(desc ?? ""),
     laterParcels(s, id) {
       const t = s.txs.find((x) => x.id === id);
       if (!t || !t.groupId) return [];
@@ -783,7 +945,7 @@
       let goals = s.goals;
       for (const t of s.txs) {
         if (!ids.has(t.id) || !isGoal(t)) continue;
-        goals = goals.map((g) => g.id !== t.goalId ? g : { ...g, saved: Math.max(0, t.kind === "expense" ? g.saved - t.value : g.saved + t.value) });
+        goals = goals.map((g) => g.id !== t.goalId ? g : { ...g, saved: Math.max(0, t.kind === "expense" ? g.saved - t.value : g.saved + t.value), closed: withClosed(g, ymOf(t.date), false) });
       }
       return { ...s, txs: s.txs.filter((x) => !ids.has(x.id)), goals };
     },
@@ -822,9 +984,11 @@
     /**
      * [move]: quanto guardar (positivo) ou retirar (negativo) agora. Com [fromAccount], o valor sai da conta [accountId]
      * (ou volta para ela) num lançamento de reserva para meta, que não conta como despesa nem receita.
-     * Sem [fromAccount], só o valor guardado na meta muda (como antes da 1.7.0 do Android).
+     * Sem [fromAccount], só o valor guardado na meta muda, anotado no mês (g.marks).
+     * [outside]: a meta é guardada fora das contas (true) ou sai de [accountId] (false); null = fica como está.
+     * Numa meta nova, [move] é o valor para começar.
      */
-    saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = "", today2 = todayStr()) {
+    saveGoal(s, id, name, target, move, deadline, monthly, fromAccount = false, accountId = "", today2 = todayStr(), outside = null) {
       const n3 = clean(name, 60), t = Money.parse(target), m3 = blank(monthly) ? 0 : Money.parse(monthly);
       if (!n3) return err("Informe o nome da meta.");
       if (t == null || t <= 0) return err("Informe um valor de meta maior que zero. Ex.: 1500,50");
@@ -832,15 +996,35 @@
       const mv = blank(move) ? 0 : Money.parse(move);
       if (mv == null) return err("Valor a guardar inválido.");
       if (deadline && !validDate(deadline)) return err("Informe um prazo válido ou deixe em branco.");
-      if (id == null) return okGrow(s, { ...s, goals: [...s.goals, { id: newId(), name: n3, target: t, saved: 0, deadline: deadline || null, monthly: m3 }] });
+      const keep = outside === false && account(s, accountId) ? accountId : "", cur = ymOf(today2);
+      if (id == null) {
+        if (mv < 0) return err("Valor a guardar inválido.");
+        if (mv > t) return err("O valor para começar é maior do que a meta.");
+        const g = { id: newId(), name: n3, target: t, saved: 0, deadline: deadline || null, monthly: m3, account: keep, outside: outside === true, marks: {}, closed: [] };
+        const created = { ...s, goals: [...s.goals, g] };
+        if (!mv) return okGrow(s, created);
+        const o = GoalMonths.save(created, g.id, cur, mv, today2);
+        return o.ok ? okGrow(s, o.state) : o;
+      }
       const old = s.goals.find((g) => g.id === id);
       if (!old) return err("Meta não encontrada.");
       const sum4 = old.saved + mv;
       if (!Number.isSafeInteger(sum4)) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
       const saved = Math.max(0, sum4);
       if (saved > MAX_ABS_CENTS) return err("O valor guardado excede o limite seguro.", "Limite financeiro excedido");
-      const goals = s.goals.map((g) => g.id === id ? { ...g, name: n3, target: t, deadline: deadline || null, monthly: m3, saved } : g);
       const moved = saved - old.saved;
+      const marks = fromAccount || !moved ? old.marks ?? {} : withMark(old, cur, GoalMonths.mark(old, cur) + moved);
+      const goals = s.goals.map((g) => g.id === id ? {
+        ...g,
+        name: n3,
+        target: t,
+        deadline: deadline || null,
+        monthly: m3,
+        saved,
+        marks,
+        outside: outside ?? !!g.outside,
+        account: outside == null ? g.account ?? "" : keep || g.account || ""
+      } : g);
       if (!fromAccount || moved === 0) return ok({ ...s, goals });
       const acc = account(s, accountId) ? accountId : s.accounts[0].id;
       return okGrow(s, { ...s, goals, txs: [...s.txs, goalTx(n3, id, moved, acc, today2)] });
@@ -865,12 +1049,28 @@
       const acc = last && account(s, last.accountId) ? last.accountId : s.accounts[0].id;
       return { ...rest, txs: [...rest.txs, goalTx(g.name, id, -back, acc, today2, "Meta excluída")] };
     },
-    saveAccount(s, id, name, initial) {
+    /** Guarda uma simulação do "E se…?" para rever depois. Não muda nenhum número do app. */
+    saveSimulation(s, id, name, start, per2, months, target, buy, today2 = todayStr()) {
+      if (!(per2 > 0) || !Number.isInteger(months) || months < 1 || months > 600 || !(target > 0) || !(start >= 0)) return err("Complete a simulação antes de salvar.");
+      const sims = s.sims ?? [];
+      const sim = { id: id ?? newId(), name: clean(name, 40) || Ops.simulationName(per2, buy), start, per: per2, months, target, created: today2, buy: !!buy };
+      return okGrow(s, { ...s, sims: sims.some((x) => x.id === sim.id) ? sims.map((x) => x.id === sim.id ? sim : x) : [sim, ...sims] });
+    },
+    simulationName: (per2, buy) => buy ? "Compra" : `Guardar ${Money.format(per2)} por mês`,
+    deleteSimulation: (s, id) => ({ ...s, sims: (s.sims ?? []).filter((x) => x.id !== id) }),
+    /** [inTotal] false = conta isolada: fica fora do Saldo atual e do Previsto do Início (SALDO-ISOLADO.md) */
+    saveAccount(s, id, name, initial, inTotal = true) {
       const n3 = clean(name, 40), ini = blank(initial) ? 0 : Money.parse(initial);
       if (!n3) return err("Informe o nome da conta.");
       if (ini == null) return err("Saldo inicial inválido. Ex.: 1.250,00 ou -300");
-      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n3, initial: ini }] });
-      return ok({ ...s, accounts: s.accounts.map((a) => a.id === id ? { ...a, name: n3, initial: ini } : a) });
+      if (!inTotal && !s.accounts.some((a) => a.id !== id && !isIsolated(a))) return err("Deixe pelo menos uma conta contando no Saldo atual.", "Saldo atual");
+      const extra = inTotal ? {} : { inTotal: false };
+      if (id == null) return okGrow(s, { ...s, accounts: [...s.accounts, { id: newId(), name: n3, initial: ini, ...extra }] });
+      return ok({ ...s, accounts: s.accounts.map((a) => {
+        if (a.id !== id) return a;
+        const { inTotal: _, ...rest } = a;
+        return { ...rest, name: n3, initial: ini, ...extra };
+      }) });
     },
     deleteAccount(s, id) {
       if (s.accounts.length <= 1) return err("Mantenha pelo menos uma conta.", "Conta necessária");
@@ -881,7 +1081,8 @@
         ...s,
         accounts: rest,
         txs: s.txs.map((t) => t.accountId === id ? { ...t, accountId: first } : t),
-        recurring: s.recurring.map((r) => r.accountId === id ? { ...r, accountId: first } : r)
+        recurring: s.recurring.map((r) => r.accountId === id ? { ...r, accountId: first } : r),
+        goals: s.goals.map((g) => g.account === id ? { ...g, account: "" } : g)
       });
     },
     saveCard(s, id, name, limit, close, due2) {
@@ -1069,6 +1270,15 @@
   };
   var parseDate = (v) => validDate(v) ? v : null;
   var parseYm = (v) => typeof v === "string" && YM_RE.test(v) ? ymOf(v + "-01") : null;
+  function monthMarks(v) {
+    const out = {};
+    if (isObj(v)) for (const [k, x] of Object.entries(v).slice(0, MARKS_MAX)) {
+      const ym = parseYm(k), c = cents(x);
+      if (ym != null && c > 0) out[ym] = c;
+    }
+    return out;
+  }
+  var monthList = (v) => Array.isArray(v) ? [...new Set(v.slice(0, MARKS_MAX).map(parseYm).filter((m3) => m3 != null))].sort((a, b) => a - b) : [];
   function normalize(raw, { enforceLimits = true } = {}) {
     if (!isObj(raw)) throw new BackupError("Formato inválido");
     if (!Array.isArray(raw.txs)) throw new BackupError("Backup sem lista de lançamentos");
@@ -1114,7 +1324,7 @@
       }
       const id = idFor(x.id), r = rawId(x.id);
       if (r && !accMap.has(r)) accMap.set(r, id);
-      accounts.push({ id, name: str(x.name, 40), initial: cents(x.initial) });
+      accounts.push({ id, name: str(x.name, 40), initial: cents(x.initial), ...x.inTotal === false ? { inTotal: false } : {} });
     }
     if (!accounts.length) {
       used.add(MAIN_ACCOUNT);
@@ -1212,13 +1422,31 @@
         d.goals++;
         continue;
       }
-      goals.push({ id: idFor(g.id), name: str(g.name, 60), target, saved: Math.max(0, cents(g.saved)), deadline: parseDate(g.deadline), monthly: Math.max(0, cents(g.monthly)) });
+      goals.push({
+        id: idFor(g.id),
+        name: str(g.name, 60),
+        target,
+        saved: Math.max(0, cents(g.saved)),
+        deadline: parseDate(g.deadline),
+        monthly: Math.max(0, cents(g.monthly)),
+        account: rawId(g.account) && accMap.has(rawId(g.account)) ? accMap.get(rawId(g.account)) : "",
+        outside: g.outside === true,
+        marks: monthMarks(g.marks),
+        closed: monthList(g.closed)
+      });
     }
     const shared = [];
     if (Array.isArray(raw.shared)) for (const x of raw.shared) {
       const e = normalizeShared(isObj(x) ? x : null, idFor);
       if (e) shared.push(e);
       else d.shared++;
+    }
+    const sims = [];
+    if (Array.isArray(raw.sims)) for (const x of raw.sims.slice(0, LIMITS.sims)) {
+      if (!isObj(x)) continue;
+      const name = str(x.name, 40), per2 = cents(x.per), target = cents(x.target), months = intIn(x.months, 1, 600, 0), created = parseDate(x.created);
+      if (!name || per2 <= 0 || target <= 0 || !months || !created) continue;
+      sims.push({ id: idFor(x.id), name, start: Math.max(0, cents(x.start)), per: per2, months, target, created, buy: x.buy === true });
     }
     const limits = /* @__PURE__ */ new Map();
     if (isObj(raw.limits)) for (const [k, v] of Object.entries(raw.limits)) {
@@ -1227,7 +1455,7 @@
     }
     const al = num(raw.autoLock), autoLock = al != null && AUTOLOCK_OPTIONS.includes(Math.round(al)) ? Math.round(al) : 0;
     const hiddenFeatures = Features.sanitize(Array.isArray(raw.hiddenFeatures) ? raw.hiddenFeatures : []);
-    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, hiddenFeatures };
+    const state = { txs: Transfers.sanitize(txs), goals, accounts, cards, recurring, cats, limits, privacy: raw.privacy === true, autoLock, theme: themeOf(raw.theme), shared, sims, hiddenFeatures };
     if (!hasSafeMoneyTotals(state)) throw new BackupError("O total dos valores excede o limite seguro");
     const bv = num(raw.backupVersion), version = bv != null && bv >= 0 && bv <= 2147483647 ? Math.round(bv) : null;
     return {
@@ -1328,8 +1556,20 @@
         if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
         return x;
       }),
-      goals: s.goals.map((g) => ({ id: g.id, name: g.name, target: R2(g.target), saved: R2(g.saved), deadline: g.deadline || "", monthly: R2(g.monthly) })),
-      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R2(a.initial) })),
+      goals: s.goals.map((g) => ({
+        id: g.id,
+        name: g.name,
+        target: R2(g.target),
+        saved: R2(g.saved),
+        deadline: g.deadline || "",
+        monthly: R2(g.monthly),
+        // só o que foi usado: um backup sem nada disso continua igual ao das versões antigas
+        ...g.account ? { account: g.account } : {},
+        ...g.outside ? { outside: true } : {},
+        ...Object.keys(g.marks ?? {}).length ? { marks: Object.fromEntries(Object.entries(g.marks).sort((a, b) => a[0] - b[0]).map(([m3, v]) => [ymStr(+m3), R2(v)])) } : {},
+        ...g.closed?.length ? { closed: g.closed.map(ymStr) } : {}
+      })),
+      accounts: s.accounts.map((a) => ({ id: a.id, name: a.name, initial: R2(a.initial), ...isIsolated(a) ? { inTotal: false } : {} })),
       cards: s.cards.map((c) => ({ id: c.id, name: c.name, limit: R2(c.limit), close: c.close, due: c.due })),
       recurring: s.recurring.map((r) => ({
         id: r.id,
@@ -1371,6 +1611,8 @@
       }
       return x;
     });
+    const sims = s.sims ?? [];
+    if (sims.length || opts.alwaysShared) o.sims = sims.map((x) => ({ id: x.id, name: x.name, start: R2(x.start), per: R2(x.per), months: x.months, target: R2(x.target), created: x.created, ...x.buy ? { buy: true } : {} }));
     o.backupVersion = BACKUP_VERSION;
     if (meta) o._backup = meta;
     return JSON.stringify(o).replace(/"\\u0000R(-?\d+\.\d{2})\\u0000"/g, "$1");
@@ -2384,9 +2626,9 @@
      */
     project(list2, today2, minCount = PACE_MIN_COUNT) {
       const ym = ymOf(today2), day = dom(today2), len = ymLen(ym);
-      const month = list2.filter((t) => ymOf(t.date) === ym);
-      const committed = sum(month.filter((t) => isFixed(t) || !t.paid));
-      const vars = month.filter((t) => !isFixed(t) && t.paid && dom(t.date) <= day);
+      const month2 = list2.filter((t) => ymOf(t.date) === ym);
+      const committed = sum(month2.filter((t) => isFixed(t) || !t.paid));
+      const vars = month2.filter((t) => !isFixed(t) && t.paid && dom(t.date) <= day);
       const variable = sum(vars), biggest = vars.reduce((m3, t) => Math.max(m3, t.value), 0);
       const oneOff = variable > 0 && biggest > variable * ONE_OFF_SHARE ? biggest : 0;
       return {
@@ -2465,10 +2707,10 @@
     },
     smallSpends(s, today2, money3) {
       const ym = ymOf(today2);
-      const month = expenses(s).filter((t) => t.paid && ymOf(t.date) === ym && t.date <= today2);
-      const small = month.filter((t) => t.value > 0 && t.value <= SMALL_VALUE);
+      const month2 = expenses(s).filter((t) => t.paid && ymOf(t.date) === ym && t.date <= today2);
+      const small = month2.filter((t) => t.value > 0 && t.value <= SMALL_VALUE);
       if (small.length < SMALL_MIN_COUNT) return null;
-      const total = sum(small), all = sum(month);
+      const total = sum(small), all = sum(month2);
       const freq = [...groupBy(small, (t) => Text.key(t.desc))].filter(([k, l]) => k && l.length >= 2).map((e, i) => [e, i]).sort((a, b) => b[0][1].length - a[0][1].length || a[1] - b[1]).slice(0, 3).map(([[, l]]) => `“${l[0].desc}” (${l.length}×)`).join(", ");
       return insight(
         `small:${ym}:${small.length}`,
@@ -3942,6 +4184,10 @@ Public License instead of this License.  But first, please read
     accumulateBalance: false,
     /** "Efeito vidro" (Ajustes › Aparência): cartões translúcidos sobre brilhos suaves, em todos os temas */
     glass: false,
+    /** o que avisar, com quanta antecedência e em que dias (NotifyRules.options); null = o padrão */
+    notify: null,
+    /** cartões em que a última antecipação de parcelas foi paga na hora com o saldo da conta: { [cardId]: true } */
+    payNowCards: {},
     /** a apresentação de boas-vindas já foi vista (ou o app já tinha dados ao abrir) */
     welcomeSeen: false,
     /** backup automático: { enabled, keep, folder, lastAt, lastFile, lastError, lastDay } (autobackup.js); a pasta e a senha ficam no IndexedDB */
@@ -4332,6 +4578,7 @@ Public License instead of this License.  But first, please read
       sheetOnClose = null;
       d.close();
     }
+    const before = d.querySelector("#sheetTitle")?.textContent;
     d.dataset.ground = o.ground || "base";
     d.className = "sheet" + (o.wide ? " wide" : "") + (o.cls ? " " + o.cls : "");
     d.innerHTML = o.raw ? o.body : `<div class="sheetInner"><div class="handle" aria-hidden="true"></div>
@@ -4351,6 +4598,9 @@ Public License instead of this License.  But first, please read
       if (!$("#picker")?.open) tryClose();
     };
     d.showModal();
+    if (before !== d.querySelector("#sheetTitle")?.textContent) {
+      for (const el of [d, d.querySelector(".sheetInner"), d.querySelector(".sheetBody")]) if (el) el.scrollTop = 0;
+    }
     o.onMount?.(d);
     const first = d.querySelector(o.focus || ".sheetBody input:not([type=hidden]):not([type=checkbox]):not([readonly]), .sheetBody select, .sheetBody textarea");
     if (first && (o.focus || window.matchMedia("(min-width: 900px)").matches)) first.focus();
@@ -4375,6 +4625,7 @@ Public License instead of this License.  But first, please read
   var formData = (form) => Object.fromEntries([...new FormData(form).entries()]);
   var why = (text) => `<details class="why"><summary>${icon("help", 16)}<span>Por quê?</span></summary><p>${esc(text)}</p></details>`;
   var backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ""}${o.id ? ` id="${o.id}"` : ""}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join("") : ""} aria-label="Voltar para ${attr(label)}">${icon("chevron-left", 22)}<span>${esc(label)}</span></button>`;
+  var choice = (name, value, on, title, text) => `<label class="choice"><input type="radio" name="${name}" value="${attr(value)}"${on ? " checked" : ""}><span><b>${esc(title)}</b><small>${esc(text)}</small></span></label>`;
   var segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? " " + o.cls : ""}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ""}>${options.map(([v, l, ic]) => `<button type="button" role="radio" data-v="${attr(v)}" aria-checked="${String(v) === String(value)}" tabindex="${String(v) === String(value) ? 0 : -1}">${ic ? icon(ic, 18) : ""}${esc(l)}</button>`).join("")}</div>`;
   function bindSegmented(root, name, onPick) {
     const box = root.querySelector(`[data-seg="${CSS.escape(name)}"]`);
@@ -4505,8 +4756,8 @@ Public License instead of this License.  But first, please read
       const items = o.options.filter((x) => !f2 || fold3(x.label).includes(f2));
       const newBtn = d.querySelector("[data-new]");
       if (newBtn) newBtn.hidden = !!f2;
-      const typed = String(q || "").trim();
-      const createRow = o.create && f2 && !o.options.some((x) => fold3(x.label).trim() === f2) ? `<button type="button" class="pickRow pickCreate" data-create="${attr(typed)}">${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.label(typed))}</b></span></button>` : "";
+      const typed2 = String(q || "").trim();
+      const createRow = o.create && f2 && !o.options.some((x) => fold3(x.label).trim() === f2) ? `<button type="button" class="pickRow pickCreate" data-create="${attr(typed2)}">${toneTile("add", "accent", 36)}<span class="meta"><b>${esc(o.create.label(typed2))}</b></span></button>` : "";
       let lastGroup = null;
       listEl.innerHTML = createRow + (items.length ? items.map((x) => {
         const head = x.group && x.group !== lastGroup ? `<h4 class="pickGroup">${esc(x.group)}</h4>` : "";
@@ -4553,7 +4804,7 @@ Public License instead of this License.  But first, please read
   }
 
   // js/ctx.js
-  var APP_VERSION = "1.9.0";
+  var APP_VERSION = "1.10.0";
   var ctx = {
     state: null,
     // dados (AppState do core)
@@ -4575,6 +4826,8 @@ Public License instead of this License.  But first, please read
     cal: { ym: null, day: null },
     /** página aberta dentro de Meu dinheiro e Ajustes (null = a tela principal); vem do endereço (#meu-dinheiro/contas) */
     page: { money: null, prefs: null },
+    /** meta aberta em #meu-dinheiro/meta/<id> */
+    goalId: null,
     // preenchidos por app.js
     commit: null,
     replace: null,
@@ -4672,6 +4925,112 @@ Public License instead of this License.  But first, please read
     return out;
   }
 
+  // js/homeadvice.js
+  var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var due = (title, amount, date, category, refId, invoice = false) => ({ title, amount, date, category, refId, invoice });
+  var byDateTitle = (a, b) => cmp(a.date, b.date) || cmp(a.title, b.title);
+  var HomeAdvice = {
+    /**
+     * Contas a pagar pendentes do mês [ym]: despesas fora do cartão ainda não pagas e faturas em aberto que vencem no
+     * mês (no mês atual, também as atrasadas): as mesmas que formam o "A pagar" de Totals.
+     */
+    monthBills(s, ym, today2) {
+      const current = ym === ymOf(today2), first = ymFirst(ym);
+      const bills = s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "expense" && (ymOf(t.date) === ym || current && t.date < first)).map((t) => due(t.desc, t.value, t.date, t.category, t.id));
+      const invs = current ? s.cards.flatMap((c) => Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0 && i.due <= ymLast(ym)).map((i) => due(`Fatura ${c.name}`, i.open, i.due, CARD_PAYMENT_CAT, c.id, true))) : MonthCalendar.invoicesDue(s, ym, today2).map((i) => due(`Fatura ${i.cardName}`, i.amount, i.due, CARD_PAYMENT_CAT, i.cardId, true));
+      return [...bills, ...invs].sort(byDateTitle);
+    },
+    /** valores a receber pendentes do mês [ym] (os mesmos do "Falta receber"; com [today] no mês atual, também os atrasados), do mais antigo para o mais novo */
+    monthIncome(s, ym, today2 = null) {
+      const first = ymFirst(ym), current = today2 != null && ym === ymOf(today2);
+      return s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "income" && (ymOf(t.date) === ym || current && t.date < first)).map((t) => due(t.desc, t.value, t.date, t.category, t.id)).sort((a, b) => cmp(a.date, b.date) || b.amount - a.amount);
+    },
+    /** próximo recebimento pendente do mês, para o cartão "Falta receber" (null = tudo recebido) */
+    nextIncome: (s, today2) => HomeAdvice.monthIncome(s, ymOf(today2), today2)[0] ?? null,
+    /**
+     * Risco no próximo dia com contas: soma as contas pendentes até esse dia (atrasadas contam como de hoje); se o
+     * saldo de hoje não cobre, devolve { day, bills, balance, missing, income (o maior a receber até lá, ou null), sameDay }.
+     * null = sem risco ou sem contas pendentes no mês.
+     */
+    risk(s, today2) {
+      const ym = ymOf(today2);
+      const bills = HomeAdvice.monthBills(s, ym, today2);
+      if (!bills.length) return null;
+      const eff = (d) => d < today2 ? today2 : d;
+      const day = bills.map((b) => eff(b.date)).reduce((a, b) => b < a ? b : a);
+      const c = bills.filter((b) => eff(b.date) <= day).reduce((n3, b) => n3 + b.amount, 0);
+      const balance = Finance.currentBalance(Finance.homeView(s));
+      if (balance >= c) return null;
+      let best = null;
+      for (const i of HomeAdvice.monthIncome(s, ym, today2)) {
+        if (eff(i.date) > day) continue;
+        if (!best || i.amount > best.amount || i.amount === best.amount && i.date > best.date) best = i;
+      }
+      const income = best ? { ...best, date: eff(best.date) } : null;
+      return { day, bills: c, balance, missing: c - balance, income, sameDay: income != null && income.date >= day };
+    },
+    /**
+     * Próximos vencimentos do Início, agrupados por data: [{ date, nextMonth (de um mês seguinte: não entra no
+     * "Falta pagar" do mês), overdue, items }].
+     */
+    upcoming(s, today2, limit = 4) {
+      const bills = s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "expense").map((t) => due(t.desc, t.value, t.date, t.category, t.id));
+      const invs = s.cards.flatMap((c) => Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).map((i) => due(`Fatura ${c.name}`, i.open, i.due, CARD_PAYMENT_CAT, c.id, true)));
+      const groups = /* @__PURE__ */ new Map();
+      for (const d of [...bills, ...invs].sort(byDateTitle).slice(0, Math.max(0, limit))) {
+        const g = groups.get(d.date);
+        if (g) g.push(d);
+        else groups.set(d.date, [d]);
+      }
+      return [...groups].map(([date, items]) => ({ date, nextMonth: ymOf(date) > ymOf(today2), overdue: date < today2, items }));
+    },
+    /** linhas do resumo que só repetem o que os cartões de cima já mostram ("faltam … a pagar", "a receber") */
+    repeatsCards: (line2) => line2.startsWith("Ainda faltam ") || line2.startsWith("A receber neste mês")
+  };
+
+  // js/goalmonths.js
+  var MAX_CELLS = 24;
+  var GoalView = {
+    /**
+     * O que sobra na conta depois das contas que ainda vencem neste mês (e das atrasadas). As faturas não têm conta até
+     * serem pagas: contam na primeira, que é a que "Pagar fatura" sugere.
+     */
+    free(s, accountId, today2) {
+      const acc = account(s, accountId);
+      if (!acc) return 0;
+      const byId = new Map(s.txs.map((t) => [t.id, t]));
+      const bills = HomeAdvice.monthBills(s, ymOf(today2), today2).filter((b) => b.invoice ? acc.id === s.accounts[0].id : byId.get(b.refId)?.accountId === acc.id).reduce((n3, b) => n3 + b.amount, 0);
+      return Finance.accountBalance(s, acc) - bills;
+    },
+    /** o mesmo, somando as contas do Saldo atual: é o que dá para usar numa simulação sem faltar para o mês */
+    freeTotal: (s, today2) => Finance.currentBalance(Finance.homeView(s)) - HomeAdvice.monthBills(s, ymOf(today2), today2).reduce((n3, b) => n3 + b.amount, 0),
+    /**
+     * Os meses da meta: { cells: [{ ym, amount, state }], done, left, more }.
+     * state: DONE (guardado), CURRENT (este mês, ainda falta), MISSED (passou sem guardar), SKIPPED, FUTURE.
+     * done = meses guardados; left = quantos ainda faltam; more = meses que não couberam em cells.
+     */
+    grid(s, g, today2) {
+      const cur = ymOf(today2), amounts = /* @__PURE__ */ new Map();
+      const add = (ym, v) => amounts.set(ym, (amounts.get(ym) || 0) + v);
+      for (const t of s.txs) if (t.goalId === g.id && t.paid) add(ymOf(t.date), t.kind === "expense" ? t.value : -t.value);
+      for (const [ym, v] of Object.entries(g.marks ?? {})) add(+ym, v);
+      const complete = g.saved >= g.target, closed = new Set(g.closed ?? []);
+      const touched = [...[...amounts].filter((e) => e[1] > 0).map((e) => e[0]), ...closed].filter((m3) => m3 <= cur);
+      const first = Math.max(touched.length ? Math.min(...touched) : cur, cur - 11);
+      const end = complete ? touched.length ? Math.max(...touched) : cur : Math.max(Finance.goalPlan(s, g, today2).eta ?? cur, cur);
+      const cells = [];
+      let more = 0;
+      for (let m3 = first; m3 <= end; m3++) {
+        const a = amounts.get(m3) || 0;
+        const state = m3 > cur ? "FUTURE" : a > 0 && (m3 < cur || a >= g.monthly || closed.has(m3) || complete) ? "DONE" : closed.has(m3) ? "SKIPPED" : m3 === cur ? "CURRENT" : "MISSED";
+        if (cells.length < MAX_CELLS) cells.push({ ym: m3, amount: Math.max(0, a), state });
+        else more++;
+      }
+      const left = cells.filter((c) => c.state === "CURRENT" || c.state === "FUTURE").length + more;
+      return { cells, done: cells.filter((c) => c.state === "DONE").length, left: complete ? 0 : left, more };
+    }
+  };
+
   // js/simulator.js
   var Simulator = {
     /**
@@ -4688,6 +5047,15 @@ Public License instead of this License.  But first, please read
     /** guardar perMonth por months meses */
     save(base2, perMonth, months) {
       return { perMonth, months, total: perMonth * months, newLeft: base2.left - perMonth, overLeft: perMonth > base2.left };
+    },
+    /**
+     * O plano salvo ainda cabe no mês? { ok, spare (o que sobra hoje), missing (quanto falta por mês),
+     * alt e altMonths (o que caberia, em valor redondo de R$ 50, e em quantos meses) }
+     */
+    fit(base2, sim) {
+      if (sim.per <= base2.left) return { ok: true, spare: base2.left, missing: 0, alt: 0, altMonths: 0 };
+      const alt = base2.left >= 5e3 ? Math.floor(base2.left / 5e3) * 5e3 : 0;
+      return { ok: false, spare: base2.left, missing: sim.per - base2.left, alt, altMonths: alt > 0 ? Math.ceil(Math.max(0, sim.target - sim.start) / alt) : 0 };
     },
     /** meses até juntar (a partir do mês que vem); null se nada a guardar e ainda falta dinheiro. doneYm = mês em que completa */
     buy(price, have, perMonth, today2) {
@@ -4796,7 +5164,7 @@ Public License instead of this License.  But first, please read
   var TOP = 10;
   var MAX_CHART_MONTHS = 24;
   var sum2 = (l) => l.reduce((n3, t) => n3 + t.value, 0);
-  var cmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var cmp2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   function buildReport(s, from, to, today2, accumulate = false) {
     if (to < from) throw new Error("período inválido");
     const days = dayNum(to) - dayNum(from) + 1;
@@ -4832,7 +5200,7 @@ Public License instead of this License.  But first, please read
           monthlyLimit,
           overLimit: monthlyLimit != null && monthlyAverage > monthlyLimit
         };
-      }).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp(a.name, b.name));
+      }).filter((r) => r.value > 0).sort((a, b) => b.value - a.value || cmp2(a.name, b.name));
     };
     const months = [];
     for (let m3 = ymOf(from); m3 <= ymOf(to); m3++) {
@@ -4866,8 +5234,8 @@ Public License instead of this License.  But first, please read
       expenseByCategory: byCategory(exp, s.limits),
       incomeByCategory: byCategory(inc, null),
       months,
-      topExpenses: [...exp].sort((a, b) => b.value - a.value || cmp(a.date, b.date)).slice(0, TOP),
-      txs: [...period2].sort((a, b) => cmp(a.date, b.date) || (a.kind !== "income") - (b.kind !== "income") || cmp(a.desc, b.desc)),
+      topExpenses: [...exp].sort((a, b) => b.value - a.value || cmp2(a.date, b.date)).slice(0, TOP),
+      txs: [...period2].sort((a, b) => cmp2(a.date, b.date) || (a.kind !== "income") - (b.kind !== "income") || cmp2(a.desc, b.desc)),
       accounts: s.accounts.map((a) => [a.name, Finance.accountBalance(s, a)]),
       goals: s.goals.map((g) => ({
         name: g.name,
@@ -5946,7 +6314,7 @@ ${xref}
   var fold2 = (s) => Text.fold(s);
   var clip = (s, max) => [...String(s ?? "").trim()].slice(0, max).join("");
   var isBlank = (s) => !String(s ?? "").trim();
-  var cmp2 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var cmp3 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   var PERSON_STATE = { NONE: "Pagou a despesa", PAID: "Quitado", PARTIAL: "Pagou parte", PENDING: "Pendente" };
   var SHARED_STATE = { OPEN: "Pendente", PARTIAL: "Parcialmente paga", SETTLED: "Quitada" };
   var SPLIT = { EQUAL: "equal", CUSTOM: "custom" };
@@ -5993,7 +6361,7 @@ ${xref}
         const k = fold2(p.name);
         if (!seen.has(k)) seen.set(k, p.name);
       }
-      return [...seen.values()].sort((a, b) => cmp2(fold2(a), fold2(b)));
+      return [...seen.values()].sort((a, b) => cmp3(fold2(a), fold2(b)));
     },
     /**
      * Histórico: mais recentes primeiro, com busca (nome, observação, participantes), período, pessoa e situação.
@@ -6001,7 +6369,7 @@ ${xref}
      */
     filter(list2, f2 = {}) {
       const q = fold2(String(f2.query ?? "").trim()), who = fold2(String(f2.person ?? "").trim());
-      return list2.filter((e) => (!f2.from || e.date >= f2.from) && (!f2.to || e.date <= f2.to) && (!who || e.people.some((p) => fold2(p.name) === who)) && (f2.state == null || Shared.summary(e).state === f2.state) && (!q || fold2(e.name + " " + e.note + " " + e.people.map((p) => p.name).join(" ")).includes(q))).sort((a, b) => cmp2(b.date, a.date) || cmp2(b.id, a.id));
+      return list2.filter((e) => (!f2.from || e.date >= f2.from) && (!f2.to || e.date <= f2.to) && (!who || e.people.some((p) => fold2(p.name) === who)) && (f2.state == null || Shared.summary(e).state === f2.state) && (!q || fold2(e.name + " " + e.note + " " + e.people.map((p) => p.name).join(" ")).includes(q))).sort((a, b) => cmp3(b.date, a.date) || cmp3(b.id, a.id));
     },
     // ---------------- alterações (validadas; o estado só muda com { ok: true, state })
     /**
@@ -6942,7 +7310,7 @@ ${xref}
   // js/debts.js
   var NAMES = DEBT_NAMES;
   var SUFFIX = /\s*\((\d+)\/(\d+)\)\s*$/;
-  var cmp3 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var cmp4 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   var Debts = {
     CATEGORY: "Dívidas",
     isDebtCategory: (c) => NAMES.has(Text.fold(c).trim()),
@@ -6963,7 +7331,7 @@ ${xref}
         else groups.set(k, [t]);
       }
       const out = [...groups.values()].map((l) => {
-        const sorted = l.map((t, i) => [t, i]).sort((a, b) => cmp3(a[0].date, b[0].date) || a[1] - b[1]).map((x) => x[0]);
+        const sorted = l.map((t, i) => [t, i]).sort((a, b) => cmp4(a[0].date, b[0].date) || a[1] - b[1]).map((x) => x[0]);
         const pending2 = sorted.filter((t) => !t.paid);
         const pendingCount = pending2.length;
         return {
@@ -6977,7 +7345,7 @@ ${xref}
           done: pendingCount === 0
         };
       });
-      return out.sort((a, b) => a.done - b.done || cmp3(a.next?.date ?? "￿", b.next?.date ?? "￿") || cmp3(a.name, b.name));
+      return out.sort((a, b) => a.done - b.done || cmp4(a.next?.date ?? "￿", b.next?.date ?? "￿") || cmp4(a.name, b.name));
     },
     /** "1 dívida · parcela de R$ 121,40 em 13/11"; sem dívidas abertas: null. */
     summary(s, hide) {
@@ -7027,7 +7395,7 @@ ${xref}
   };
   var PAYMENT_LIKE = PAYMENT_LIKE_NAMES;
   var isLegacyCard = (c) => PAYMENT_LIKE.has(Text.fold(String(c ?? "").trim()));
-  var cmp4 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+  var cmp5 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   var isBlank2 = (s) => !String(s ?? "").trim();
   var TxForm = {
     /** cartão é forma de pagamento (campo "Pagar com"), não categoria */
@@ -7094,7 +7462,7 @@ ${xref}
       const ok2 = /* @__PURE__ */ new Map();
       for (const c of available) ok2.set(Text.fold(c), c);
       const out = [];
-      const list2 = txs.map((t, i) => [t, i]).filter(([t]) => t.kind === kind && isFlow(t) && !isBlank2(t.category)).sort((a, b) => cmp4(b[0].date, a[0].date) || b[1] - a[1]);
+      const list2 = txs.map((t, i) => [t, i]).filter(([t]) => t.kind === kind && isFlow(t) && !isBlank2(t.category)).sort((a, b) => cmp5(b[0].date, a[0].date) || b[1] - a[1]);
       for (const [t] of list2) {
         const c = ok2.get(Text.fold(t.category));
         if (c != null && !out.includes(c)) out.push(c);
@@ -7117,73 +7485,10 @@ ${xref}
       });
       return [...groups.values()].map((g) => {
         let last = g[0];
-        for (const x of g) if (cmp4(x[0].date, last[0].date) > 0 || x[0].date === last[0].date && x[1] > last[1]) last = x;
+        for (const x of g) if (cmp5(x[0].date, last[0].date) > 0 || x[0].date === last[0].date && x[1] > last[1]) last = x;
         return { desc: last[0].desc.trim(), count: g.length, date: last[0].date, index: last[1] };
-      }).sort((a, b) => b.count - a.count || cmp4(b.date, a.date) || b.index - a.index).slice(0, n3).map((x) => x.desc);
+      }).sort((a, b) => b.count - a.count || cmp5(b.date, a.date) || b.index - a.index).slice(0, n3).map((x) => x.desc);
     }
-  };
-
-  // js/homeadvice.js
-  var cmp5 = (a, b) => a < b ? -1 : a > b ? 1 : 0;
-  var due = (title, amount, date, category, refId, invoice = false) => ({ title, amount, date, category, refId, invoice });
-  var byDateTitle = (a, b) => cmp5(a.date, b.date) || cmp5(a.title, b.title);
-  var HomeAdvice = {
-    /**
-     * Contas a pagar pendentes do mês [ym]: despesas fora do cartão ainda não pagas e faturas em aberto que vencem no
-     * mês (no mês atual, também as atrasadas): as mesmas que formam o "A pagar" de Totals.
-     */
-    monthBills(s, ym, today2) {
-      const current = ym === ymOf(today2), first = ymFirst(ym);
-      const bills = s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "expense" && (ymOf(t.date) === ym || current && t.date < first)).map((t) => due(t.desc, t.value, t.date, t.category, t.id));
-      const invs = current ? s.cards.flatMap((c) => Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0 && i.due <= ymLast(ym)).map((i) => due(`Fatura ${c.name}`, i.open, i.due, CARD_PAYMENT_CAT, c.id, true))) : MonthCalendar.invoicesDue(s, ym, today2).map((i) => due(`Fatura ${i.cardName}`, i.amount, i.due, CARD_PAYMENT_CAT, i.cardId, true));
-      return [...bills, ...invs].sort(byDateTitle);
-    },
-    /** valores a receber pendentes do mês [ym] (os mesmos do "Falta receber"; com [today] no mês atual, também os atrasados), do mais antigo para o mais novo */
-    monthIncome(s, ym, today2 = null) {
-      const first = ymFirst(ym), current = today2 != null && ym === ymOf(today2);
-      return s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "income" && (ymOf(t.date) === ym || current && t.date < first)).map((t) => due(t.desc, t.value, t.date, t.category, t.id)).sort((a, b) => cmp5(a.date, b.date) || b.amount - a.amount);
-    },
-    /** próximo recebimento pendente do mês, para o cartão "Falta receber" (null = tudo recebido) */
-    nextIncome: (s, today2) => HomeAdvice.monthIncome(s, ymOf(today2), today2)[0] ?? null,
-    /**
-     * Risco no próximo dia com contas: soma as contas pendentes até esse dia (atrasadas contam como de hoje); se o
-     * saldo de hoje não cobre, devolve { day, bills, balance, missing, income (o maior a receber até lá, ou null), sameDay }.
-     * null = sem risco ou sem contas pendentes no mês.
-     */
-    risk(s, today2) {
-      const ym = ymOf(today2);
-      const bills = HomeAdvice.monthBills(s, ym, today2);
-      if (!bills.length) return null;
-      const eff = (d) => d < today2 ? today2 : d;
-      const day = bills.map((b) => eff(b.date)).reduce((a, b) => b < a ? b : a);
-      const c = bills.filter((b) => eff(b.date) <= day).reduce((n3, b) => n3 + b.amount, 0);
-      const balance = Finance.currentBalance(s);
-      if (balance >= c) return null;
-      let best = null;
-      for (const i of HomeAdvice.monthIncome(s, ym, today2)) {
-        if (eff(i.date) > day) continue;
-        if (!best || i.amount > best.amount || i.amount === best.amount && i.date > best.date) best = i;
-      }
-      const income = best ? { ...best, date: eff(best.date) } : null;
-      return { day, bills: c, balance, missing: c - balance, income, sameDay: income != null && income.date >= day };
-    },
-    /**
-     * Próximos vencimentos do Início, agrupados por data: [{ date, nextMonth (de um mês seguinte: não entra no
-     * "Falta pagar" do mês), overdue, items }].
-     */
-    upcoming(s, today2, limit = 4) {
-      const bills = s.txs.filter((t) => !t.paid && !isCard(t) && t.kind === "expense").map((t) => due(t.desc, t.value, t.date, t.category, t.id));
-      const invs = s.cards.flatMap((c) => Finance.cardStatus(s, c, today2).invoices.filter((i) => i.open > 0).map((i) => due(`Fatura ${c.name}`, i.open, i.due, CARD_PAYMENT_CAT, c.id, true)));
-      const groups = /* @__PURE__ */ new Map();
-      for (const d of [...bills, ...invs].sort(byDateTitle).slice(0, Math.max(0, limit))) {
-        const g = groups.get(d.date);
-        if (g) g.push(d);
-        else groups.set(d.date, [d]);
-      }
-      return [...groups].map(([date, items]) => ({ date, nextMonth: ymOf(date) > ymOf(today2), overdue: date < today2, items }));
-    },
-    /** linhas do resumo que só repetem o que os cartões de cima já mostram ("faltam … a pagar", "a receber") */
-    repeatsCards: (line2) => line2.startsWith("Ainda faltam ") || line2.startsWith("A receber neste mês")
   };
 
   // js/moneyview.js
@@ -7355,7 +7660,7 @@ ${xref}
      */
     goalAlert(s, today2, hide = false) {
       for (const g of s.goals) {
-        const plan = Finance.goalPlan(g, today2);
+        const plan = Finance.goalPlan(s, g, today2);
         if (plan.done) continue;
         if (plan.pastDue) return { goal: g, title: `O prazo da meta ${g.name} já passou`, text: null };
         if (plan.late && plan.needed != null) return {
@@ -7383,6 +7688,53 @@ ${xref}
     /** "Despesas · 8" / "Receitas · 4" */
     catsTab: (kind, n3) => `${kind === "income" ? "Receitas" : "Despesas"} · ${n3}`
   };
+
+  // js/anticipatesheet.js
+  function anticipateSheet(txId) {
+    const s = ctx.state, today2 = ctx.today, future = Ops.futureParcels(s, txId, today2), t = s.txs.find((x) => x.id === txId), c = t && card(s, t.cardId);
+    if (!future.length || !c) return notice("Antecipar parcelas", "Esta compra não tem parcelas em faturas futuras para antecipar.");
+    const max = future.length, open = brMonthYear(Finance.invoiceYm(c, today2)), name = Ops.parcelBase(t.desc);
+    const fmt = (n3) => `${n3} de ${max}`;
+    let count2 = max;
+    const body = `<form id="f" novalidate><div id="antOut" aria-live="polite"></div>
+    <div class="formCard">${stepper("count", "Parcelas a antecipar", count2, 1, max, fmt)}<p class="muted small" id="antWhich"></p></div>
+    ${field("Desconto recebido (R$)", moneyInput("discount"), { hint: "O app do banco mostra o desconto ao antecipar. Ele entra como estorno no cartão, na mesma categoria. Deixe em branco se não teve desconto." })}
+    <div class="formCard">${check("payNow", "Pagar agora com o saldo da conta", !!ctx.device.payNowCards?.[c.id], { sub: " " })}</div>
+    <div id="antAcc">${selectField("accountId", "Pago com a conta", s.accounts.map((a) => [a.id, a.name, "account-balance"]), (account(s, t.accountId) ?? s.accounts[0]).id)}</div>
+    <div class="sheetActions">${btn(" ", { submit: true, cls: "primary", id: "antOk" })}</div></form>`;
+    const d = openSheet({ ground: "card", title: "Antecipar parcelas", subtitle: `${name} · ${c.name}. Como no app do banco: as últimas parcelas vão para a fatura aberta e o desconto entra junto.`, body, focus: "[data-close]" });
+    const f2 = d.querySelector("#f");
+    const sync = () => {
+      const chosen = future.slice(-count2), sum4 = chosen.reduce((n3, x) => n3 + x.value, 0), typed2 = Money.parse(f2.discount.value);
+      const off = typed2 != null && typed2 >= 0 && typed2 < sum4 ? typed2 : 0, now = f2.payNow.checked, nums = chosen.map((x) => x.parcelN).filter((n3) => n3 > 0);
+      d.querySelector("#antOut").innerHTML = giant(now ? "Sai da conta hoje" : `Na fatura de ${open}`, money(sum4 - off), { support: off > 0 ? esc(`${money(sum4)} − ${money(off)} de desconto`) : "" });
+      d.querySelector("#antWhich").textContent = nums.length ? `${nums.length === 1 ? `Parcela ${nums[0]}` : `Parcelas ${nums[0]} a ${nums.at(-1)}`} de ${t.parcelTotal} · ${money(sum4)}` : "";
+      d.querySelector(".switchRow small").textContent = now ? "Sai da conta hoje e o limite do cartão volta." : `Fica na fatura de ${open} e sai da conta quando você pagar a fatura.`;
+      d.querySelector("#antAcc").hidden = !now || s.accounts.length < 2;
+      d.querySelector("#antOk span").textContent = count2 === 1 ? "Antecipar 1 parcela" : `Antecipar ${count2} parcelas`;
+    };
+    bindStepper(d, "count", fmt, (v) => {
+      count2 = v;
+      sync();
+    });
+    f2.addEventListener("input", sync);
+    f2.addEventListener("change", sync);
+    sync();
+    f2.onsubmit = (e) => {
+      e.preventDefault();
+      const before = ctx.state, now = f2.payNow.checked;
+      const r = Ops.anticipateParcels(before, txId, count2, f2.discount.value, ctx.today, now, f2.accountId.value);
+      if (!r.ok) return notice(r.title, r.message);
+      ctx.setDevice({ payNowCards: { ...ctx.device.payNowCards, [c.id]: now } });
+      ctx.replace(r.state);
+      const after = ctx.state;
+      closeSheet();
+      toast(count2 === 1 ? "1 parcela antecipada" : `${count2} parcelas antecipadas`, 6e3, ctx.remote ? {} : { action: "Desfazer", onAction: () => {
+        if (ctx.state === after) ctx.replace(before);
+        else notice("Não foi possível desfazer", "Os dados mudaram depois da antecipação.");
+      } });
+    };
+  }
 
   // js/txscreen.js
   function txScreen(kind = "expense", t = null, o = {}) {
@@ -7455,6 +7807,7 @@ ${xref}
             <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label></div>`}
         </div>
       </section>
+      ${t && Ops.futureParcels(s, t.id, today2).length ? btn("Antecipar parcelas", { id: "txAnticipate", cls: "quiet wide", icon: "credit-card", iconSize: 18 }) : ""}
       ${t ? `<div class="txDanger">${dangerText("Excluir lançamento", { id: "txDelete" })}</div>` : ""}
     </form>
     <footer class="txFoot"><button type="submit" form="txForm" class="btn primary txSave" id="txSave"></button></footer>
@@ -7711,6 +8064,9 @@ ${xref}
     d.querySelector("#txBill")?.addEventListener("click", async () => {
       if (await canClose()) billImportSheet();
     });
+    d.querySelector("#txAnticipate")?.addEventListener("click", async () => {
+      if (await canClose()) anticipateSheet(t.id);
+    });
     let busy = false;
     f2.onsubmit = (e) => {
       e.preventDefault();
@@ -7813,13 +8169,15 @@ ${xref}
   var onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEventListener("click", fn);
   function addChoiceSheet() {
     const firstCard = Features.visible(ctx.state, "cartoes") ? ctx.state.cards[0] : null;
+    const due2 = firstCard ? MoneyView.cards(ctx.state, ctx.today).find((r) => r.invoice) : null;
     const attrs = (act, kind) => `data-choice="${act}"${kind ? ` data-kind="${kind}"` : ""}`;
     const block = (act, kind, ic, tone, title, sub) => `<button type="button" class="tile2 w-${tone}" ${attrs(act, kind)}><span class="tileTop"><span class="tileDot t-${tone}" aria-hidden="true">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
     const row2 = (act, ic, tone, title, sub) => `<button type="button" class="pRow" ${attrs(act)}>${toneTile(ic, tone, 40)}<span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon("chevron-right", 18, "chev")}</button>`;
     const d = openSheet({ title: "Adicionar", subtitle: "Dica: segure o + para lançar uma despesa direto.", body: `<div class="stack"><div class="tileGrid">
     ${block("tx", "expense", "arrow-downward", "exp", "Despesa", "Dinheiro que saiu")}${block("tx", "income", "arrow-upward", "inc", "Receita", "Dinheiro que entrou")}
     ${block("transfer", "", "transfer", "accent", "Transferência", "De uma conta para outra")}${block("bill", "", "barcode", "neutral", "Ler boleto ou fatura", "PDF, linha digitável ou Pix")}</div>
-    <section class="panel">${firstCard ? row2("refund", "north-east", "card", "Estorno no cartão", "Valor devolvido na fatura") : ""}
+    <section class="panel">${due2 ? row2("invoice", "credit-card", "card", "Pagar fatura", due2.card.name) : ""}
+    ${firstCard ? row2("refund", "north-east", "card", "Estorno no cartão", "Valor devolvido na fatura") : ""}
     ${Features.visible(ctx.state, "recorrencias") ? row2("recurring", "repeat", "accent", "Nova recorrência", "Configure uma movimentação que se repete") : ""}
     ${Features.visible(ctx.state, "compartilhadas") ? row2("shared", "group", "inc", "Despesa compartilhada", "Divida uma conta e veja quem já pagou") : ""}</section></div>` });
     d.querySelectorAll("[data-choice]").forEach((b) => b.onclick = () => {
@@ -7827,6 +8185,7 @@ ${xref}
       if (c === "recurring") recurringEditor();
       else if (c === "shared") sharedEditor();
       else if (c === "transfer") transferEditor();
+      else if (c === "invoice") payInvoiceEditor(due2.card.id);
       else if (c === "refund") txScreen("expense", null, { refundCard: firstCard.id });
       else if (c === "bill") billImportSheet();
       else txEditor(b.dataset.kind);
@@ -8032,44 +8391,73 @@ ${xref}
     };
   }
   function goalEditor(id = null, pre = null) {
-    const s = ctx.state, g = id ? s.goals.find((x) => x.id === id) : null;
+    const s = ctx.state, g = id ? s.goals.find((x) => x.id === id) : null, many = s.accounts.length > 1;
     if (id && !g) return;
-    let last = null;
-    if (g) {
-      for (const t of s.txs) if (t.goalId === g.id && t.kind === "expense" && (!last || t.date > last.date)) last = t;
-    }
-    const acc0 = last && account(s, last.accountId) ? last.accountId : s.accounts[0].id;
+    const acc0 = g ? GoalMonths.account(s, g).id : s.accounts[0].id;
+    const fixed = !!(g && ctx.remote), canMove = g && !(fixed && g.outside);
+    const start0 = !g && pre?.start > 0 ? Money.input(pre.start) : "";
     const body = `<form id="f" novalidate>
+    <div class="formCard valueCard">${field("Quanto quer juntar (R$)", moneyInput("target", g ? Money.input(g.target) : pre?.target > 0 ? Money.input(pre.target) : ""))}</div>
     ${field("Nome", input("name", g?.name ?? pre?.name ?? "", { max: 60 }))}
-    ${field("Valor da meta (R$)", moneyInput("target", g ? Money.input(g.target) : pre?.target > 0 ? Money.input(pre.target) : ""))}
-    ${g ? `${field("Guardar ou retirar agora (R$)", moneyInput("move", "", "Ex.: 100 ou -50"), { hint: "Valor negativo retira da meta." })}
-      <div class="formCard goalMoveBox" id="moveBox" hidden>
-        <label class="switchRow"><span><b id="fromLabel">Tirar da conta</b><small id="fromSub"></small></span><input type="checkbox" role="switch" name="fromAccount" checked></label>
-        <div id="goalAccWrap">${selectField("accountId", "Conta", accOpts(s), acc0)}</div></div>` : ""}
-    ${field("Prazo (opcional)", input("deadline", g?.deadline ?? "", { type: "date" }))}
-    ${field("Contribuição mensal planejada (opcional)", moneyInput("monthly", g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ""))}
-    ${actions("Salvar", g ? "Excluir meta" : null)}</form>`;
-    const d = openSheet({ ground: "goal", title: g ? "Editar meta" : "Nova meta", subtitle: g ? `Guardado até agora: ${money(g.saved)}` : "Dê um nome e um valor ao seu objetivo.", body });
-    const f2 = d.querySelector("#f");
+    <div class="row2">${field("Por mês (R$)", moneyInput("monthly", g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ""))}
+    ${field("Prazo (opcional)", input("deadline", g?.deadline ?? "", { type: "date" }))}</div>
+    <div${fixed ? " hidden" : ""}><h4 class="fLabel" id="whereLabel">Onde você guarda</h4><div class="choices" role="radiogroup" aria-labelledby="whereLabel">
+      ${choice("where", "in", !g?.outside, many ? "Sai da conta" : `Sai de ${s.accounts[0].name}`, "Ao marcar o mês, o valor sai do saldo.")}
+      ${choice("where", "out", !!g?.outside, "Guardo por fora", "Cofrinho ou outro banco. O saldo não muda.")}</div></div>
+    <div id="goalAccWrap"${many ? "" : " hidden"}>${selectField("accountId", "Conta", accOpts(s), acc0)}</div>
+    ${g ? "" : field("Começar com (opcional)", moneyInput("move", start0)) + '<p class="muted small" id="startNote" hidden></p>'}
+    <div id="goalEnd" aria-live="polite"></div>
+    ${canMove ? `<div class="formCard"><h4 class="formHead">Guardar ou retirar agora</h4>${field("Valor (R$)", moneyInput("move", "", "Ex.: 100 ou -50"), { hint: "Valor negativo retira da meta." })}
+      <div id="moveBox" hidden><label class="switchRow"><span><b id="fromLabel">Tirar da conta</b><small id="fromSub"></small></span><input type="checkbox" role="switch" name="fromAccount"${g.outside ? "" : " checked"}></label></div></div>` : ""}
+    ${actions(g ? "Salvar" : "Criar meta", g ? "Excluir meta" : null)}</form>`;
+    const d = openSheet({ ground: "goal", title: g ? "Editar meta" : "Criar meta", subtitle: g ? `Guardado até agora: ${money(g.saved)}` : "Dê um nome e um valor ao seu objetivo.", body });
+    const f2 = d.querySelector("#f"), out = () => f2.where.value === "out";
+    const accName = () => (account(s, f2.accountId.value) ?? s.accounts[0]).name;
     const sync = () => {
-      if (!g) return;
-      const mv = Money.parse(f2.move.value), on = f2.fromAccount.checked, withdraw = mv != null && mv < 0;
-      d.querySelector("#moveBox").hidden = !(mv != null && mv !== 0);
-      d.querySelector("#fromLabel").textContent = withdraw ? "Devolver para a conta" : "Tirar da conta";
-      d.querySelector("#fromSub").textContent = on ? withdraw ? "O valor volta para o saldo da conta." : "O valor sai do saldo da conta, mas não conta como despesa." : "Só o valor guardado na meta muda; o saldo da conta continua igual.";
-      d.querySelector("#goalAccWrap").hidden = !on;
+      const mv = f2.move ? Money.parse(f2.move.value) : null;
+      let showAcc = !out();
+      if (g && f2.fromAccount) {
+        const on = f2.fromAccount.checked, withdraw = mv != null && mv < 0, moving = mv != null && mv !== 0;
+        d.querySelector("#moveBox").hidden = !moving;
+        d.querySelector("#fromLabel").textContent = withdraw ? "Devolver para a conta" : "Tirar da conta";
+        d.querySelector("#fromSub").textContent = on ? withdraw ? "O valor volta para o saldo da conta." : "O valor sai do saldo da conta, mas não conta como despesa." : "Só o valor guardado na meta muda; o saldo da conta continua igual.";
+        showAcc = showAcc || moving && on;
+      }
+      d.querySelector("#goalAccWrap").hidden = !many || !showAcc;
+      const note3 = d.querySelector("#startNote");
+      if (note3) {
+        note3.hidden = !(mv > 0);
+        note3.textContent = out() ? "A meta já começa com esse valor." : `Esse valor sai de ${accName()} ao criar a meta.`;
+      }
+      const t = Money.parse(f2.target.value) || 0, m3 = Money.parse(f2.monthly.value) || 0, begin = g ? g.saved : Math.max(0, mv || 0);
+      let html = "";
+      if (t > begin && m3 > 0) {
+        const draft = g ? { ...g, target: t, monthly: m3, deadline: f2.deadline.value || null } : { id: "-", target: t, saved: begin, monthly: m3, deadline: f2.deadline.value || null, marks: begin > 0 ? { [ymOf(today())]: begin } : {} };
+        const plan = Finance.goalPlan(s, draft, today());
+        if (plan.eta != null) html = `<section class="panel pad w-goal goalEnd"><small>Termina em</small><b>${esc(Simulator.monthYear(plan.eta))}</b><small class="${plan.late ? "red" : ""}">${plan.late ? "Passa do prazo. " : ""}${out() ? "Marcar o mês não mexe no saldo." : `Cada mês marcado tira ${esc(money(m3))} do saldo.`}</small></section>`;
+      }
+      d.querySelector("#goalEnd").innerHTML = html;
     };
-    if (g) {
-      f2.move.oninput = sync;
-      f2.fromAccount.onchange = sync;
+    f2.addEventListener("input", sync);
+    f2.addEventListener("change", (e) => {
+      if (e.target.name === "where" && f2.fromAccount) f2.fromAccount.checked = !out();
       sync();
-    }
-    guard(f2, (v) => {
-      const mv = g ? Money.parse(v.move ?? "") : null, moving = mv != null && mv !== 0 && !!f2.fromAccount?.checked;
-      apply(
-        Ops.saveGoal(ctx.state, g?.id ?? null, v.name, v.target, v.move ?? "", v.deadline || null, v.monthly, !!f2.fromAccount?.checked, v.accountId || "", today()),
-        moving ? mv > 0 ? "Valor guardado na meta" : "Valor devolvido para a conta" : "Meta salva"
-      );
+    });
+    sync();
+    guard(f2, async (v) => {
+      const mv = Money.parse(v.move ?? ""), outside = v.where === "out", from = !!f2.fromAccount?.checked, moving = !!mv && from;
+      if (!g && !outside && mv > 0) {
+        const acc = account(s, v.accountId) ?? s.accounts[0], balance = Finance.accountBalance(s, acc), free = GoalView.free(s, acc.id, today());
+        const warn = mv > balance ? ` A conta ficaria negativa em ${money(mv - balance)}.` : mv > free ? ` Vão faltar ${money(mv - free)} para as contas que ainda vencem neste mês.` : "";
+        if (!await ask(`Guardar ${money(mv)} agora?`, `O valor sai de ${acc.name} e vai para a meta.${warn}`, { ok: "Guardar e criar", danger: mv > balance })) return;
+      }
+      const before = ctx.state;
+      if (!apply(
+        Ops.saveGoal(before, g?.id ?? null, v.name, v.target, v.move ?? "", v.deadline || null, v.monthly, from, v.accountId || "", today(), fixed ? null : outside),
+        g && moving ? mv > 0 ? "Valor guardado na meta" : "Valor devolvido para a conta" : g ? "Meta salva" : "Meta criada"
+      )) return;
+      const made = g ? null : ctx.state.goals.find((x) => !before.goals.some((y) => y.id === x.id));
+      if (made) ctx.go("money", { page: "meta", id: made.id });
     });
     onDelete(d, async () => {
       const back = Ops.goalFromAccounts(ctx.state, g.id);
@@ -8096,7 +8484,10 @@ ${xref}
     <p class="muted small">Para mudar o valor, guarde ou retire pela própria meta.</p>
     <div class="sheetActions">${btn("Excluir lançamento", { act: "sheet-delete", cls: "danger" })}${goal ? btn("Abrir a meta", { id: "openGoal", cls: "primary", icon: "flag", iconSize: 18 }) : ""}</div></div>`;
     const d = openSheet({ ground: "goal", title: saved ? "Guardado na meta" : "Retirado da meta", subtitle: goal?.name ?? "Meta excluída", body });
-    d.querySelector("#openGoal")?.addEventListener("click", () => goalEditor(goal.id));
+    d.querySelector("#openGoal")?.addEventListener("click", () => {
+      closeSheet();
+      ctx.go("money", { page: "meta", id: goal.id });
+    });
     onDelete(d, async () => {
       const what = !goal ? "O saldo da conta volta ao que era antes deste lançamento." : saved ? `O valor guardado na meta diminui ${money(t.value)} e volta para o saldo da conta.` : `O valor guardado na meta aumenta ${money(t.value)} e sai de novo do saldo da conta.`;
       if (!await ask("Excluir lançamento", what, { ok: "Excluir", danger: true })) return;
@@ -8137,12 +8528,22 @@ ${xref}
       toast("Transferência excluída");
     });
   }
+  var IN_TOTAL = {
+    true: "O saldo desta conta entra no Saldo atual e no Previsto do Início.",
+    false: "Isolada: o saldo desta conta fica fora do Saldo atual e do Previsto do Início. Ela continua em Meu dinheiro, e os lançamentos dela contam normalmente."
+  };
   function accountEditor(id = null) {
-    const s = ctx.state, a = id ? account(s, id) : null;
+    const s = ctx.state, a = id ? account(s, id) : null, on0 = !(a && isIsolated(a));
     const body = `<form id="f" novalidate>${field("Nome", input("name", a?.name ?? "", { max: 40 }))}
-    ${field("Saldo inicial (R$)", moneyInput("initial", a ? Money.input(a.initial) : "0,00"))}${actions("Salvar", a && s.accounts.length > 1 ? "Excluir conta" : null)}</form>`;
+    ${field("Saldo inicial (R$)", moneyInput("initial", a ? Money.input(a.initial) : "0,00"))}
+    <div class="formCard">${check("inTotal", "Contar no Saldo atual", on0, { sub: IN_TOTAL[on0] })}</div>
+    <p class="muted small">Bom para reserva, investimento, vale-refeição ou dinheiro de outra pessoa. Ligar de novo volta a somar, sem mudar nada. Para juntar com um objetivo, use as metas.</p>${actions("Salvar", a && s.accounts.length > 1 ? "Excluir conta" : null)}</form>`;
     const d = openSheet({ ground: "blue", title: a ? "Editar conta" : "Nova conta", subtitle: "O saldo inicial entra no saldo atual.", body });
-    guard(d.querySelector("#f"), (v) => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial), "Conta salva"));
+    const sw = d.querySelector("input[name=inTotal]");
+    sw.onchange = () => {
+      d.querySelector(".switchRow small").textContent = IN_TOTAL[sw.checked];
+    };
+    guard(d.querySelector("#f"), (v) => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial, sw.checked), "Conta salva"));
     onDelete(d, async () => {
       const o = Ops.deleteAccount(ctx.state, a.id);
       if (!o.ok) return notice(o.title, o.message);
@@ -8438,6 +8839,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      "1.10.0 — metas mês a mês: diga quanto quer guardar por mês e marque os meses em Meu dinheiro › Metas. O valor sai da conta escolhida, ou de nenhuma, se você guarda por fora.",
+      "1.10.0 — simulações salvas: em E se…?, toque em Salvar para rever depois. A lista mostra se cada plano ainda cabe no seu mês.",
+      "1.10.0 — antecipar parcelas do cartão: abra uma parcela em Lançamentos e toque em Antecipar parcelas. O desconto do banco entra junto.",
+      "1.10.0 — conta fora do Saldo atual: na conta, desligue Contar no Saldo atual. Serve para reserva, investimento ou vale-refeição.",
+      "1.10.0 — avisos de vencimento: em Ajustes, escolha o que avisar, com quantos dias de antecedência e em quais dias. O + ganhou Pagar fatura.",
+      "1.10.0 — visual novo: cada tela abre com um número grande sobre um fundo na cor do assunto. O PDF e o comprovante das despesas compartilhadas seguem o mesmo desenho, e há oito temas pastel.",
+      "1.10.0 — fatura da compra: ao lançar no cartão, Mais opções › Fatura deixa escolher em qual fatura a compra entra.",
       "1.9.0 — visual novo (como no app Android 1.19): cartões mais arredondados, botões em pílula e, no Início, o saldo num cartão de vidro na cor de ação, com atalhos redondos para Despesa, Receita, Transferir e Ler boleto. Na tela de despesa e receita, as categorias viraram quadradinhos com ícone. Nenhuma função mudou de lugar.",
       "1.9.0 — criar categoria sem perder o lançamento: na lista Todas das categorias, busque um nome que não existe e toque em Criar categoria, ou use Nova categoria no topo. O valor, a data e o resto continuam preenchidos.",
       "1.9.0 — Ajustes abre com um círculo que cresce da engrenagem do Início, e o deslize entre abas para em Resumo. A doação por Pix virou um item próprio, Ajustes › Aplicativo › Apoiar o Finan+.",
@@ -8480,7 +8888,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   ];
   var TITLES = { save: "E se eu economizar…?", buy: "Quanto tempo para comprar?", income: "E se minha renda mudar…?", debt: "E se eu antecipar uma dívida…?" };
   var st = null;
-  var fresh = () => ({ inc: "", exp: "", adjust: null, save: { per: "200,00", months: 12 }, buy: { what: "", price: "", have: "", per: "" }, income: { pct: "-15" }, debt: { sel: null, pay: {} } });
+  var typed = (c) => Money.format(c).replace(/[^\d.,]/g, "");
+  var ownName = (x) => x.name === Ops.simulationName(x.per, x.buy) ? "" : x.name;
+  var freshSave = (x) => ({ id: x?.id ?? null, name: x ? ownName(x) : "", start: typed(x?.start ?? 0), per: typed(x?.per ?? 2e4), months: String(x?.months ?? 12) });
+  var freshBuy = (x) => ({ id: x?.id ?? null, what: x?.name ?? "", price: x ? Money.input(x.target) : "", have: x?.start > 0 ? Money.input(x.start) : "", per: x ? Money.input(x.per) : "" });
+  var fresh = () => ({ inc: "", exp: "", adjust: null, save: freshSave(), buy: freshBuy(), income: { pct: "-15" }, debt: { sel: null, pay: {} } });
   var m2 = (c) => hidden() ? "R$ ••••" : Money.format(c);
   var plural2 = (n3, one2, many) => n3 === 1 ? `1 ${one2}` : `${n3} ${many}`;
   var line = (l, v, cls = "") => `<div class="simLine"><span>${esc(l)}</span><b class="${cls}">${esc(v)}</b></div>`;
@@ -8498,8 +8910,9 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function simulatorSheet(scen = null, reset = true) {
     if (reset || !st) st = fresh();
+    if (scen === "saved") return savedSheet();
     const cur = SCEN.find((x) => x[0] === scen);
-    const body = `<div class="simWrap">${cur ? "" : '<p class="muted">Teste decisões antes de tomá-las.</p>'}${safe}
+    const body = `<div class="simWrap">${scen === "save" ? "" : safe}
     ${cur ? `<div id="simOut" class="simOut" aria-live="polite"></div><form class="simForm panel pad" novalidate>${formFor(scen)}</form><div id="simGoal"></div>` : homeBody()}</div>`;
     const d = openSheet({ title: cur ? TITLES[scen] : "E se…?", ground: cur ? GROUND[scen] : "card", body, back: cur ? { label: "E se…?", onClick: () => simulatorSheet(null, false) } : null });
     const inner = d.querySelector(".sheetInner") || d;
@@ -8507,8 +8920,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const b = e.target.closest("[data-sim]");
       if (!b) return;
       const a = b.dataset.sim;
-      if (a === "home") simulatorSheet(null, false);
-      else if (a === "go") simulatorSheet(b.dataset.s, false);
+      if (a === "go") simulatorSheet(b.dataset.s, false);
       else if (a === "adjust") {
         st.adjust = !adjustOpen();
         simulatorSheet(null, false);
@@ -8521,15 +8933,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
           closeSheet();
           goalEditor(null, g);
         }
-      } else if (a === "retry") {
-        const { base: b2 } = base();
-        st.save.per = b2.left > 0 ? Money.input(b2.left) : "";
-        const per2 = inner.querySelector("[name=per]");
-        if (per2) {
-          per2.value = st.save.per;
-          per2.focus();
-          per2.select?.();
-        }
+      } else if (a === "keep") saveSim(scen);
+      else if (a === "step") {
+        stepSave(b.dataset.f, +b.dataset.d);
+        update(inner, scen);
+      } else if (a === "free") {
+        const f2 = GoalView.freeTotal(ctx.state, ctx.today);
+        st.save.start = typed(saveNums().start === f2 ? 0 : f2);
         update(inner, scen);
       }
     });
@@ -8546,10 +8956,6 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       update(inner, scen);
     });
     inner.addEventListener("submit", (e) => e.preventDefault());
-    bindStepper(inner, "months", (v) => v === 1 ? "1 mês" : `${v} meses`, (v) => {
-      st.save.months = v;
-      update(inner, scen);
-    });
     if (cur) update(inner, scen);
     return d;
   }
@@ -8567,16 +8973,17 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (el) el.innerHTML = baseCard();
   }
   function homeBody() {
-    const { auto } = base(), open = adjustOpen();
+    const { auto } = base(), open = adjustOpen(), n3 = (ctx.state.sims ?? []).length;
     return `<div class="stack" id="simBase">${baseCard()}</div>
     <button type="button" class="btn link simAdjust" data-sim="adjust" aria-expanded="${open}">${open ? "Ocultar ajuste da base" : "Ajustar a base"}</button>
     ${open ? `<div class="row2 panel pad">${field("Entra por mês", input("inc", st.inc, { inputmode: "decimal", placeholder: Money.input(auto.income), max: 20 }))}${field("Sai por mês", input("exp", st.exp, { inputmode: "decimal", placeholder: Money.input(auto.expense), max: 20 }))}</div>
       <small class="muted">Vazio = usa a média. Vale só para esta simulação.</small>` : ""}
     <h4 class="groupTitle">Escolha uma pergunta</h4>
-    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE2[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE2[k]}">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>`;
+    <div class="tileGrid">${SCEN.map(([k, ic, t, sub]) => `<button type="button" class="tile2 w-${TONE2[k]}" data-sim="go" data-s="${k}"><span class="tileTop"><span class="tileDot t-${TONE2[k]}">${icon(ic, 20, "fill")}</span></span><span class="tileTxt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join("")}</div>
+    ${n3 ? panel([panelRow({ icon: "archive", tone: "neutral", title: "Simulações salvas", sub: plural2(n3, "simulação", "simulações"), chevron: true, act: "none" })]).replace('data-act="none"', 'data-sim="go" data-s="saved"') : ""}`;
   }
   function formFor(scen) {
-    if (scen === "save") return field("Guardar por mês (R$)", moneyInput("per", st.save.per)) + stepper("months", "Por quantos meses", st.save.months, 1, 600, (v) => v === 1 ? "1 mês" : `${v} meses`);
+    if (scen === "save") return field("Para quê? (opcional)", input("name", st.save.name, { placeholder: "Ex.: Computador", max: 40 })) + stepRow("start", "Começar com", true) + stepRow("per", "Guardar por mês", true) + stepRow("months", "Por quanto tempo", false) + '<div id="simFree"></div>';
     if (scen === "buy") return field("O que", input("what", st.buy.what, { placeholder: "Ex.: Computador", max: 40 })) + `<div class="row2">${field("Preço (R$)", moneyInput("price", st.buy.price))}${field("Já tenho (R$)", moneyInput("have", st.buy.have))}</div>` + field("Guardar por mês (R$)", moneyInput("per", st.buy.per)) + '<small class="muted" id="simShare"></small>';
     if (scen === "income") return field("Mudança na renda (%)", input("pct", st.income.pct, { inputmode: "decimal", placeholder: "Ex.: -15 ou 10", max: 6 }));
     const debts = Simulator.debts(ctx.state, ctx.today);
@@ -8586,6 +8993,82 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       <span><b>${esc(x.name)}</b><small>${esc(plural2(x.remaining, "parcela restante", "parcelas restantes"))} de ${esc(m2(x.parcel))}${x.card ? " · cartão" : ""}</small></span><b>${esc(m2(x.left))}</b></button>`).join("")}</div>
     ${field("Valor para quitar hoje (R$)", moneyInput("pay", st.debt.pay[d.groupId] ?? Money.input(d.left)), { hint: "Use o valor que o credor ou o banco oferecer para quitar." })}`;
   }
+  function stepRow(name, label, isMoney) {
+    const b = (d, ic, say) => `<button type="button" class="btn icon" data-sim="step" data-f="${name}" data-d="${d}" aria-label="${say}: ${esc(label.toLowerCase())}">${icon(ic, 22)}</button>`;
+    return `<div class="simStep"><label><small>${esc(label)}</small><span class="simStepVal">${isMoney ? "<i>R$</i>" : ""}${input(name, st.save[name], { inputmode: isMoney ? "decimal" : "numeric", max: isMoney ? 15 : 3 })}${isMoney ? "" : '<i id="simUnit"></i>'}</span></label>${b(-1, "remove", "Diminuir")}${b(1, "add", "Aumentar")}</div>`;
+  }
+  function saveNums() {
+    const start = Math.max(0, Money.parse(st.save.start) ?? 0), per2 = Math.max(0, Money.parse(st.save.per) ?? 0), months = int(st.save.months, 0, 600) ?? 0;
+    return { start, per: per2, months, total: start + per2 * months };
+  }
+  function stepSave(f2, d) {
+    const n3 = saveNums(), clamp = (c) => typed(Math.min(MAX_ABS_CENTS, Math.max(0, c)));
+    if (f2 === "months") st.save.months = String(Math.min(600, Math.max(1, n3.months + d)));
+    else if (f2 === "start") st.save.start = clamp(n3.start + d * 1e4);
+    else st.save.per = clamp(d > 0 ? n3.per + 5e3 : Math.max(n3.per - 5e3, Math.min(n3.per, 5e3)));
+  }
+  function freeHtml(start) {
+    const s = ctx.state, free = GoalView.freeTotal(s, ctx.today), balance = Finance.currentBalance(Finance.homeView(s));
+    if (free <= 0) return '<p class="muted small">As contas deste mês usam todo o saldo de hoje.</p>';
+    return `<button type="button" class="simDebt${start === free ? " on" : ""}" data-sim="free" aria-pressed="${start === free}"><span><b>Usar o que está livre</b><small>${esc(balance > free ? `Saldo de ${m2(balance)} menos ${m2(balance - free)} de contas a pagar` : "Seu saldo de hoje, sem contas a pagar neste mês")}</small></span><b class="num">${esc(m2(free))}</b></button>`;
+  }
+  function saveSim(scen) {
+    const x = scen === "save" ? st.save : st.buy, id = (ctx.state.sims ?? []).some((k) => k.id === x.id) ? x.id : null;
+    let o;
+    if (scen === "save") {
+      const n3 = saveNums();
+      o = Ops.saveSimulation(ctx.state, id, x.name, n3.start, n3.per, n3.months, n3.total, false, ctx.today);
+    } else {
+      const b = buyNums();
+      o = Ops.saveSimulation(ctx.state, id, x.what, b.have, b.per, b.r?.months ?? 0, b.price ?? 0, true, ctx.today);
+    }
+    if (!ctx.commit(o)) return;
+    if (scen === "save") st.save = freshSave();
+    else st.buy = freshBuy();
+    savedSheet();
+    toast(id ? "Simulação atualizada" : "Simulação salva");
+  }
+  var noBase = (b) => b.income === 0 && b.expense === 0;
+  function savedSheet() {
+    const { base: b } = base(), sims = ctx.state.sims ?? [];
+    const date = (d2) => `${dom(d2)} de ${MONTHS[ymMonth(ymOf(d2)) - 1]} de ${ymYear(ymOf(d2))}`;
+    const card2 = (x) => {
+      const f2 = Simulator.fit(b, x), none = noBase(b);
+      const text = none ? "Ainda não há um mês completo para dizer se cabe." : f2.ok ? `Cabe no seu mês. Hoje sobram ${m2(f2.spare)} por mês.` : `Não cabe no seu mês de hoje: faltam ${m2(f2.missing)}.${f2.alt > 0 ? ` Com ${m2(f2.alt)} por mês, leva ${plural2(f2.altMonths, "mês", "meses")}.` : ""}`;
+      const b2 = (a, label, cls) => btn(label, { cls, label: `${label}: ${x.name}` }).replace("<button ", `<button data-saved="${a}" data-id="${attr(x.id)}" `);
+      return `<article class="panel pad simSaved"><div class="simSavedTop"><span><b>${esc(x.name)}</b><small class="muted">${esc(date(x.created))}</small></span>
+        <button type="button" class="btn icon small" data-saved="del" data-id="${attr(x.id)}" aria-label="${attr(`Excluir a simulação ${x.name}`)}">${icon("delete", 20)}</button></div>
+      <b class="simSavedNum num">${esc(m2(x.target))}</b><p class="muted">${esc(`${m2(x.per)} por mês, por ${plural2(x.months, "mês", "meses")}${x.start > 0 ? `, começando com ${m2(x.start)}` : ""}`)}</p>
+      <p class="simFit${none ? "" : f2.ok ? " ok" : " bad"}">${esc(text)}</p>
+      <div class="btnGrid">${b2("open", "Rever", "quiet")}${b2("goal", "Criar meta", "ink")}</div></article>`;
+    };
+    const d = openSheet({
+      title: "Simulações salvas",
+      subtitle: "O app confere se cada plano ainda cabe no seu mês.",
+      ground: "green",
+      back: { label: "E se…?", onClick: () => simulatorSheet(null, false) },
+      body: `<div class="stack">${sims.map(card2).join("") || '<p class="panel pad muted">Nenhuma simulação salva.</p>'}</div>`
+    });
+    d.querySelector(".sheetInner")?.addEventListener("click", async (e) => {
+      const el = e.target.closest("[data-saved]"), x = el && (ctx.state.sims ?? []).find((k) => k.id === el.dataset.id);
+      if (!x) return;
+      if (el.dataset.saved === "open") {
+        if (x.buy) st.buy = freshBuy(x);
+        else st.save = freshSave(x);
+        simulatorSheet(x.buy ? "buy" : "save", false);
+      } else if (el.dataset.saved === "goal") {
+        closeSheet();
+        goalEditor(null, { name: ownName(x), target: x.target, monthly: x.per, start: x.start < x.target ? x.start : 0 });
+      } else if (await ask("Excluir esta simulação?", `${x.name}: some da lista e não dá para desfazer. Seu saldo, suas metas e seus lançamentos continuam iguais.`, { ok: "Excluir", danger: true })) {
+        ctx.replace(Ops.deleteSimulation(ctx.state, x.id));
+        savedSheet();
+      }
+    });
+  }
+  function buyNums() {
+    const price = posMoney(st.buy.price), have = Math.max(0, Money.parse(st.buy.have) ?? 0), per2 = Money.parse(st.buy.per) ?? 0;
+    return { price, have, per: per2, r: price == null ? null : Simulator.buy(price, have, per2, ctx.today) };
+  }
   function curDebt() {
     const debts = Simulator.debts(ctx.state, ctx.today);
     return debts.find((x) => x.groupId === st.debt.sel) || debts[0] || null;
@@ -8593,22 +9076,26 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function update(inner, scen) {
     const out = inner.querySelector("#simOut"), goal = inner.querySelector("#simGoal");
     const { base: b } = base();
-    let html = "", canGoal = false;
-    let over = false;
+    let html = "", canGoal = false, canKeep = false;
     if (scen === "save") {
-      const v = posMoney(st.save.per), n3 = st.save.months;
-      if (v == null) html = msg("Informe quanto guardar por mês.");
+      const n3 = saveNums(), ok2 = n3.per > 0 && n3.months > 0;
+      if (!ok2) html = msg("Informe quanto guardar por mês e por quanto tempo.");
       else {
-        const r = Simulator.save(b, v, n3);
-        over = r.overLeft;
-        html = big(`Em ${plural2(n3, "mês", "meses")} você juntaria`, m2(r.total)) + '<div class="simLines">' + [6, 12, 24].filter((k) => k !== n3).map((k) => line(`Em ${k} meses`, m2(v * k))).join("") + line("Sobra por mês guardando", m2(r.newLeft), r.newLeft < 0 ? "red" : "") + "</div>" + (r.overLeft ? `<div class="simAlert" role="note">${icon("warning", 20)}<p>${esc((b.left < 0 ? "Hoje já sai mais do que entra. " : "Esse valor é maior do que sobra por mês. ") + `Para guardar ${m2(v)}, seria preciso reduzir ${m2(v - b.left)} nas saídas do mês.`)}</p></div>` : "") + whyText("Não considera rendimento do dinheiro guardado.");
+        const fits = n3.per <= b.left;
+        html = big(`Em ${plural2(n3.months, "mês", "meses")} você teria`, m2(n3.total)) + `<p class="simFitLine${noBase(b) || fits ? "" : " bad"}">${esc(noBase(b) ? "Ainda não há um mês completo para dizer se cabe." : fits ? `Cabe no seu mês: ainda sobram ${m2(b.left - n3.per)}.` : `Não cabe no seu mês: faltam ${m2(n3.per - b.left)}.`)}</p>`;
       }
-      canGoal = v != null;
+      for (const k of ["start", "per", "months"]) {
+        const el = inner.querySelector(`[name=${k}]`);
+        if (el && el !== document.activeElement) el.value = st.save[k];
+      }
+      inner.querySelector("[name=months]").style.setProperty("--len", Math.max(1, st.save.months.length));
+      inner.querySelector("#simUnit").textContent = n3.months === 1 ? "mês" : "meses";
+      inner.querySelector("#simFree").innerHTML = freeHtml(n3.start);
+      canGoal = canKeep = ok2;
     } else if (scen === "buy") {
-      const pr = posMoney(st.buy.price), hv = Math.max(0, Money.parse(st.buy.have) ?? 0), pm = Money.parse(st.buy.per) ?? 0;
+      const { price: pr, have: hv, per: pm, r } = buyNums();
       const share = inner.querySelector("#simShare");
       if (share) share.textContent = pm > 0 && b.left > 0 && !hidden() ? `${Math.round(pm * 100 / b.left)}% do que sobra por mês (${Money.format(b.left)})` : "";
-      const r = pr == null ? null : Simulator.buy(pr, hv, pm, ctx.today);
       if (pr == null) html = msg("Informe o preço.");
       else if (r == null) html = msg("Informe quanto dá para guardar por mês.");
       else if (r.months === 0) html = result("Já dá", "Você já tem o valor.");
@@ -8621,6 +9108,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
         }).join("") + whyText(`Conta: falta ${m2(r.missing)} ÷ ${m2(pm)} por mês = ${plural2(r.months, "mês", "meses")} (arredondado para cima), começando no mês que vem. Não considera rendimento nem mudança de preço.`);
       }
       canGoal = pr != null && pm > 0;
+      canKeep = canGoal && r.months >= 1 && r.months <= 600;
     } else if (scen === "income") {
       const raw = String(st.income.pct).replace(",", ".").trim(), v = /^[-+]?\d+(\.\d+)?$/.test(raw) ? +raw : NaN;
       if (!(v > -100 && v <= 1e3)) html = msg("Informe a mudança em porcentagem (ex.: -15 para diminuir 15%).");
@@ -8643,24 +9131,30 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       }
     }
     out.innerHTML = html;
-    goal.innerHTML = !canGoal ? "" : over ? btn("Testar outro valor", { cls: "primary wide" }).replace("<button ", '<button data-sim="retry" ') + btn("Transformar em meta mesmo assim", { cls: "link wide" }).replace("<button ", '<button data-sim="goal" ') : btn("Transformar em meta", { cls: "primary wide", icon: "flag" }).replace("<button ", '<button data-sim="goal" ');
+    const sim = (a, label, o) => btn(label, o).replace("<button ", `<button data-sim="${a}" `);
+    const editing = (ctx.state.sims ?? []).some((x) => x.id === st[scen]?.id);
+    goal.innerHTML = (scen === "save" ? '<p class="msNote">É só uma simulação: seu dinheiro continua onde está. Não considera rendimento.</p>' : "") + (canGoal ? sim("goal", "Criar meta com isso", { cls: "primary wide", icon: "flag" }) : "") + (canKeep ? sim("keep", editing ? "Salvar mudanças" : "Salvar para rever depois", { cls: "quiet wide" }) : "");
   }
   function goalFor(scen) {
     if (scen === "save") {
-      const v = posMoney(st.save.per);
-      if (v == null) return null;
-      return { name: "Reserva", target: v * st.save.months, monthly: v };
+      const n3 = saveNums();
+      return n3.per > 0 && n3.months > 0 ? { name: st.save.name.trim(), target: n3.total, monthly: n3.per, start: n3.start } : null;
     }
     if (scen === "buy") {
-      const pr = posMoney(st.buy.price), pm = Money.parse(st.buy.per) ?? 0;
-      if (pr == null || pm <= 0) return null;
-      return { name: st.buy.what.trim() || "Compra", target: pr, monthly: pm };
+      const b = buyNums();
+      return b.price == null || b.per <= 0 ? null : { name: st.buy.what.trim() || "Compra", target: b.price, monthly: b.per, start: b.have < b.price ? b.have : 0 };
     }
     return null;
   }
   function posMoney(t) {
     const v = Money.parse(t);
     return v != null && v > 0 ? v : null;
+  }
+  function int(t, lo, hi) {
+    const s = String(t ?? "").trim();
+    if (!/^\d+$/.test(s)) return null;
+    const n3 = +s;
+    return n3 >= lo && n3 <= hi ? n3 : null;
   }
 
   // js/totals.js
@@ -8673,12 +9167,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       if (ym < cur) return 0;
       let total = 0;
       for (const g of s.goals) {
-        if (!(g.monthly > 0)) continue;
+        if (!(g.monthly > 0) || g.outside) continue;
         let left = Math.max(0, g.target - g.saved);
         if (!left) continue;
-        const doneNow = s.txs.filter((t) => t.goalId === g.id && t.paid && ymOf(t.date) === cur).reduce((n3, t) => n3 + (t.kind === "expense" ? t.value : -t.value), 0);
         for (let m3 = cur; m3 <= ym && left > 0; m3++) {
-          const want = m3 === cur ? Math.max(0, g.monthly - doneNow) : g.monthly;
+          const want = m3 === cur ? GoalMonths.want(s, g, today2) : g.monthly;
           const take = Math.min(want, left);
           if (m3 === ym) total += take;
           left -= take;
@@ -8854,6 +9347,37 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     },
     /** valor curto sobre as barras, sem "R$": "950", "1,2 mil", "3,4 mi" */
     short: (c) => compact(c).replace("R$ ", "")
+  };
+
+  // js/notifyrules.js
+  var ALL = [1, 2, 3, 4, 5, 6, 7];
+  var SHORT = ["", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+  var KIND = { BILL_DUE: "bills", BILL_OVERDUE: "overdue", INCOME_DUE: "income", INVOICE_DUE: "invoices" };
+  var weekday2 = (date) => (/* @__PURE__ */ new Date(date + "T12:00:00Z")).getUTCDay() || 7;
+  var NotifyRules = {
+    DAYS_BEFORE: [0, 1, 2, 3, 5, 7],
+    DEFAULTS: { bills: true, overdue: true, income: true, invoices: true, daysBefore: 2, weekdays: ALL, dueTodayAnyDay: true },
+    /** completa e confere o que está gravado no aparelho */
+    options(o) {
+      const D = NotifyRules.DEFAULTS, out = { ...D };
+      if (!o || typeof o !== "object") return out;
+      for (const k of ["bills", "overdue", "income", "invoices", "dueTodayAnyDay"]) if (typeof o[k] === "boolean") out[k] = o[k];
+      if (NotifyRules.DAYS_BEFORE.includes(o.daysBefore)) out.daysBefore = o.daysBefore;
+      if (Array.isArray(o.weekdays)) out.weekdays = ALL.filter((d) => o.weekdays.includes(d));
+      return out;
+    },
+    /** os vencimentos do aviso de hoje; fora dos dias escolhidos, só o que vence hoje (se a pessoa quiser) */
+    select(s, today2, o) {
+      const all = Finance.reminders(s, today2, o.daysBefore).filter((r) => o[KIND[r.type]]);
+      return o.weekdays.includes(weekday2(today2)) ? all : o.dueTodayAnyDay ? all.filter((r) => r.date === today2) : [];
+    },
+    dayShort: (d) => SHORT[d],
+    /** "Todos os dias", "Dias úteis", "Fins de semana", "Seg, Qua, Sex" ou "Nenhum dia" */
+    daysLabel(days) {
+      const k = [...days].sort().join("");
+      return { 1234567: "Todos os dias", 12345: "Dias úteis", 67: "Fins de semana", "": "Nenhum dia" }[k] ?? [...days].sort().map((d) => SHORT[d]).join(", ");
+    },
+    daysBeforeLabel: (n3) => n3 === 0 ? "Só no dia do vencimento" : n3 === 1 ? "1 dia antes" : `${n3} dias antes`
   };
 
   // js/calendarview.js
@@ -9063,6 +9587,139 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ctx.setDevice((d) => ({ ...d, autoBackup: null }));
   }
 
+  // js/goalscreens.js
+  var month = (ym) => MONTHS[ymMonth(ym) - 1];
+  var cap2 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  function phoneOnly(what) {
+    if (!ctx.remote) return false;
+    notice("Faça no celular", `${what} ainda não funciona pelo navegador conectado ao celular. Abra a meta no Finan+ do celular.`);
+    return true;
+  }
+  async function saveGoalMonth(id, ym) {
+    const s = ctx.state, g = s.goals.find((x) => x.id === id), today2 = ctx.today, cur = ymOf(today2);
+    if (!g || g.outside && phoneOnly("Marcar uma meta guardada por fora")) return;
+    const value = ym === cur ? GoalMonths.want(s, g, today2) : Math.min(g.monthly, g.target - g.saved);
+    const acc = GoalMonths.account(s, g);
+    if (ym !== cur) {
+      const text = g.outside ? `${money(value)} entram na meta como guardados em ${month(ym)}. O saldo não muda.` : `${money(value)} saem de ${acc.name} e vão para a meta, com a data de ${brDate(ymLast(ym))}.`;
+      if (!await ask(`Guardar ${month(ym)}?`, text, { ok: "Guardar" })) return;
+    } else if (!g.outside && GoalView.free(s, acc.id, today2) < value) return goalShortSheet(id);
+    if (ctx.commit(GoalMonths.save(ctx.state, id, ym, value, today2))) toast(`${money(value)} guardados em ${g.name}`);
+  }
+  async function undoGoalMonth(id, ym) {
+    const s = ctx.state, g = s.goals.find((x) => x.id === id);
+    if (!g || phoneOnly("Desmarcar um mês")) return;
+    const v = GoalMonths.saved(s, g, ym);
+    if (v > 0) {
+      const accs = [...new Set(s.txs.filter((t) => t.goalId === id && ymOf(t.date) === ym).map((t) => t.accountId))];
+      const name = accs.length === 1 ? account(s, accs[0])?.name : null;
+      const ok2 = await ask(
+        `Desmarcar ${month(ym)}?`,
+        accs.length ? `${money(v)} saem da meta e voltam para ${name ?? "a conta"}.` : `${money(v)} saem da meta. O saldo da conta não muda.`,
+        { ok: accs.length ? "Devolver para a conta" : "Desmarcar", cancel: "Deixar na meta" }
+      );
+      if (!ok2) return;
+    }
+    ctx.commit(GoalMonths.undo(ctx.state, id, ym));
+  }
+  function goalShortSheet(id) {
+    const s = ctx.state, g = s.goals.find((x) => x.id === id), today2 = ctx.today, ym = ymOf(today2);
+    const want = GoalMonths.want(s, g, today2), acc = GoalMonths.account(s, g);
+    const balance = Finance.accountBalance(s, acc), free = GoalView.free(s, acc.id, today2), fits = Math.min(Math.max(free, 0), want);
+    let pick = fits > 0 ? "cabe" : "pular";
+    const later = (now) => `A meta termina em ${Simulator.monthYear(ym + Math.ceil(Math.max(0, g.target - g.saved - now) / g.monthly))}.`;
+    const NOTE = { cabe: `O que faltou entra no fim da meta. ${later(fits)}`, tudo: later(want), pular: later(0) };
+    const OK = { cabe: `Guardar ${money(fits)}`, tudo: `Guardar ${money(want)}`, pular: `Pular ${month(ym)}` };
+    const body = `<form id="f" novalidate><div class="choices" role="radiogroup" aria-label="O que fazer neste mês">
+      ${fits > 0 ? choice("pick", "cabe", true, OK.cabe, "O que cabe sem faltar para as contas.") : ""}
+      ${choice("pick", "tudo", false, `Guardar os ${money(want)}`, balance < want ? `A conta fica negativa em ${money(want - balance)}.` : `Vão faltar ${money(want - free)} para as contas.`)}
+      ${choice("pick", "pular", fits <= 0, OK.pular, "Nada sai da conta.")}</div>
+    <p class="muted" id="shortNote" aria-live="polite">${esc(NOTE[pick])}</p>
+    <div class="sheetActions">${btn("Cancelar", { cls: "quiet", id: "shortNo" })}${btn(OK[pick], { submit: true, cls: "primary", id: "shortOk" })}</div></form>`;
+    openSheet({
+      ground: "goal",
+      title: `${money(want)} não cabem neste mês`,
+      focus: "input[name=pick]:checked",
+      subtitle: free > 0 ? `Depois das contas que ainda vencem, sobram ${money(free)} em ${acc.name}.` : `${acc.name} tem ${money(balance)}, e as contas que ainda vencem usam tudo.`,
+      body,
+      onMount: (d) => {
+        d.querySelectorAll("input[name=pick]").forEach((i) => i.onchange = () => {
+          pick = i.value;
+          d.querySelector("#shortNote").textContent = NOTE[pick];
+          d.querySelector("#shortOk span").textContent = OK[pick];
+        });
+        d.querySelector("#shortNo").onclick = () => closeSheet();
+        d.querySelector("#f").onsubmit = (e) => {
+          e.preventDefault();
+          if (pick !== "tudo" && phoneOnly(pick === "pular" ? "Pular um mês" : "Fechar o mês com menos")) return;
+          if (pick === "pular") {
+            closeSheet();
+            ctx.replace(GoalMonths.skip(ctx.state, id, ym));
+            return;
+          }
+          const v = pick === "cabe" ? fits : want;
+          if (ctx.commit(GoalMonths.save(ctx.state, id, ym, v, today2, pick === "cabe"))) {
+            closeSheet();
+            toast(`${money(v)} guardados em ${g.name}`);
+          }
+        };
+      }
+    });
+  }
+  function endText(s, g) {
+    const plan = Finance.goalPlan(s, g, ctx.today);
+    return plan.done ? "meta atingida" : plan.eta != null ? `termina em ${Simulator.monthYear(plan.eta)}${plan.late ? " (após o prazo)" : ""}` : g.deadline ? `prazo ${brDate(g.deadline)}` : "sem valor por mês";
+  }
+  var goalPct = (g) => MoneyView.pct(g.saved, g.target);
+  function monthRow({ g, want, got, skipped }, ym) {
+    const label = want > 0 ? "Guardar" : skipped ? "Pulado" : "Guardado";
+    const sub = (want > 0 && got > 0 ? `faltam ${money(want)}` : want > 0 ? money(want) : skipped ? "nada neste mês" : money(got)) + (g.outside ? " · por fora" : "");
+    return `<div class="pRow goalMonth"><span class="meta"><b>${esc(g.name)}</b><small class="num">${esc(sub)}</small></span>
+    ${btn(label, { act: want > 0 ? "goal-save" : "goal-undo", data: { id: g.id, ym }, cls: want > 0 ? "ink" : skipped ? "soft" : "done", label: want > 0 ? `Guardar ${g.name}` : `${label}: ${g.name}. Desfazer` })}</div>`;
+  }
+  function goalsPage() {
+    const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
+    const rows = s.goals.filter((g) => g.monthly > 0).map((g) => {
+      const want = GoalMonths.want(s, g, today2), got = GoalMonths.saved(s, g, ym), closed = GoalMonths.isClosed(g, ym);
+      return { g, want, got, closed, skipped: closed && got <= 0 };
+    }).filter((r) => r.want > 0 || r.got > 0 || r.closed);
+    const left = rows.reduce((n3, r) => n3 + r.want, 0);
+    const now = !rows.length ? "" : giant(`${left > 0 ? "Falta guardar" : "Guardado"} em ${month(ym)}`, money(left > 0 ? left : rows.reduce((n3, r) => n3 + r.got, 0))) + panel(rows.map((r) => monthRow(r, ym)), { label: `Guardar em ${month(ym)}` }) + `<p class="msNote">${left > 0 ? rows.some((r) => !r.g.outside) ? "O valor sai da conta e vai para a meta. Não conta como despesa." : "Você guarda por fora: marcar não mexe no saldo." : "Tudo certo neste mês. Toque em Guardado para desfazer."}</p>`;
+    const list2 = s.goals.map((g) => `<button type="button" class="ringRow w-goal" data-act="goal-open" data-id="${attr(g.id)}">
+      ${ring(hidden() ? 0 : goalPct(g), "flag", "goal", 56)}<span class="meta"><small>${esc(g.name)}</small><b class="num">${money(g.saved)}</b><small>${esc(endText(s, g))}</small></span>
+      ${hidden() ? "" : `<b class="tilePct num t-goal">${goalPct(g)}%</b>`}${icon("chevron-right", 18, "chev")}</button>`).join("");
+    return `${backLink("Meu dinheiro", { act: "page", data: { view: "money", page: "" } })}<div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">Metas</h2></div>
+    <div class="stack narrow">${now}${list2 || '<p class="panel pad muted">Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</p>'}
+    ${btn("Criar meta", { act: "new-goal", cls: "primary wide", icon: "add", iconSize: 18 })}
+    ${Features.visible(s, "simulador") ? panel([panelRow({ act: "simulator", data: { s: "save" }, icon: "science", tone: "neutral", title: "E se…?", sub: "Teste antes de criar uma meta", chevron: true })]) : ""}</div>`;
+  }
+  var SAY = { MISSED: "não guardado", SKIPPED: "pulado", FUTURE: "ainda não chegou" };
+  function monthCell(c, g, cur) {
+    const say = `${month(c.ym)} de ${ymYear(c.ym)}, ${c.state === "DONE" ? `guardado, ${hidden() ? "valor oculto" : money(c.amount)}` : c.state === "CURRENT" ? c.amount > 0 ? "guardado em parte" : "falta guardar" : SAY[c.state]}`;
+    const name = month(c.ym), short2 = (name.length <= 4 ? name : `${name.slice(0, 3)}.`) + (ymMonth(c.ym) === 1 && ymYear(c.ym) !== ymYear(cur) ? ` ${ymYear(c.ym) % 100}` : "");
+    const inner = `<span class="mDot">${c.state === "DONE" ? icon("check", 15) : c.state === "SKIPPED" ? icon("remove", 13) : ""}</span><span>${esc(short2)}</span>`;
+    const cls = `mCell ${c.state.toLowerCase()}`;
+    return c.state === "FUTURE" ? `<li><span class="${cls}" role="img" aria-label="${attr(say)}">${inner}</span></li>` : `<li><button type="button" class="${cls}" data-act="${c.state === "DONE" || c.state === "SKIPPED" ? "goal-undo" : "goal-save"}" data-id="${attr(g.id)}" data-ym="${c.ym}" aria-label="${attr(say)}">${inner}</button></li>`;
+  }
+  function goalPage(g) {
+    const s = ctx.state, today2 = ctx.today, ym = ymOf(today2), id = { id: g.id };
+    const plan = Finance.goalPlan(s, g, today2), grid = GoalView.grid(s, g, today2), want = GoalMonths.want(s, g, today2), got = GoalMonths.saved(s, g, ym);
+    const acc = GoalMonths.account(s, g), pct3 = goalPct(g);
+    const due2 = plan.done || !g.deadline ? "" : plan.pastDue ? `O prazo era ${brDate(g.deadline)}.` : plan.late && plan.needed != null ? `Para o prazo de ${brDate(g.deadline)}, precisa de ${money(plan.needed)} por mês.` : `Prazo: ${brDate(g.deadline)}.`;
+    const line2 = [plan.eta != null ? `Termina em ${Simulator.monthYear(plan.eta)}.` : "", due2].filter(Boolean).join(" ");
+    const head = giant("Guardado na meta", money(g.saved), { side: hidden() ? "" : `<b class="num">${pct3}%</b>`, support: esc(plan.done ? `Meta atingida: ${money(g.target)}.` : `Faltam ${money(plan.remaining)} de ${money(g.target)}`) }) + `<div><span class="usage goalBar${hidden() ? " sensitive" : ""}" role="img" aria-label="${hidden() ? "Progresso da meta oculto" : `${pct3}% da meta`}"><i style="width:${Math.min(100, pct3)}%"></i></span>
+      ${line2 ? `<p class="msNote${plan.late || plan.pastDue ? " warn" : ""}">${esc(line2)}</p>` : ""}</div>`;
+    const from = panel([g.outside ? panelRow({ act: "edit-goal", data: id, icon: "savings", tone: "goal", title: "Guardo por fora", sub: "Marcar um mês não mexe no saldo", chevron: true }) : panelRow({ act: "edit-goal", data: id, icon: "account-balance", tone: "accent", title: acc.name, sub: "O valor sai desta conta", right: `<b class="amount num">${money(Finance.accountBalance(s, acc))}</b>` })]);
+    const months = g.monthly > 0 ? `<section class="panel pad" aria-label="Meses da meta"><div class="mHead"><b>${money(g.monthly)} por mês</b><small class="muted">${plan.done ? `${grid.done} guardados` : `${grid.done} de ${grid.done + grid.left}`}</small></div>
+      <ul class="mGrid">${grid.cells.map((c) => monthCell(c, g, ym)).join("")}</ul>${grid.more ? `<p class="muted small">e mais ${Words.count(grid.more, "mês", "meses")}</p>` : ""}</section>` : plan.done ? "" : `<section class="panel pad"><p class="muted">Diga quanto quer guardar por mês para marcar os meses aqui.</p>${btn("Escolher o valor por mês", { act: "edit-goal", data: id, cls: "ink wide" })}</section>`;
+    const data = { id: g.id, ym };
+    const main = want > 0 ? `<p class="msNote">${g.outside ? "Marque quando guardar. O saldo da conta não muda." : "Ao marcar, o dinheiro sai da conta e vai para a meta. Não conta como despesa."}</p>
+      ${btn(`Guardar ${money(want)} de ${month(ym)}`, { act: "goal-save", data, cls: "primary wide" })}` : g.monthly > 0 && (got > 0 || GoalMonths.isClosed(g, ym)) ? `<p class="msNote">${got <= 0 ? "Você pulou este mês." : g.outside ? `${money(got)} guardados neste mês.` : `${money(got)} foram para a meta neste mês. O lançamento está em Lançamentos.`}</p>
+      ${btn(got > 0 ? `${cap2(month(ym))} guardado · desfazer` : "Voltar a guardar neste mês", { act: "goal-undo", data, cls: "done wide" })}` : "";
+    return `<div class="goalTop">${backLink("Metas", { act: "page", data: { view: "money", page: "metas" } })}${topPill([["edit-goal", "edit", "Editar meta", id]])}</div>
+    <div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">${esc(g.name)}</h2></div><div class="stack narrow">${head}${from}${months}${main}</div>`;
+  }
+
   // js/moneyscreens.js
   var pct0 = (v) => String(Math.round(v));
   var dm3 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -9070,7 +9727,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var pageHead = (title, sub = "") => `${backLink("Meu dinheiro", { act: "page", data: { view: "money", page: "" } })}
   <div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
   var groupHead = (title, action = "") => `<div class="groupHead"><h3>${esc(title)}</h3>${action}</div>`;
-  var MONEY_PAGES = ["contas", "dividas", "limites", "metas", "categorias"];
+  var MONEY_PAGES = ["contas", "dividas", "limites", "metas", "meta", "categorias"];
   var inDays = (d) => d < 0 ? "vencida" : d === 0 ? "hoje" : d === 1 ? "amanhã" : `em ${d} dias`;
   function moneyView() {
     const p = ctx.page.money;
@@ -9078,13 +9735,17 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (p === "dividas") return debtsPage();
     if (p === "limites") return limitsPage();
     if (p === "metas") return goalsPage();
+    if (p === "meta") {
+      const g = ctx.state.goals.find((x) => x.id === ctx.goalId);
+      return g ? goalPage(g) : goalsPage();
+    }
     if (p === "categorias") return categoriesPage();
     const s = ctx.state, today2 = ctx.today, o = MoneyView.overview(s, today2);
     const on = (id) => Features.visible(s, id);
     const head = screenHead("moneyTitle", "Meu dinheiro", "Contas, metas e planos em um só lugar.", ctx.cols === 1 ? topPill([["toggle-privacy", s.privacy ? "visibility-off" : "visibility", s.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"]]) : "");
     const summary = giant("Saldo nas contas", money(o.inAccounts), { cls: o.inAccounts < 0 ? "negative" : "" }) + statGrid(s.accounts.map((a2, i) => {
       const v = Finance.accountBalance(s, a2);
-      return stat(i === 0 ? "account-balance" : "attach-money", i === 0 ? "accent" : "inc", a2.name, money(v), { act: "edit-account", data: { id: a2.id }, cls: v < 0 ? "red" : "" });
+      return stat(i === 0 ? "account-balance" : "attach-money", i === 0 ? "accent" : "inc", isIsolated(a2) ? `${a2.name} · fora do Saldo atual` : a2.name, money(v), { act: "edit-account", data: { id: a2.id }, cls: v < 0 ? "red" : "" });
     })) + btn(on("cartoes") ? "Contas e cartões" : "Contas", { act: "page", data: { view: "money", page: "contas" }, cls: "quiet wide" });
     const a = on("metas") ? ScreenRules.goalAlert(s, today2, hidden()) : null;
     const alert = a ? `<section class="goalAlert" role="note">${icon("warning", 22, "fill")}<div><b>${esc(a.title)}</b>${a.text ? `<p>${esc(a.text)}</p>` : ""}
@@ -9133,6 +9794,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const s = ctx.state, today2 = ctx.today;
     const few = s.accounts.length >= 1 && s.accounts.length <= 4;
     const accNote = (a) => {
+      if (isIsolated(a)) return "Fora do Saldo atual";
       const res = MoneyView.reservedFrom(s, a);
       return res > 0 ? `+ ${money(res)} guardados em metas` : "Saldo atual";
     };
@@ -9229,25 +9891,6 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return pageHead("Limites mensais", "Inclui lançamentos pendentes deste mês.") + `<div class="stack narrow">${lims.length ? giant(free < 0 ? "Passou neste mês" : "Livres neste mês", money(Math.abs(free)), { cls: free < 0 ? "negative" : "", support: `${money(used)} usados de ${money(total)}` }) : ""}
     ${rows || '<p class="panel pad muted">Defina quanto deseja gastar por categoria para acompanhar seus gastos do mês.</p>'}
     ${btn("Adicionar limite", { act: "new-limit", cls: "quiet wide", icon: "add", iconSize: 18 })}</div>`;
-  }
-  function goalsPage() {
-    const s = ctx.state, today2 = ctx.today;
-    const rows = s.goals.map((g) => {
-      const p = g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : 0, plan = Finance.goalPlan(g, today2);
-      const planTxt = plan.done ? "Meta atingida" : [
-        plan.needed != null ? `Precisa de ${money(plan.needed)}/mês` : null,
-        plan.eta != null ? `Conclui em ${brMonthLabel(plan.eta)}${plan.late ? " (após o prazo)" : ""}` : null
-      ].filter(Boolean).join(" · ");
-      const late = plan.late || plan.pastDue;
-      return `<button type="button" class="ringRow w-goal" data-act="edit-goal" data-id="${attr(g.id)}">
-      ${ring(hidden() ? 0 : p, "flag", "goal", 56)}<span class="meta"><small>${esc(g.name)}</small><b class="num">${money(g.saved)}</b><small class="num">de ${money(g.target)}${g.deadline ? ` até ${brDate(g.deadline)}` : " · sem prazo"}${plan.pastDue ? " · prazo vencido" : ""}</small>
-        ${planTxt ? `<small class="${late ? "red" : ""}">${esc(planTxt)}</small>` : ""}</span>${hidden() ? "" : `<b class="tilePct num t-goal">${pct0(p)}%</b>`}</button>`;
-    }).join("");
-    const saved = s.goals.reduce((n3, g) => n3 + g.saved, 0), target = s.goals.reduce((n3, g) => n3 + g.target, 0);
-    return pageHead("Metas", s.goals.length ? "Toque numa meta para editar, guardar ou retirar." : "") + `<div class="stack narrow">${s.goals.length ? giant("Guardado em metas", money(saved), { support: `de ${money(target)} em ${Words.count(s.goals.length, "meta", "metas")}` }) : ""}
-    ${rows || '<p class="panel pad muted">Uma meta ajuda a acompanhar um objetivo, como uma viagem ou uma reserva.</p>'}
-    ${btn("Criar meta", { act: "new-goal", cls: "primary wide", icon: "add", iconSize: 18 })}
-    ${Features.visible(s, "simulador") ? panel([panelRow({ act: "simulator", icon: "science", tone: "neutral", title: "E se…?", sub: "Teste antes de criar uma meta", chevron: true })]) : ""}</div>`;
   }
   function categoriesPage() {
     const s = ctx.state, kind = ctx.catKind === "income" ? "income" : "expense", list2 = s.cats[kind];
@@ -9407,7 +10050,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
 
   // js/screens.js
-  var cap2 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  var cap3 = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   var cols = (...c) => ctx.cols === 1 ? c.flat().join("") : `<div class="cols cols${c.length}">${c.map((x) => `<div class="col">${x.join("")}</div>`).join("")}</div>`;
   var assistOn = () => ctx.device.assistTips || ctx.device.assistAsk;
   var visibleTips = (all) => all.filter((t) => !ctx.device.dismissedTips.includes(t.id));
@@ -9422,11 +10065,11 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var eye = () => ["toggle-privacy", ctx.state.privacy ? "visibility-off" : "visibility", ctx.state.privacy ? "Mostrar valores financeiros" : "Ocultar valores financeiros"];
   function homeView() {
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
-    const t = Totals.month(s, ym, today2), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
+    const t = Totals.month(Finance.homeView(s), ym, today2), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
     const firstDay = !s.txs.length;
     const forecast = `<span class="fcLine">Previsto em ${dm4(ymLast(ym))}: <b class="num${fut < 0 ? " negative" : ""}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon("info", 18)}</button></span>`;
     const hero = `<section class="stack" aria-label="Saldo">${giant("Saldo atual", money(bal), { cls: bal < 0 ? "negative" : "", support: firstDay ? "Lance o que entrou ou saiu e o Finan+ faz as contas." : forecast })}
-    ${firstDay ? "" : statGrid([stat("arrow-upward", "inc", "Recebidos", money(fl.income)), stat("arrow-downward", "exp", "Gastos", money(fl.expense))])}</section>`;
+    ${firstDay ? "" : statGrid([stat("arrow-upward", "inc", "Recebidos", money(fl.income)), stat("arrow-downward", "exp", "Gastos", money(fl.expense))])}${isolatedStrip(s)}</section>`;
     const start = firstDay ? panel([
       panelRow({ act: "new-tx", data: { kind: "income" }, icon: "arrow-upward", tone: "inc", title: "Lançar uma receita", sub: "Por exemplo, o salário", chevron: true }),
       panelRow({ act: "new-tx", data: { kind: "expense" }, icon: "arrow-downward", tone: "exp", title: "Lançar uma despesa", sub: "Por exemplo, o mercado", chevron: true }),
@@ -9434,9 +10077,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ]) : "";
     const groups = HomeAdvice.upcoming(s, today2, 4);
     const attention = groups.length ? attentionBlock(groups[0]) : "";
-    const tiles = homeTiles(), due2 = dueCard(groups, t.goalsPlanned), assist = homeAssistCard();
+    const tiles = homeTiles(), due2 = dueCard(groups, Totals.goalsPlanned(s, ym, today2)), assist = homeAssistCard();
     const body = ctx.cols === 1 ? hero + attention + start + tiles + due2 + assist : cols([hero, attention, start, tiles], [due2, assist]);
     return `<h2 id="homeTitle" class="srOnly">Início</h2><div class="stack">${body}</div>`;
+  }
+  function isolatedStrip(s) {
+    const n3 = s.accounts.filter(isIsolated).length;
+    return n3 ? `<button type="button" class="isoStrip" data-act="page" data-view="money" data-page="contas">${icon("savings", 20, "fill")}<span>${esc(`${money(Finance.isolatedBalance(s))} em ${Words.count(n3, "conta", "contas")} fora do saldo`)}</span>${icon("chevron-right", 18, "chev")}</button>` : "";
   }
   var dayName = (d) => `${dom(d)} de ${MONTHS[ymOf(d) % 12]}`;
   function attentionBlock(g) {
@@ -9473,12 +10120,12 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     }
     if (on("metas")) for (const g of s.goals) {
       const left = Math.max(0, g.target - g.saved);
-      out.push(tile({ act: "edit-goal", data: { id: g.id }, icon: "flag", tone: "goal", label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? "meta completa" : "para completar" }));
+      out.push(tile({ act: "goal-open", data: { id: g.id }, icon: "flag", tone: "goal", label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? "meta completa" : "para completar" }));
     }
     return out.length ? `<div class="carousel n${Math.min(3, out.length)}" role="group" aria-label="Fatura, limite e metas">${out.join("")}</div>` : "";
   }
   function forecastInfo() {
-    const s = ctx.state, today2 = ctx.today, ym = ymOf(today2), t = Totals.month(s, ym, today2);
+    const s = Finance.homeView(ctx.state), today2 = ctx.today, ym = ymOf(today2), t = Totals.month(s, ym, today2);
     const math = hidden() ? null : ScreenRules.forecastMath(t);
     const prev = prevMonthEnd(s, ym), diff = t.closing - (prev ?? 0);
     const row2 = (l, v, sign = "", cls = "") => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${sign}${money(v)}</b></div>`;
@@ -9704,7 +10351,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (!m3) return;
     const res = m3.income - m3.expense - m3.goals;
     openSheet({
-      title: cap2(brMonthYear(m3.ym)),
+      title: cap3(brMonthYear(m3.ym)),
       subtitle: m3.current ? `Até o dia ${dom(today2)}, o mês ainda está em andamento.` : "Mês encerrado",
       ground: "green",
       body: `${giant("Resultado", money(res), { cls: res < 0 ? "negative" : "" })}${statGrid([stat("arrow-upward", "inc", "Receitas", money(m3.income)), stat("arrow-downward", "exp", "Despesas", money(m3.expense)), m3.goals ? stat("flag", "goal", "Guardado em metas", money(m3.goals)) : ""])}
@@ -9732,7 +10379,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const inRange = s.txs.filter((t) => (!f2.from || t.date >= f2.from) && (!f2.to || t.date <= f2.to));
     const fl = Finance.flow(inRange), gm = Finance.goalMoves(inRange);
     const ym = Period.fullMonth(f2.from, f2.to), status = SummaryView.status(f2.from, f2.to, today2);
-    const title = ym != null ? cap2(MONTHS[ym % 12]) : Period.label(f2.from, f2.to), yr = ym != null && Math.floor(ym / 12) !== Math.floor(ymOf(today2) / 12) ? ` · ${brMonthYear(ym).split(" ").at(-1)}` : "";
+    const title = ym != null ? cap3(MONTHS[ym % 12]) : Period.label(f2.from, f2.to), yr = ym != null && Math.floor(ym / 12) !== Math.floor(ymOf(today2) / 12) ? ` · ${brMonthYear(ym).split(" ").at(-1)}` : "";
     const sub = status == null ? "Período escolhido" : status.phase === "IN_PROGRESS" ? `Dia ${status.day} de ${status.length}` : (status.phase === "CLOSED" ? "Mês encerrado" : "Mês futuro") + yr;
     const head = screenHead("reportsTitle", title, esc(sub), topPill([["moves-shift", "chevron-left", "Mês anterior", { d: -1 }], ["moves-shift", "chevron-right", "Próximo mês", { d: 1 }], ["pdf", "picture-as-pdf", "Exportar relatório em PDF"]]));
     let accBox = "";
@@ -9822,9 +10469,19 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     ${a.matches.length ? btn("Ver lançamentos", { act: "open-moves", data: { q: p.category ?? p.words[0] ?? "", from: p.period.from, to: p.period.to, kind: p.kind ?? "" }, cls: "pill small", icon: "chevron-right", iconSize: 16 }) : ""}</div>`;
   }
   var manage = (title, sub, actions2) => `<div class="manageItem"><div><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="manageActions">${actions2}</div></div>`;
+  var notifyChoices = (o) => `<h4 class="fLabel">Avisar sobre</h4>
+    ${check("notify:bills", "Contas a pagar", o.bills, { sub: "Despesas pendentes que vencem em breve" })}
+    ${check("notify:overdue", "Contas atrasadas", o.overdue, { sub: "Despesas vencidas que ainda não foram pagas" })}
+    ${check("notify:income", "Valores a receber", o.income, { sub: "Receitas previstas para o dia" })}
+    ${check("notify:invoices", "Faturas do cartão", o.invoices, { sub: "Faturas fechadas com valor a pagar" })}
+    ${selectField("daysBefore", "Avisar com antecedência", NotifyRules.DAYS_BEFORE.map((n3) => [String(n3), NotifyRules.daysBeforeLabel(n3), "calendar-month"]), String(o.daysBefore))}
+    <h4 class="fLabel" id="wdLabel">Dias da semana</h4><div class="weekdays" role="group" aria-labelledby="wdLabel">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<label><input type="checkbox" role="switch" name="weekday:${d}"${o.weekdays.includes(d) ? " checked" : ""}><span>${NotifyRules.dayShort(d)}</span></label>`).join("")}</div>
+    <p class="muted small">${esc(NotifyRules.daysLabel(o.weekdays))}</p>
+    ${o.weekdays.length < 7 ? check("notify:dueTodayAnyDay", "Nos outros dias, avisar o que vence hoje", o.dueTodayAnyDay, { sub: "Fora dos dias escolhidos, o aviso sai só se alguma conta, fatura ou receita vencer no próprio dia" }) : ""}`;
   function prefsPages(env2) {
     const s = ctx.state, d = ctx.device, hasPin = !!d.pinHash;
     const nperm = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
+    const nopt = NotifyRules.options(d.notify), lower = (t) => t.charAt(0).toLowerCase() + t.slice(1);
     const n3 = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
     const P = {};
     P.aparencia = { tone: "card", title: "Aparência", icon: "palette", sub: `Tema: ${themeLabel(s.theme)}${d.glass ? " · efeito vidro" : ""}`, body: () => `
@@ -9832,12 +10489,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <h4 class="fLabel">Tema</h4><div class="themeChoices" role="radiogroup" aria-label="Tema">${THEMES.map(([id, label]) => `<button type="button" role="radio" class="themeChoice${s.theme === id ? " active" : ""}" data-act="theme" data-id="${id}" aria-checked="${s.theme === id}">
       <span>${esc(label)}${s.theme === id ? icon("check", 16) : ""}</span><span class="swatches t-${id}"><i></i><i></i><i></i><i></i></span></button>`).join("")}</div>
     <p class="muted small">“Sistema” acompanha o modo claro/escuro do aparelho.</p>` };
-    P.avisos = { tone: "goal", title: "Avisos de vencimento", icon: "notifications", sub: env2.remote ? "Feitos pelo celular" : d.notifications && nperm === "granted" ? "Avisos de vencimento ligados" : "Avisos de vencimento desligados", body: () => env2.remote ? `
+    P.avisos = { tone: "goal", title: "Avisos de vencimento", icon: "notifications", sub: env2.remote ? "Feitos pelo celular" : d.notifications && nperm === "granted" ? `Avisos: ${lower(NotifyRules.daysLabel(nopt.weekdays))} · ${lower(NotifyRules.daysBeforeLabel(nopt.daysBefore))}` : "Avisos de vencimento desligados", body: () => env2.remote ? `
     <p class="muted small">No modo remoto, os avisos de vencimento chegam pelo próprio celular.</p>
     ${btn("Ver vencimentos agora", { act: "notify-now", cls: "soft", icon: "notifications", iconSize: 18 })}` : `
     ${check("notifications", "Avisar vencimentos", d.notifications && nperm === "granted", { sub: "Contas a pagar, valores a receber e faturas, uma vez por dia a partir das 9h, com o Finan+ aberto", disabled: nperm === "unsupported" })}
     ${nperm === "denied" ? '<p class="muted small">As notificações estão bloqueadas para este site. Libere nas configurações do navegador.</p>' : ""}
     ${nperm === "unsupported" ? '<p class="muted small">Este navegador não oferece notificações.</p>' : ""}
+    ${d.notifications && nperm === "granted" ? notifyChoices(nopt) : ""}
     ${btn("Avisar agora", { act: "notify-now", cls: "soft", icon: "notifications", iconSize: 18 })}
     <p class="muted small">Sites não podem rodar com o navegador fechado sem um servidor. Para manter tudo no aparelho, os avisos aparecem quando o Finan+ é aberto (ou fica aberto) a partir das 9h. O Início mostra os próximos vencimentos.</p>` };
     P.saldo = { tone: "accent", title: "Cálculo do saldo", icon: "calculate", sub: d.accumulateBalance ? "Saldo acumulado entre os meses" : "Cada mês com o seu saldo", body: () => `
@@ -9997,7 +10655,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   }
   function sideFootHtml() {
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
-    const t = Totals.month(s, ym, today2), bal = t.opening, fut = t.closing;
+    const t = Totals.month(Finance.homeView(s), ym, today2), bal = t.opening, fut = t.closing;
     return `<div class="sideBal"><small>Saldo atual</small><b class="num ${bal < 0 ? "negative" : ""}">${money(bal)}</b>
     <small>Previsto em ${dm4(ymLast(ym))}</small><b class="num future ${fut < 0 ? "negative" : ""}">${money(fut)}</b></div>
     <div class="sideTools">${btn("", { act: "toggle-privacy", cls: "icon small", icon: s.privacy ? "visibility" : "visibility-off", label: s.privacy ? "Mostrar valores (Ctrl+H)" : "Ocultar valores (Ctrl+H)" })}
@@ -10520,14 +11178,16 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     let page = o.page ?? o.fold ?? null;
     if (page && !(PAGES2[view] || []).includes(page)) page = null;
     if (PAGES2[view]) ctx.page[view] = page || null;
-    const h = "#" + VIEWS[view] + (page ? "/" + page : "");
+    if (page === "meta") ctx.goalId = o.id ?? ctx.goalId;
+    const h = "#" + VIEWS[view] + (page ? "/" + page : "") + (page === "meta" ? "/" + ctx.goalId : "");
     if (location.hash !== h) {
       history.pushState(null, "", view === "home" ? location.pathname + location.search : h);
     }
     showView(view, { ...o, page });
   };
   function viewFromHash() {
-    const [v, page] = location.hash.slice(1).split("/");
+    const [v, page, id] = location.hash.slice(1).split("/");
+    ctx.goalId = page === "meta" ? id || null : null;
     const view = HASH_TO_VIEW[v] || "home";
     if (PAGES2[view]) ctx.page[view] = page && PAGES2[view].includes(page) ? page : null;
     return view;
@@ -10585,7 +11245,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
   var GROUNDS = {
     moves: "blue",
     reports: "green",
-    money: { "": "blue", contas: "blue", limites: "blue", dividas: "red", metas: "goal", categorias: "base" },
+    money: { "": "blue", contas: "blue", limites: "blue", dividas: "red", metas: "goal", meta: "goal", categorias: "base" },
     prefs: { "": "base", aparencia: "card", recursos: "blue", avisos: "goal", saldo: "blue", assistente: "card", recorrencias: "green", privacidade: "green", dados: "goal", apoiar: "red", sobre: "base" }
   };
   function groundOf(view, page) {
@@ -10662,6 +11322,8 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         if (b) b.hidden = !n3;
       }).catch(() => {
       });
+      const nb = $("#prefsView input[name=daysBefore]");
+      if (nb) nb.onchange = () => ctx.setDevice({ notify: { ...NotifyRules.options(ctx.device.notify), daysBefore: parseInt(nb.value, 10) } });
       const al = $("#prefsView input[name=autoLock]");
       if (al) al.onchange = () => ctx.replace({ ...ctx.state, autoLock: parseInt(al.value, 10) || 0 });
       $$("details.license").forEach((d) => d.addEventListener("toggle", async () => {
@@ -10693,6 +11355,11 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
         return;
       }
       ctx.replace(Features.set(ctx.state, id, false));
+      return;
+    }
+    if (i.name.startsWith("notify:") || i.name.startsWith("weekday:")) {
+      const o = NotifyRules.options(ctx.device.notify), [k, id] = i.name.split(":");
+      ctx.setDevice({ notify: NotifyRules.options(k === "notify" ? { ...o, [id]: v } : { ...o, weekdays: v ? [...o.weekdays, +id] : o.weekdays.filter((d) => d !== +id) }) });
       return;
     }
     switch (i.name) {
@@ -10795,6 +11462,10 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     },
     "new-goal": () => goalEditor(),
     "edit-goal": (el) => goalEditor(el.dataset.id),
+    // metas mês a mês (METAS.md)
+    "goal-open": (el) => ctx.go("money", { page: "meta", id: el.dataset.id }),
+    "goal-save": (el) => saveGoalMonth(el.dataset.id, +el.dataset.ym),
+    "goal-undo": (el) => undoGoalMonth(el.dataset.id, +el.dataset.ym),
     // despesas compartilhadas (Meu dinheiro, botão + e menu ⋯)
     "shared-list": () => sharedListSheet(),
     "shared-new": () => sharedEditor(),
@@ -11299,9 +11970,10 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     const d = ctx.device;
     if (!ctx.state || ctx.locked || ctx.problem) return;
     if (REMOTE && !force) return;
-    const today2 = ctx.today, list2 = Finance.reminders(ctx.state, today2, 2);
+    const opt = NotifyRules.options(d.notify), today2 = ctx.today;
+    const list2 = NotifyRules.select(ctx.state, today2, force ? { ...opt, weekdays: [1, 2, 3, 4, 5, 6, 7] } : opt);
     if (force) {
-      if (!list2.length) return notice("Nenhum vencimento", "Nada vence nos próximos 2 dias, e não há contas em atraso.");
+      if (!list2.length) return notice("Nenhum vencimento", "Não há nada a avisar com as escolhas atuais.");
       if (typeof Notification === "undefined" || Notification.permission !== "granted") return notice("Vencimentos", list2.map(remText).join("\n"));
     } else {
       if (!d.notifications || typeof Notification === "undefined" || Notification.permission !== "granted") return;

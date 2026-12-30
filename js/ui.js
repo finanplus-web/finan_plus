@@ -90,6 +90,7 @@ export function openSheet(o) {
   const phantom = blocked(); // bloqueado: monta numa folha solta, que nunca aparece (o código do editor roda sem efeito)
   const d = phantom ? document.createElement('dialog') : $('#sheet');
   if (d.open) { sheetOnClose = null; d.close(); }
+  const before = d.querySelector('#sheetTitle')?.textContent;
   d.dataset.ground = o.ground || 'base'; // cor do fundo da folha, pelo assunto
   d.className = 'sheet' + (o.wide ? ' wide' : '') + (o.cls ? ' ' + o.cls : '');
   // o.raw: o corpo já traz o próprio cabeçalho (tela cheia do lançamento); o.back: "‹ tela anterior" no topo
@@ -105,6 +106,8 @@ export function openSheet(o) {
   if (o.back) d.querySelector('#sheetBack').onclick = o.back.onClick;
   d.oncancel = e => { e.preventDefault(); if (!$('#picker')?.open) tryClose(); };
   d.showModal();
+  // outra folha começa do topo; a mesma folha montada de novo fica onde estava
+  if (before !== d.querySelector('#sheetTitle')?.textContent) for (const el of [d, d.querySelector('.sheetInner'), d.querySelector('.sheetBody')]) if (el) el.scrollTop = 0;
   o.onMount?.(d);
   const first = d.querySelector(o.focus || '.sheetBody input:not([type=hidden]):not([type=checkbox]):not([readonly]), .sheetBody select, .sheetBody textarea');
   if (first && (o.focus || window.matchMedia('(min-width: 900px)').matches)) first.focus(); else d.querySelector('[data-close]').focus();
@@ -135,6 +138,9 @@ export const why = (text) => `<details class="why"><summary>${icon('help', 16)}<
 // ------------------------------------------------------------------ componentes do redesign (Android 1.11; REDESIGN-COERENCIA.md)
 /** "‹ Meu dinheiro": seta + nome da tela anterior, sem fundo */
 export const backLink = (label, o = {}) => `<button type="button" class="backLink"${o.act ? ` data-act="${o.act}"` : ''}${o.id ? ` id="${o.id}"` : ''}${o.data ? Object.entries(o.data).map(([k, v]) => ` data-${k}="${attr(v)}"`).join('') : ''} aria-label="Voltar para ${attr(label)}">${icon('chevron-left', 22)}<span>${esc(label)}</span></button>`;
+
+/** opção de uma escolha, com a explicação embaixo (dentro de .choices, role=radiogroup) */
+export const choice = (name, value, on, title, text) => `<label class="choice"><input type="radio" name="${name}" value="${attr(value)}"${on ? ' checked' : ''}><span><b>${esc(title)}</b><small>${esc(text)}</small></span></label>`;
 
 /** 2–3 opções lado a lado (role=radiogroup); [name] fica em data-seg; o valor escolhido tem aria-checked */
 export const segmented = (name, options, value, o = {}) => `<div class="segChoice${o.cls ? ' ' + o.cls : ''}" role="radiogroup" data-seg="${attr(name)}"${o.label ? ` aria-label="${attr(o.label)}"` : ''}>${options.map(([v, l, ic]) =>

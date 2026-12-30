@@ -4,7 +4,7 @@
 // Telas do Finan+ web: Início, Lançamentos, Meu dinheiro, Resumo (relatórios), Assistente e Ajustes.
 // Cada tela só gera HTML; os cliques passam por data-act (tratados em app.js).
 // No computador as telas se dividem em 2 ou 3 colunas (ctx.cols); no celular, uma.
-import { Finance, isCard, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, addDays, brDate, brMonthYear, MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES } from './core.js';
+import { Finance, isCard, isGoal, isTransfer, isRefund, Transfers, isProjected, Projection, ymOf, ymFirst, ymLast, addDays, brDate, brMonthYear, MONTHS, MONTHS_SHORT, THEMES, dom, themeLabel, AUTOLOCK_OPTIONS, account, card, CARD_PAYMENT_CAT, Money, Features, FEATURES, isIsolated } from './core.js';
 import { qrSvg } from './donation.js';
 import { Insights, Ask, ASK_EXAMPLES, Categorizer, Text, INSIGHT_LABELS } from './assist.js';
 import { icon } from './icons.js';
@@ -19,6 +19,7 @@ import { TxForm } from './txform.js';
 import { Words } from './words.js';
 import { MonthCalendar, Period } from './calendar.js';
 import { PeriodCompare } from './simulator.js';
+import { NotifyRules } from './notifyrules.js';
 import { calendarView, roundBtn } from './calendarview.js';
 import * as AutoBackup from './autobackup.js';
 
@@ -48,11 +49,12 @@ const eye = () => ['toggle-privacy', ctx.state.privacy ? 'visibility-off' : 'vis
  */
 export function homeView() {
   const s = ctx.state, today = ctx.today, ym = ymOf(today);
-  const t = Totals.month(s, ym, today), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
+  // saldo e previsto sem as contas isoladas (SALDO-ISOLADO.md); recebidos, gastos e vencimentos são de todas
+  const t = Totals.month(Finance.homeView(s), ym, today), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
   const firstDay = !s.txs.length;
   const forecast = `<span class="fcLine">Previsto em ${dm(ymLast(ym))}: <b class="num${fut < 0 ? ' negative' : ''}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon('info', 18)}</button></span>`;
   const hero = `<section class="stack" aria-label="Saldo">${giant('Saldo atual', money(bal), { cls: bal < 0 ? 'negative' : '', support: firstDay ? 'Lance o que entrou ou saiu e o Finan+ faz as contas.' : forecast })}
-    ${firstDay ? '' : statGrid([stat('arrow-upward', 'inc', 'Recebidos', money(fl.income)), stat('arrow-downward', 'exp', 'Gastos', money(fl.expense))])}</section>`;
+    ${firstDay ? '' : statGrid([stat('arrow-upward', 'inc', 'Recebidos', money(fl.income)), stat('arrow-downward', 'exp', 'Gastos', money(fl.expense))])}${isolatedStrip(s)}</section>`;
   const start = firstDay ? panel([
     panelRow({ act: 'new-tx', data: { kind: 'income' }, icon: 'arrow-upward', tone: 'inc', title: 'Lançar uma receita', sub: 'Por exemplo, o salário', chevron: true }),
     panelRow({ act: 'new-tx', data: { kind: 'expense' }, icon: 'arrow-downward', tone: 'exp', title: 'Lançar uma despesa', sub: 'Por exemplo, o mercado', chevron: true }),
@@ -60,9 +62,15 @@ export function homeView() {
   ]) : '';
   const groups = HomeAdvice.upcoming(s, today, 4);
   const attention = groups.length ? attentionBlock(groups[0]) : '';
-  const tiles = homeTiles(), due = dueCard(groups, t.goalsPlanned), assist = homeAssistCard();
+  const tiles = homeTiles(), due = dueCard(groups, Totals.goalsPlanned(s, ym, today)), assist = homeAssistCard();
   const body = ctx.cols === 1 ? hero + attention + start + tiles + due + assist : cols([hero, attention, start, tiles], [due, assist]);
   return `<h2 id="homeTitle" class="srOnly">Início</h2><div class="stack">${body}</div>`;
+}
+
+/** o dinheiro das contas isoladas não some da vista: a faixa leva a Contas e cartões */
+function isolatedStrip(s) {
+  const n = s.accounts.filter(isIsolated).length;
+  return n ? `<button type="button" class="isoStrip" data-act="page" data-view="money" data-page="contas">${icon('savings', 20, 'fill')}<span>${esc(`${money(Finance.isolatedBalance(s))} em ${Words.count(n, 'conta', 'contas')} fora do saldo`)}</span>${icon('chevron-right', 18, 'chev')}</button>` : '';
 }
 
 /** quando vence, em palavras: "Venceu em 6 de dezembro", "Vence hoje" */
@@ -96,14 +104,14 @@ function homeTiles() {
   }
   if (on('metas')) for (const g of s.goals) {
     const left = Math.max(0, g.target - g.saved);
-    out.push(tile({ act: 'edit-goal', data: { id: g.id }, icon: 'flag', tone: 'goal', label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? 'meta completa' : 'para completar' }));
+    out.push(tile({ act: 'goal-open', data: { id: g.id }, icon: 'flag', tone: 'goal', label: g.name, value: money(left === 0 ? g.target : left), hide: h, pct: g.target > 0 ? Math.min(100, g.saved * 100 / g.target) : null, sub: left === 0 ? 'meta completa' : 'para completar' }));
   }
   return out.length ? `<div class="carousel n${Math.min(3, out.length)}" role="group" aria-label="Fatura, limite e metas">${out.join('')}</div>` : '';
 }
 
 /** folha do botão "info" do previsto: o valor, a explicação e a conta (só quando fecha com os números da tela) */
 export function forecastInfo() {
-  const s = ctx.state, today = ctx.today, ym = ymOf(today), t = Totals.month(s, ym, today);
+  const s = Finance.homeView(ctx.state), today = ctx.today, ym = ymOf(today), t = Totals.month(s, ym, today);
   const math = hidden() ? null : ScreenRules.forecastMath(t);
   const prev = prevMonthEnd(s, ym), diff = t.closing - (prev ?? 0);
   const row = (l, v, sign = '', cls = '') => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${sign}${money(v)}</b></div>`;
@@ -498,10 +506,22 @@ export function answerHtml(q) {
 export const openFolds = new Set(); // compatibilidade: as seções viraram páginas (ctx.page.prefs)
 const manage = (title, sub, actions) => `<div class="manageItem"><div><b>${esc(title)}</b><small>${esc(sub)}</small></div><div class="manageActions">${actions}</div></div>`;
 
+/** escolhas do aviso de vencimentos (Android 1.17): o que avisar, com quanta antecedência e em que dias */
+const notifyChoices = o => `<h4 class="fLabel">Avisar sobre</h4>
+    ${check('notify:bills', 'Contas a pagar', o.bills, { sub: 'Despesas pendentes que vencem em breve' })}
+    ${check('notify:overdue', 'Contas atrasadas', o.overdue, { sub: 'Despesas vencidas que ainda não foram pagas' })}
+    ${check('notify:income', 'Valores a receber', o.income, { sub: 'Receitas previstas para o dia' })}
+    ${check('notify:invoices', 'Faturas do cartão', o.invoices, { sub: 'Faturas fechadas com valor a pagar' })}
+    ${selectField('daysBefore', 'Avisar com antecedência', NotifyRules.DAYS_BEFORE.map(n => [String(n), NotifyRules.daysBeforeLabel(n), 'calendar-month']), String(o.daysBefore))}
+    <h4 class="fLabel" id="wdLabel">Dias da semana</h4><div class="weekdays" role="group" aria-labelledby="wdLabel">${[1, 2, 3, 4, 5, 6, 7].map(d => `<label><input type="checkbox" role="switch" name="weekday:${d}"${o.weekdays.includes(d) ? ' checked' : ''}><span>${NotifyRules.dayShort(d)}</span></label>`).join('')}</div>
+    <p class="muted small">${esc(NotifyRules.daysLabel(o.weekdays))}</p>
+    ${o.weekdays.length < 7 ? check('notify:dueTodayAnyDay', 'Nos outros dias, avisar o que vence hoje', o.dueTodayAnyDay, { sub: 'Fora dos dias escolhidos, o aviso sai só se alguma conta, fatura ou receita vencer no próprio dia' }) : ''}`;
+
 /** itens de Ajustes: cada um abre a sua página com "‹ Ajustes" (Android 1.11, SettingsScreen.kt) */
 function prefsPages(env) {
   const s = ctx.state, d = ctx.device, hasPin = !!d.pinHash;
   const nperm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
+  const nopt = NotifyRules.options(d.notify), lower = t => t.charAt(0).toLowerCase() + t.slice(1);
   const n = [d.assistCategory, d.assistTips, d.assistAsk].filter(Boolean).length;
   const P = {};
   P.aparencia = { tone: 'card', title: 'Aparência', icon: 'palette', sub: `Tema: ${themeLabel(s.theme)}${d.glass ? ' · efeito vidro' : ''}`, body: () => `
@@ -509,12 +529,13 @@ function prefsPages(env) {
     <h4 class="fLabel">Tema</h4><div class="themeChoices" role="radiogroup" aria-label="Tema">${THEMES.map(([id, label]) => `<button type="button" role="radio" class="themeChoice${s.theme === id ? ' active' : ''}" data-act="theme" data-id="${id}" aria-checked="${s.theme === id}">
       <span>${esc(label)}${s.theme === id ? icon('check', 16) : ''}</span><span class="swatches t-${id}"><i></i><i></i><i></i><i></i></span></button>`).join('')}</div>
     <p class="muted small">“Sistema” acompanha o modo claro/escuro do aparelho.</p>` };
-  P.avisos = { tone: 'goal', title: 'Avisos de vencimento', icon: 'notifications', sub: env.remote ? 'Feitos pelo celular' : d.notifications && nperm === 'granted' ? 'Avisos de vencimento ligados' : 'Avisos de vencimento desligados', body: () => env.remote ? `
+  P.avisos = { tone: 'goal', title: 'Avisos de vencimento', icon: 'notifications', sub: env.remote ? 'Feitos pelo celular' : d.notifications && nperm === 'granted' ? `Avisos: ${lower(NotifyRules.daysLabel(nopt.weekdays))} · ${lower(NotifyRules.daysBeforeLabel(nopt.daysBefore))}` : 'Avisos de vencimento desligados', body: () => env.remote ? `
     <p class="muted small">No modo remoto, os avisos de vencimento chegam pelo próprio celular.</p>
     ${btn('Ver vencimentos agora', { act: 'notify-now', cls: 'soft', icon: 'notifications', iconSize: 18 })}` : `
     ${check('notifications', 'Avisar vencimentos', d.notifications && nperm === 'granted', { sub: 'Contas a pagar, valores a receber e faturas, uma vez por dia a partir das 9h, com o Finan+ aberto', disabled: nperm === 'unsupported' })}
     ${nperm === 'denied' ? '<p class="muted small">As notificações estão bloqueadas para este site. Libere nas configurações do navegador.</p>' : ''}
     ${nperm === 'unsupported' ? '<p class="muted small">Este navegador não oferece notificações.</p>' : ''}
+    ${d.notifications && nperm === 'granted' ? notifyChoices(nopt) : ''}
     ${btn('Avisar agora', { act: 'notify-now', cls: 'soft', icon: 'notifications', iconSize: 18 })}
     <p class="muted small">Sites não podem rodar com o navegador fechado sem um servidor. Para manter tudo no aparelho, os avisos aparecem quando o Finan+ é aberto (ou fica aberto) a partir das 9h. O Início mostra os próximos vencimentos.</p>` };
   P.saldo = { tone: 'accent', title: 'Cálculo do saldo', icon: 'calculate', sub: d.accumulateBalance ? 'Saldo acumulado entre os meses' : 'Cada mês com o seu saldo', body: () => `
@@ -680,7 +701,7 @@ export function sideNavHtml() {
 export function sideFootHtml() {
   const s = ctx.state, today = ctx.today, ym = ymOf(today);
   // o mesmo glossário do Início (Totals): saldo atual e previsto no fim do mês
-  const t = Totals.month(s, ym, today), bal = t.opening, fut = t.closing;
+  const t = Totals.month(Finance.homeView(s), ym, today), bal = t.opening, fut = t.closing;
   return `<div class="sideBal"><small>Saldo atual</small><b class="num ${bal < 0 ? 'negative' : ''}">${money(bal)}</b>
     <small>Previsto em ${dm(ymLast(ym))}</small><b class="num future ${fut < 0 ? 'negative' : ''}">${money(fut)}</b></div>
     <div class="sideTools">${btn('', { act: 'toggle-privacy', cls: 'icon small', icon: s.privacy ? 'visibility' : 'visibility-off', label: s.privacy ? 'Mostrar valores (Ctrl+H)' : 'Ocultar valores (Ctrl+H)' })}

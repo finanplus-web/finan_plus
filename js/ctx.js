@@ -5,7 +5,7 @@
 import { Money, todayStr, CARD_PAYMENT_CAT } from './core.js';
 import { Text } from './assist.js';
 
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.10.0';
 
 export const ctx = {
   state: null,        // dados (AppState do core)
@@ -24,6 +24,8 @@ export const ctx = {
   cal: { ym: null, day: null },
   /** página aberta dentro de Meu dinheiro e Ajustes (null = a tela principal); vem do endereço (#meu-dinheiro/contas) */
   page: { money: null, prefs: null },
+  /** meta aberta em #meu-dinheiro/meta/<id> */
+  goalId: null,
   // preenchidos por app.js
   commit: null, replace: null, render: null, setDevice: null, go: null, openMoves: null, lockNow: null,
 };

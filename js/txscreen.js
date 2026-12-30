@@ -16,6 +16,7 @@ import { toneTile, esc, attr, openSheet, closeSheet, notice, ask, confirmDlg, to
   selectField, setSelectValue, dangerText, pickOption, CREATE_PREFIX, btn } from './ui.js';
 import { ctx, catIcon, catTone } from './ctx.js';
 import { billImportSheet } from './billsheet.js';
+import { anticipateSheet } from './anticipatesheet.js';
 
 /**
  * [kind]: 'expense' | 'income'; [t]: lançamento a editar (receita ou despesa comum); o: { date, category }
@@ -99,6 +100,7 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
             <label class="switchRow"><span><b id="txRepeatLabel"></b></span><input type="checkbox" role="switch" name="recurring"></label></div>`}
         </div>
       </section>
+      ${t && Ops.futureParcels(s, t.id, today).length ? btn('Antecipar parcelas', { id: 'txAnticipate', cls: 'quiet wide', icon: 'credit-card', iconSize: 18 }) : ''}
       ${t ? `<div class="txDanger">${dangerText('Excluir lançamento', { id: 'txDelete' })}</div>` : ''}
     </form>
     <footer class="txFoot"><button type="submit" form="txForm" class="btn primary txSave" id="txSave"></button></footer>
@@ -262,6 +264,9 @@ export function txScreen(kind = 'expense', t = null, o = {}) {
   bindStepper(d, 'reps', v => v === 1 ? 'À vista' : `${v}x`, v => { st.reps = v; sync(); });
   bindSegmented(d, 'repsMode', v => { st.repsMode = v; });
   d.querySelector('#txBill')?.addEventListener('click', async () => { if (await canClose()) billImportSheet(); });
+
+  // compra parcelada no cartão com parcelas em faturas futuras (ANTECIPAR.md)
+  d.querySelector('#txAnticipate')?.addEventListener('click', async () => { if (await canClose()) anticipateSheet(t.id); });
 
   let busy = false;
   f.onsubmit = e => {

@@ -327,6 +327,10 @@ export const DEVICE_DEFAULTS = {
   accumulateBalance: false,
   /** "Efeito vidro" (Ajustes › Aparência): cartões translúcidos sobre brilhos suaves, em todos os temas */
   glass: false,
+  /** o que avisar, com quanta antecedência e em que dias (NotifyRules.options); null = o padrão */
+  notify: null,
+  /** cartões em que a última antecipação de parcelas foi paga na hora com o saldo da conta: { [cardId]: true } */
+  payNowCards: {},
   /** a apresentação de boas-vindas já foi vista (ou o app já tinha dados ao abrir) */
   welcomeSeen: false,
   /** backup automático: { enabled, keep, folder, lastAt, lastFile, lastError, lastDay } (autobackup.js); a pasta e a senha ficam no IndexedDB */

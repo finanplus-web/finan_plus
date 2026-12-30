@@ -3,13 +3,13 @@
 //
 // Editores (folhas): lançamento, meta, conta, cartão, pagamento de fatura, recorrência e limite;
 // relatório em PDF; categorias; PIN; atalhos. Validações e mensagens vêm de Ops (core.js).
-import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features } from './core.js';
+import { Ops, Finance, Money, account, card, brDate, brMonthLabel, toJson, BACKUP_VERSION, Csv, parseBackup, BackupError, newState, ymOf, CARD_PAYMENT_CAT, isGoal, isTransfer, Transfers, Features, GoalMonths, isIsolated } from './core.js';
 import { Categorizer } from './assist.js';
 import { buildReport, preset, PRESETS, reportFileName } from './report.js';
 import { renderPdf } from './pdf.js';
 import { hashPin, verifyPin, pinValidFormat } from './store.js';
 import { icon } from './icons.js';
-import { esc, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText, toneTile } from './ui.js';
+import { esc, openSheet, closeSheet, notice, confirmDlg, ask, promptDlg, field, input, moneyInput, select, check, btn, formData, toast, why, selectField, setSelectOptions, setSelectValue, segmented, bindSegmented, dangerText, toneTile, choice } from './ui.js';
 import { ctx, money, APP_VERSION, catIcon } from './ctx.js';
 import { billImportSheet, cardHasBillPassword, forgetBillPassword } from './billsheet.js';
 export { billImportSheet };
@@ -17,6 +17,9 @@ import { sharedEditor } from './sharedview.js';
 import { BackupCrypto } from './backupcrypto.js';
 import { txScreen, usesTxScreen } from './txscreen.js';
 import { Words } from './words.js';
+import { GoalView } from './goalmonths.js';
+import { Simulator } from './simulator.js';
+import { MoneyView } from './moneyview.js';
 
 const today = () => ctx.today;
 const accOpts = s => s.accounts.map(a => [a.id, a.name, 'account-balance']);
@@ -47,18 +50,21 @@ const onDelete = (d, fn) => d.querySelector('[data-act="sheet-delete"]')?.addEve
 /** Despesa, Receita ou Nova recorrência (o + do celular, como no app Android) */
 export function addChoiceSheet() {
   const firstCard = Features.visible(ctx.state, 'cartoes') ? ctx.state.cards[0] : null; // Cartões oculto: sem estorno
+  const due = firstCard ? MoneyView.cards(ctx.state, ctx.today).find(r => r.invoice) : null; // a fatura que vence primeiro
   const attrs = (act, kind) => `data-choice="${act}"${kind ? ` data-kind="${kind}"` : ''}`;
   const block = (act, kind, ic, tone, title, sub) => `<button type="button" class="tile2 w-${tone}" ${attrs(act, kind)}><span class="tileTop"><span class="tileDot t-${tone}" aria-hidden="true">${icon(ic, 20, 'fill')}</span></span><span class="tileTxt"><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
   const row = (act, ic, tone, title, sub) => `<button type="button" class="pRow" ${attrs(act)}>${toneTile(ic, tone, 40)}<span class="meta"><b>${esc(title)}</b><small>${esc(sub)}</small></span>${icon('chevron-right', 18, 'chev')}</button>`;
   const d = openSheet({ title: 'Adicionar', subtitle: 'Dica: segure o + para lançar uma despesa direto.', body: `<div class="stack"><div class="tileGrid">
     ${block('tx', 'expense', 'arrow-downward', 'exp', 'Despesa', 'Dinheiro que saiu')}${block('tx', 'income', 'arrow-upward', 'inc', 'Receita', 'Dinheiro que entrou')}
     ${block('transfer', '', 'transfer', 'accent', 'Transferência', 'De uma conta para outra')}${block('bill', '', 'barcode', 'neutral', 'Ler boleto ou fatura', 'PDF, linha digitável ou Pix')}</div>
-    <section class="panel">${firstCard ? row('refund', 'north-east', 'card', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
+    <section class="panel">${due ? row('invoice', 'credit-card', 'card', 'Pagar fatura', due.card.name) : ''}
+    ${firstCard ? row('refund', 'north-east', 'card', 'Estorno no cartão', 'Valor devolvido na fatura') : ''}
     ${Features.visible(ctx.state, 'recorrencias') ? row('recurring', 'repeat', 'accent', 'Nova recorrência', 'Configure uma movimentação que se repete') : ''}
     ${Features.visible(ctx.state, 'compartilhadas') ? row('shared', 'group', 'inc', 'Despesa compartilhada', 'Divida uma conta e veja quem já pagou') : ''}</section></div>` });
   d.querySelectorAll('[data-choice]').forEach(b => b.onclick = () => {
     const c = b.dataset.choice;
     if (c === 'recurring') recurringEditor(); else if (c === 'shared') sharedEditor(); else if (c === 'transfer') transferEditor();
+    else if (c === 'invoice') payInvoiceEditor(due.card.id);
     else if (c === 'refund') txScreen('expense', null, { refundCard: firstCard.id }); // estorno no cartão: no primeiro cartão (troca em "Pagar com")
     else if (c === 'bill') billImportSheet();
     else txEditor(b.dataset.kind);
@@ -206,43 +212,76 @@ export function movesFiltersSheet() {
 
 // ------------------------------------------------------------------ meta
 /**
- * [pre]: valores iniciais de uma meta nova ({ name, target, monthly }), ex.: vindos do simulador "E se…?".
+ * [pre]: valores iniciais de uma meta nova ({ name, target, monthly, start }), ex.: vindos do simulador "E se…?".
  * Reserva para meta (METAS.md): ao guardar, com "Tirar da conta" ligado (padrão), o valor sai da conta escolhida
  * num lançamento "Meta › nome", que não conta como despesa; ao retirar, "Devolver para a conta" faz o caminho inverso.
  */
 export function goalEditor(id = null, pre = null) {
-  const s = ctx.state, g = id ? s.goals.find(x => x.id === id) : null;
+  const s = ctx.state, g = id ? s.goals.find(x => x.id === id) : null, many = s.accounts.length > 1;
   if (id && !g) return;
-  // a conta do último depósito nesta meta (ou a primeira)
-  let last = null;
-  if (g) for (const t of s.txs) if (t.goalId === g.id && t.kind === 'expense' && (!last || t.date > last.date)) last = t;
-  const acc0 = last && account(s, last.accountId) ? last.accountId : s.accounts[0].id;
+  const acc0 = g ? GoalMonths.account(s, g).id : s.accounts[0].id;
+  // pelo navegador, o celular mantém onde a meta é guardada (RemoteSave.kt): a escolha só aparece numa meta nova
+  const fixed = !!(g && ctx.remote), canMove = g && !(fixed && g.outside);
+  const start0 = !g && pre?.start > 0 ? Money.input(pre.start) : '';
   const body = `<form id="f" novalidate>
+    <div class="formCard valueCard">${field('Quanto quer juntar (R$)', moneyInput('target', g ? Money.input(g.target) : pre?.target > 0 ? Money.input(pre.target) : ''))}</div>
     ${field('Nome', input('name', g?.name ?? pre?.name ?? '', { max: 60 }))}
-    ${field('Valor da meta (R$)', moneyInput('target', g ? Money.input(g.target) : pre?.target > 0 ? Money.input(pre.target) : ''))}
-    ${g ? `${field('Guardar ou retirar agora (R$)', moneyInput('move', '', 'Ex.: 100 ou -50'), { hint: 'Valor negativo retira da meta.' })}
-      <div class="formCard goalMoveBox" id="moveBox" hidden>
-        <label class="switchRow"><span><b id="fromLabel">Tirar da conta</b><small id="fromSub"></small></span><input type="checkbox" role="switch" name="fromAccount" checked></label>
-        <div id="goalAccWrap">${selectField('accountId', 'Conta', accOpts(s), acc0)}</div></div>` : ''}
-    ${field('Prazo (opcional)', input('deadline', g?.deadline ?? '', { type: 'date' }))}
-    ${field('Contribuição mensal planejada (opcional)', moneyInput('monthly', g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ''))}
-    ${actions('Salvar', g ? 'Excluir meta' : null)}</form>`;
-  const d = openSheet({ ground: 'goal', title: g ? 'Editar meta' : 'Nova meta', subtitle: g ? `Guardado até agora: ${money(g.saved)}` : 'Dê um nome e um valor ao seu objetivo.', body });
-  const f = d.querySelector('#f');
+    <div class="row2">${field('Por mês (R$)', moneyInput('monthly', g?.monthly > 0 ? Money.input(g.monthly) : !g && pre?.monthly > 0 ? Money.input(pre.monthly) : ''))}
+    ${field('Prazo (opcional)', input('deadline', g?.deadline ?? '', { type: 'date' }))}</div>
+    <div${fixed ? ' hidden' : ''}><h4 class="fLabel" id="whereLabel">Onde você guarda</h4><div class="choices" role="radiogroup" aria-labelledby="whereLabel">
+      ${choice('where', 'in', !g?.outside, many ? 'Sai da conta' : `Sai de ${s.accounts[0].name}`, 'Ao marcar o mês, o valor sai do saldo.')}
+      ${choice('where', 'out', !!g?.outside, 'Guardo por fora', 'Cofrinho ou outro banco. O saldo não muda.')}</div></div>
+    <div id="goalAccWrap"${many ? '' : ' hidden'}>${selectField('accountId', 'Conta', accOpts(s), acc0)}</div>
+    ${g ? '' : field('Começar com (opcional)', moneyInput('move', start0)) + '<p class="muted small" id="startNote" hidden></p>'}
+    <div id="goalEnd" aria-live="polite"></div>
+    ${canMove ? `<div class="formCard"><h4 class="formHead">Guardar ou retirar agora</h4>${field('Valor (R$)', moneyInput('move', '', 'Ex.: 100 ou -50'), { hint: 'Valor negativo retira da meta.' })}
+      <div id="moveBox" hidden><label class="switchRow"><span><b id="fromLabel">Tirar da conta</b><small id="fromSub"></small></span><input type="checkbox" role="switch" name="fromAccount"${g.outside ? '' : ' checked'}></label></div></div>` : ''}
+    ${actions(g ? 'Salvar' : 'Criar meta', g ? 'Excluir meta' : null)}</form>`;
+  const d = openSheet({ ground: 'goal', title: g ? 'Editar meta' : 'Criar meta', subtitle: g ? `Guardado até agora: ${money(g.saved)}` : 'Dê um nome e um valor ao seu objetivo.', body });
+  const f = d.querySelector('#f'), out = () => f.where.value === 'out';
+  const accName = () => (account(s, f.accountId.value) ?? s.accounts[0]).name;
   const sync = () => {
-    if (!g) return;
-    const mv = Money.parse(f.move.value), on = f.fromAccount.checked, withdraw = mv != null && mv < 0;
-    d.querySelector('#moveBox').hidden = !(mv != null && mv !== 0);
-    d.querySelector('#fromLabel').textContent = withdraw ? 'Devolver para a conta' : 'Tirar da conta';
-    d.querySelector('#fromSub').textContent = on ? (withdraw ? 'O valor volta para o saldo da conta.' : 'O valor sai do saldo da conta, mas não conta como despesa.')
-      : 'Só o valor guardado na meta muda; o saldo da conta continua igual.';
-    d.querySelector('#goalAccWrap').hidden = !on;
+    const mv = f.move ? Money.parse(f.move.value) : null;
+    let showAcc = !out();
+    if (g && f.fromAccount) {
+      const on = f.fromAccount.checked, withdraw = mv != null && mv < 0, moving = mv != null && mv !== 0;
+      d.querySelector('#moveBox').hidden = !moving;
+      d.querySelector('#fromLabel').textContent = withdraw ? 'Devolver para a conta' : 'Tirar da conta';
+      d.querySelector('#fromSub').textContent = on ? (withdraw ? 'O valor volta para o saldo da conta.' : 'O valor sai do saldo da conta, mas não conta como despesa.')
+        : 'Só o valor guardado na meta muda; o saldo da conta continua igual.';
+      showAcc = showAcc || (moving && on);
+    }
+    d.querySelector('#goalAccWrap').hidden = !many || !showAcc;
+    const note = d.querySelector('#startNote');
+    if (note) { note.hidden = !(mv > 0); note.textContent = out() ? 'A meta já começa com esse valor.' : `Esse valor sai de ${accName()} ao criar a meta.`; }
+    // quando a meta termina, com o que está no formulário
+    const t = Money.parse(f.target.value) || 0, m = Money.parse(f.monthly.value) || 0, begin = g ? g.saved : Math.max(0, mv || 0);
+    let html = '';
+    if (t > begin && m > 0) {
+      // numa meta nova, o valor para começar já conta como guardado neste mês
+      const draft = g ? { ...g, target: t, monthly: m, deadline: f.deadline.value || null } : { id: '-', target: t, saved: begin, monthly: m, deadline: f.deadline.value || null, marks: begin > 0 ? { [ymOf(today())]: begin } : {} };
+      const plan = Finance.goalPlan(s, draft, today());
+      if (plan.eta != null) html = `<section class="panel pad w-goal goalEnd"><small>Termina em</small><b>${esc(Simulator.monthYear(plan.eta))}</b><small class="${plan.late ? 'red' : ''}">${plan.late ? 'Passa do prazo. ' : ''}${out() ? 'Marcar o mês não mexe no saldo.' : `Cada mês marcado tira ${esc(money(m))} do saldo.`}</small></section>`;
+    }
+    d.querySelector('#goalEnd').innerHTML = html;
   };
-  if (g) { f.move.oninput = sync; f.fromAccount.onchange = sync; sync(); }
-  guard(f, v => {
-    const mv = g ? Money.parse(v.move ?? '') : null, moving = mv != null && mv !== 0 && !!f.fromAccount?.checked;
-    apply(Ops.saveGoal(ctx.state, g?.id ?? null, v.name, v.target, v.move ?? '', v.deadline || null, v.monthly, !!f.fromAccount?.checked, v.accountId || '', today()),
-      moving ? (mv > 0 ? 'Valor guardado na meta' : 'Valor devolvido para a conta') : 'Meta salva');
+  f.addEventListener('input', sync);
+  f.addEventListener('change', e => { if (e.target.name === 'where' && f.fromAccount) f.fromAccount.checked = !out(); sync(); });
+  sync();
+  guard(f, async v => {
+    const mv = Money.parse(v.move ?? ''), outside = v.where === 'out', from = !!f.fromAccount?.checked, moving = !!mv && from;
+    // o valor para começar sai da conta na hora: confirma, e avisa quando ele não cabe
+    if (!g && !outside && mv > 0) {
+      const acc = account(s, v.accountId) ?? s.accounts[0], balance = Finance.accountBalance(s, acc), free = GoalView.free(s, acc.id, today());
+      const warn = mv > balance ? ` A conta ficaria negativa em ${money(mv - balance)}.` : mv > free ? ` Vão faltar ${money(mv - free)} para as contas que ainda vencem neste mês.` : '';
+      if (!await ask(`Guardar ${money(mv)} agora?`, `O valor sai de ${acc.name} e vai para a meta.${warn}`, { ok: 'Guardar e criar', danger: mv > balance })) return;
+    }
+    const before = ctx.state;
+    if (!apply(Ops.saveGoal(before, g?.id ?? null, v.name, v.target, v.move ?? '', v.deadline || null, v.monthly, from, v.accountId || '', today(), fixed ? null : outside),
+      g && moving ? (mv > 0 ? 'Valor guardado na meta' : 'Valor devolvido para a conta') : g ? 'Meta salva' : 'Meta criada')) return;
+    // meta nova: abre a página dela, com os meses para marcar
+    const made = g ? null : ctx.state.goals.find(x => !before.goals.some(y => y.id === x.id));
+    if (made) ctx.go('money', { page: 'meta', id: made.id });
   });
   onDelete(d, async () => {
     const back = Ops.goalFromAccounts(ctx.state, g.id);
@@ -268,7 +307,7 @@ export function goalMoveView(t) {
     <p class="muted small">Para mudar o valor, guarde ou retire pela própria meta.</p>
     <div class="sheetActions">${btn('Excluir lançamento', { act: 'sheet-delete', cls: 'danger' })}${goal ? btn('Abrir a meta', { id: 'openGoal', cls: 'primary', icon: 'flag', iconSize: 18 }) : ''}</div></div>`;
   const d = openSheet({ ground: 'goal', title: saved ? 'Guardado na meta' : 'Retirado da meta', subtitle: goal?.name ?? 'Meta excluída', body });
-  d.querySelector('#openGoal')?.addEventListener('click', () => goalEditor(goal.id));
+  d.querySelector('#openGoal')?.addEventListener('click', () => { closeSheet(); ctx.go('money', { page: 'meta', id: goal.id }); });
   onDelete(d, async () => {
     const what = !goal ? 'O saldo da conta volta ao que era antes deste lançamento.'
       : saved ? `O valor guardado na meta diminui ${money(t.value)} e volta para o saldo da conta.`
@@ -312,12 +351,18 @@ export function transferEditor(transferId = null, o = {}) {
 }
 
 // ------------------------------------------------------------------ conta
+const IN_TOTAL = { true: 'O saldo desta conta entra no Saldo atual e no Previsto do Início.',
+  false: 'Isolada: o saldo desta conta fica fora do Saldo atual e do Previsto do Início. Ela continua em Meu dinheiro, e os lançamentos dela contam normalmente.' };
 export function accountEditor(id = null) {
-  const s = ctx.state, a = id ? account(s, id) : null;
+  const s = ctx.state, a = id ? account(s, id) : null, on0 = !(a && isIsolated(a));
   const body = `<form id="f" novalidate>${field('Nome', input('name', a?.name ?? '', { max: 40 }))}
-    ${field('Saldo inicial (R$)', moneyInput('initial', a ? Money.input(a.initial) : '0,00'))}${actions('Salvar', a && s.accounts.length > 1 ? 'Excluir conta' : null)}</form>`;
+    ${field('Saldo inicial (R$)', moneyInput('initial', a ? Money.input(a.initial) : '0,00'))}
+    <div class="formCard">${check('inTotal', 'Contar no Saldo atual', on0, { sub: IN_TOTAL[on0] })}</div>
+    <p class="muted small">Bom para reserva, investimento, vale-refeição ou dinheiro de outra pessoa. Ligar de novo volta a somar, sem mudar nada. Para juntar com um objetivo, use as metas.</p>${actions('Salvar', a && s.accounts.length > 1 ? 'Excluir conta' : null)}</form>`;
   const d = openSheet({ ground: 'blue', title: a ? 'Editar conta' : 'Nova conta', subtitle: 'O saldo inicial entra no saldo atual.', body });
-  guard(d.querySelector('#f'), v => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial), 'Conta salva'));
+  const sw = d.querySelector('input[name=inTotal]');
+  sw.onchange = () => { d.querySelector('.switchRow small').textContent = IN_TOTAL[sw.checked]; };
+  guard(d.querySelector('#f'), v => apply(Ops.saveAccount(ctx.state, a?.id ?? null, v.name, v.initial, sw.checked), 'Conta salva'));
   onDelete(d, async () => {
     const o = Ops.deleteAccount(ctx.state, a.id);
     if (!o.ok) return notice(o.title, o.message);
@@ -559,6 +604,13 @@ export function shortcutsDialog() {
 }
 export function whatsNew() {
   const items = [
+    '1.10.0 — metas mês a mês: diga quanto quer guardar por mês e marque os meses em Meu dinheiro › Metas. O valor sai da conta escolhida, ou de nenhuma, se você guarda por fora.',
+    '1.10.0 — simulações salvas: em E se…?, toque em Salvar para rever depois. A lista mostra se cada plano ainda cabe no seu mês.',
+    '1.10.0 — antecipar parcelas do cartão: abra uma parcela em Lançamentos e toque em Antecipar parcelas. O desconto do banco entra junto.',
+    '1.10.0 — conta fora do Saldo atual: na conta, desligue Contar no Saldo atual. Serve para reserva, investimento ou vale-refeição.',
+    '1.10.0 — avisos de vencimento: em Ajustes, escolha o que avisar, com quantos dias de antecedência e em quais dias. O + ganhou Pagar fatura.',
+    '1.10.0 — visual novo: cada tela abre com um número grande sobre um fundo na cor do assunto. O PDF e o comprovante das despesas compartilhadas seguem o mesmo desenho, e há oito temas pastel.',
+    '1.10.0 — fatura da compra: ao lançar no cartão, Mais opções › Fatura deixa escolher em qual fatura a compra entra.',
     '1.9.0 — visual novo (como no app Android 1.19): cartões mais arredondados, botões em pílula e, no Início, o saldo num cartão de vidro na cor de ação, com atalhos redondos para Despesa, Receita, Transferir e Ler boleto. Na tela de despesa e receita, as categorias viraram quadradinhos com ícone. Nenhuma função mudou de lugar.',
     '1.9.0 — criar categoria sem perder o lançamento: na lista Todas das categorias, busque um nome que não existe e toque em Criar categoria, ou use Nova categoria no topo. O valor, a data e o resto continuam preenchidos.',
     '1.9.0 — Ajustes abre com um círculo que cresce da engrenagem do Início, e o deslize entre abas para em Resumo. A doação por Pix virou um item próprio, Ajustes › Aplicativo › Apoiar o Finan+.',

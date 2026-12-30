@@ -27,6 +27,16 @@ export const Simulator = {
     return { perMonth, months, total: perMonth * months, newLeft: base.left - perMonth, overLeft: perMonth > base.left };
   },
 
+  /**
+   * O plano salvo ainda cabe no mês? { ok, spare (o que sobra hoje), missing (quanto falta por mês),
+   * alt e altMonths (o que caberia, em valor redondo de R$ 50, e em quantos meses) }
+   */
+  fit(base, sim) {
+    if (sim.per <= base.left) return { ok: true, spare: base.left, missing: 0, alt: 0, altMonths: 0 };
+    const alt = base.left >= 5000 ? Math.floor(base.left / 5000) * 5000 : 0;
+    return { ok: false, spare: base.left, missing: sim.per - base.left, alt, altMonths: alt > 0 ? Math.ceil(Math.max(0, sim.target - sim.start) / alt) : 0 };
+  },
+
   /** meses até juntar (a partir do mês que vem); null se nada a guardar e ainda falta dinheiro. doneYm = mês em que completa */
   buy(price, have, perMonth, today) {
     const missing = Math.max(0, price - have);

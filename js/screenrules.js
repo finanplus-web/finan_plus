@@ -98,7 +98,7 @@ export const ScreenRules = {
    */
   goalAlert(s, today, hide = false) {
     for (const g of s.goals) {
-      const plan = Finance.goalPlan(g, today);
+      const plan = Finance.goalPlan(s, g, today);
       if (plan.done) continue;
       if (plan.pastDue) return { goal: g, title: `O prazo da meta ${g.name} já passou`, text: null };
       if (plan.late && plan.needed != null) return { goal: g, title: `A meta ${g.name} vai passar do prazo`,
