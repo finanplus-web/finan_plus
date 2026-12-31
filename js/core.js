@@ -292,24 +292,43 @@ export const Finance = {
   invoiceDue: (c, ym) => ymDay(c.due > c.close ? ym : ym + 1, c.due),
   invoiceClose: (c, ym) => ymDay(ym, c.close),
 
-  /** Limite usado inclui parcelas futuras; pagamentos abatem da fatura mais antiga. */
+  /**
+   * Limite usado inclui parcelas futuras. Um pagamento com fatura escolhida (t.invoice, ADIANTAR-FATURA.md) abate
+   * primeiro dela; o que passar do total dela e os pagamentos sem fatura escolhida abatem da mais antiga em aberto.
+   */
   cardStatus(s, c, today) {
     const purchases = s.txs.filter(t => t.cardId === c.id && t.kind === 'expense');
-    const paid = sumOf(s.txs.filter(t => t.cardPayment === c.id && t.paid));
+    const payments = s.txs.filter(t => t.cardPayment === c.id && t.paid), paid = sumOf(payments), chosen = new Map();
+    for (const p of payments) if (p.invoice != null) chosen.set(p.invoice, (chosen.get(p.invoice) || 0) + p.value);
     const by = new Map();
     for (const p of purchases) { const k = Finance.txInvoiceYm(c, p); by.set(k, (by.get(k) || 0) + p.value); }
-    let left = paid;
     // estorno maior que as compras da fatura: o crédito que sobra passa para a fatura seguinte, como no banco
     let carry = 0;
-    const invoices = [...by.keys()].sort((a, b) => a - b).map(ym => {
+    const totals = [...by.keys()].sort((a, b) => a - b).map(ym => {
       const sum = by.get(ym) + carry, total = Math.max(0, sum); carry = Math.min(0, sum);
-      const pay = Math.min(left, total); left -= pay;
+      return { ym, total, own: Math.min(chosen.get(ym) || 0, total) };
+    });
+    let left = paid - totals.reduce((n, i) => n + i.own, 0);
+    const invoices = totals.map(({ ym, total, own }) => {
+      const extra = Math.min(left, total - own), pay = own + extra; left -= extra;
       const close = Finance.invoiceClose(c, ym);
       return { ym, total, paid: pay, open: total - pay, close, due: Finance.invoiceDue(c, ym), closed: today > close };
     });
     const spent = sumOf(purchases), used = Math.max(0, spent - paid);
     const current = invoices.find(i => i.open > 0 && i.closed) || invoices.find(i => i.open > 0 && !i.closed) || null;
     return { used, available: Math.max(0, c.limit - used), credit: Math.max(0, paid - spent), invoices, current };
+  },
+
+  /** como o cartão e a fatura [ym] ficam depois de pagar [value] dela: o que a folha mostra antes de confirmar */
+  payPreview(s, c, ym, value, today) {
+    const pay = { id: '', kind: 'expense', value, date: today, paid: true, accountId: '', cardId: '', cardPayment: c.id, invoice: ym };
+    const st = Finance.cardStatus({ ...s, txs: [...s.txs, pay] }, c, today);
+    return { available: st.available, open: st.invoices.find(i => i.ym === ym)?.open ?? 0 };
+  },
+  /** data do pagamento, quando um só pagamento escolhido para a fatura [inv] é tudo o que foi pago dela */
+  paidOn(s, c, inv) {
+    const l = s.txs.filter(t => t.cardPayment === c.id && t.paid && t.invoice === inv.ym);
+    return l.length === 1 && l[0].value === inv.paid ? l[0].date : null;
   },
 
   // ---- saldos
@@ -667,7 +686,8 @@ export const Ops = {
       if (isGoal(t)) return err('Este lançamento é de uma meta. Para mudar o valor, guarde ou retire pela meta; ou exclua o lançamento.', 'Lançamento de meta');
       if (isTransfer(t)) return err('Este lançamento é uma transferência entre contas. Edite pela própria transferência.', 'Transferência');
       let upd;
-      if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true };
+      if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true,
+        invoice: d.invoiceSet ? d.invoice ?? null : t.invoice ?? null }; // fatura paga (ADIANTAR-FATURA.md)
       else {
         const [date, scheduledDate] = transactionDates(t, d.date, paid, isC, today);
         // fatura (FATURA-DA-COMPRA.md): a escolhida agora; sem escolha, a que já tinha (no mesmo cartão)
@@ -775,7 +795,9 @@ export const Ops = {
     if (payNow) {
       const acc = (account(s, accountId) ?? account(s, first.accountId) ?? s.accounts[0]).id;
       txs.push(tx({ id: newId(), kind: 'expense', value: sum - off, date: today, desc: cut(`Antecipação · ${name}`),
-        category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: first.cardId }));
+        category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: first.cardId,
+        // paga as parcelas que acabaram de entrar na fatura aberta, e não uma fatura anterior
+        invoice: card(s, first.cardId) ? Finance.invoiceYm(card(s, first.cardId), today) : null }));
     }
     return okGrow(s, { ...s, txs });
   },
@@ -938,14 +960,15 @@ export const Ops = {
     if (s.recurring.some(r => r.cardId === id)) return err('Há recorrências usando este cartão. Edite ou exclua essas recorrências antes.', 'Cartão em uso');
     return ok({ ...s, cards: s.cards.filter(c => c.id !== id) });
   },
-  payInvoice(s, cardId, value, accountId, date) {
+  /** [invoice]: a fatura paga, que pode ser uma futura (ADIANTAR-FATURA.md); null = a mais antiga em aberto */
+  payInvoice(s, cardId, value, accountId, date, invoice = null) {
     const c = card(s, cardId);
     if (!c) return err('Cartão não encontrado.');
     const v = Money.parse(value);
     if (v == null || v <= 0) return err('Informe um valor maior que zero.');
     if (!validDate(date)) return err('Informe uma data válida.');
     const acc = account(s, accountId) ? accountId : s.accounts[0].id;
-    return okGrow(s, { ...s, txs: [...s.txs, tx({ id: newId(), kind: 'expense', value: v, date, desc: `Pagamento fatura ${c.name}`, category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: c.id })] });
+    return okGrow(s, { ...s, txs: [...s.txs, tx({ id: newId(), kind: 'expense', value: v, date, desc: `Pagamento fatura ${c.name}`, category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: c.id, invoice })] });
   },
 
   saveRecurring(s, id, kind, desc, value, day, category, accountId, cardId, active, start, today) {
@@ -1162,8 +1185,8 @@ export function normalize(raw, { enforceLimits = true } = {}) {
       paid: paid || !!goalId || !!transferId, accountId: accOf(o.accountId), cardId, cardPayment,
       recurringId: safeId(o.recurringId), groupId: safeId(o.groupId), parcelN: okP ? pN : 0, parcelTotal: okP ? pTotal : 0, scheduledDate, goalId, transferId,
       note: cleanNote(o.note),
-      // fatura escolhida à mão (FATURA-DA-COMPRA.md): só em compra no cartão
-      invoice: cardId ? parseYm(o.invoice) : null }));
+      // fatura escolhida: da compra no cartão (FATURA-DA-COMPRA.md) ou do pagamento de fatura (ADIANTAR-FATURA.md)
+      invoice: cardId || cardPayment ? parseYm(o.invoice) : null }));
   }
 
   const goals = [];
@@ -1269,7 +1292,8 @@ export function parseBackup(text, opts) {
  * Serializa no formato do Finan+ (valores em reais com 2 casas). [meta] = bloco _backup dos arquivos exportados.
  * "shared" só aparece quando há despesas compartilhadas (como no Android); com [opts.alwaysShared] vai sempre
  * (gravação pelo acesso pela rede: sem o campo, o celular manteria as despesas que o navegador excluiu).
- * O mesmo vale para "sims", as simulações salvas.
+ * O mesmo vale para "sims", as simulações salvas. "paymentInvoices" diz ao celular que esta página conhece a fatura
+ * escolhida num pagamento (ADIANTAR-FATURA.md): sem ele, o celular põe de volta a que tinha.
  */
 export function toJson(s, meta, opts = {}) {
   const R = c => `\u0000R${Money.reaisJson(c)}\u0000`;
@@ -1284,7 +1308,7 @@ export function toJson(s, meta, opts = {}) {
       if (t.goalId) x.goalId = t.goalId;
       if (t.transferId) x.transferId = t.transferId;
       if (t.note) x.note = t.note;
-      if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
+      if (t.invoice != null && (t.cardId || t.cardPayment)) x.invoice = ymStr(t.invoice);
       return x;
     }),
     goals: s.goals.map(g => ({ id: g.id, name: g.name, target: R(g.target), saved: R(g.saved), deadline: g.deadline || '', monthly: R(g.monthly),
@@ -1312,6 +1336,7 @@ export function toJson(s, meta, opts = {}) {
   });
   const sims = s.sims ?? [];
   if (sims.length || opts.alwaysShared) o.sims = sims.map(x => ({ id: x.id, name: x.name, start: R(x.start), per: R(x.per), months: x.months, target: R(x.target), created: x.created, ...(x.buy ? { buy: true } : {}) }));
+  if (opts.alwaysShared) o.paymentInvoices = true;
   o.backupVersion = BACKUP_VERSION;
   if (meta) o._backup = meta;
   return JSON.stringify(o).replace(/"\\u0000R(-?\d+\.\d{2})\\u0000"/g, '$1');

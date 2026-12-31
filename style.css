@@ -1347,3 +1347,16 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .simSaved .simFit{margin:10px 0;padding:10px 14px;border-radius:18px;background:var(--wGray)}.simFit.ok{background:var(--wGreen);color:var(--greenStrong)}.simFit.bad{background:var(--wRed);color:var(--redStrong)}
 @media (min-width:900px){.mGrid{grid-template-columns:repeat(8,minmax(0,1fr))}}
 @media (max-width:330px){.mGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.weekdays{grid-template-columns:repeat(4,minmax(0,1fr))}.goalMonth .btn{flex:1 1 100%}}
+
+/* Pagar fatura: escolher a fatura; no cartão, a situação da fatura mostrada (ADIANTAR-FATURA.md) */
+.payPicks{padding:6px;margin-bottom:14px}
+.payPick{display:flex;align-items:center;gap:12px;min-height:62px;padding:9px 12px;border-radius:20px;cursor:pointer}
+.payPick input{appearance:none;-webkit-appearance:none;flex:none;width:22px;height:22px;margin:0;padding:0;border-radius:50%;border:2px solid var(--muted);background:none}
+.payPick input:checked{border:7px solid var(--card)}.payPick input:focus-visible{outline:none}
+.payPick>span{flex:1;min-width:0}.payPick b{font-weight:600}.payPick small{display:block;color:var(--muted)}.payPick .num{white-space:nowrap}
+.payPick:has(input:checked){background:var(--wCard)}.payPick:has(input:checked) small{color:var(--text)}
+.payPick:has(:focus-visible){outline:3px solid var(--accent);outline-offset:2px}
+.msLine.payLimit b{color:var(--green)}
+.invState{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 18px;margin-bottom:10px;background:var(--w)}
+.invState>span{flex:1 1 150px;min-width:0}.invState b{display:block;font-weight:600}.invState .big{font-size:20px;font-weight:700}.invState small{display:block;color:var(--soft)}
+.invState .ic{color:var(--green)}

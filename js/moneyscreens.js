@@ -103,6 +103,16 @@ function accountsPage() {
 /** "dez/2026" */
 const ymShort = ym => `${MONTHS_SHORT[ymMonth(ym) - 1]}/${ymYear(ym)}`;
 
+/** situação da fatura mostrada: paga, ou o que falta com Adiantar (ou Pagar, se já fechou). ADIANTAR-FATURA.md */
+function invoiceState(s, c, i, currentYm) {
+  // a fatura que já abre a folha tem o valor e o botão lá em cima: aqui só entra o que já foi pago dela
+  if (!i || i.total <= 0 || (i.ym === currentYm && !i.paid)) return '';
+  const on = Finance.paidOn(s, c, i), paid = esc(`${money(i.paid)}${on ? ` em ${brDate(on)}` : ''}`);
+  if (i.open <= 0) return `<div class="panel invState w-inc">${icon('check', 24)}<span><b>Fatura paga</b><small class="num">${paid}</small></span></div>`;
+  return `<div class="panel invState w-card"><span><small>Em aberto nesta fatura</small><b class="num big">${money(i.open)}</b>${i.paid ? `<small class="num">Já pago: ${paid}</small>` : ''}</span>
+    ${i.ym === currentYm ? '' : btn(i.closed ? 'Pagar' : 'Adiantar', { cls: 'ink', id: 'cdAdvance', label: `${i.closed ? 'Pagar' : 'Adiantar'} a fatura de ${ymShort(i.ym)}` })}</div>`;
+}
+
 /**
  * detalhe do cartão: fatura aberta com pagar, compras de uma fatura (as setas trocam de fatura e cada compra pode ir
  * para a anterior ou a seguinte, FATURA-DA-COMPRA.md), histórico de faturas e "Editar cartão"
@@ -125,12 +135,14 @@ export function cardDetailSheet(id, shownYm = null) {
     <div class="panel invNav">${btn('', { cls: 'icon', id: 'cdPrev', icon: 'chevron-left', iconSize: 20, label: 'Fatura anterior' })}
       <span><b>${esc(`Fatura de ${ymShort(ym)}`)}</b><small class="muted">${esc(`fecha ${brDate(Finance.invoiceClose(c, ym))} · vence ${brDate(Finance.invoiceDue(c, ym))}`)}</small></span>
       ${btn('', { cls: 'icon', id: 'cdNext', icon: 'chevron-right', iconSize: 20, label: 'Próxima fatura' })}</div>
+    ${invoiceState(s, c, st.invoices.find(i => i.ym === ym), inv?.ym)}
     <div class="panel txPanel">${buys.length ? buyRows : '<p class="muted padIn">Nenhuma compra nesta fatura.</p>'}</div>
     <p class="muted small">Se o banco colocou uma compra em outra fatura, mova para a anterior ou a seguinte. A data da compra não muda; numa compra parcelada, as parcelas seguintes vão junto.</p>
     ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="panel pad">${hist}</section>` : ''}
     <div class="sheetActions">${btn('Lançar estorno neste cartão', { cls: 'quiet', id: 'cdRefund', icon: 'north-east', iconSize: 18 })}${btn('Editar cartão', { cls: 'quiet', id: 'cdEdit', icon: 'edit', iconSize: 18 })}</div>`;
   openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, ground: 'card', body, onMount: d => {
     d.querySelector('#cdPay')?.addEventListener('click', () => ctx.actions['pay-invoice']({ dataset: { id: c.id } }));
+    d.querySelector('#cdAdvance')?.addEventListener('click', () => ctx.actions['pay-invoice']({ dataset: { id: c.id, due: Finance.invoiceDue(c, ym) } }));
     d.querySelector('#cdEdit').onclick = () => ctx.actions['edit-card']({ dataset: { id: c.id } });
     // estorno no cartão (ESTORNOS.md): abre a tela de lançamento já no cartão e marcada como estorno
     d.querySelector('#cdRefund').onclick = () => { closeSheet(); txScreen('expense', null, { refundCard: c.id }); };

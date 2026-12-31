@@ -391,28 +391,46 @@
     txInvoiceYm: (c, t) => t.invoice ?? Finance.invoiceYm(c, t.date),
     invoiceDue: (c, ym) => ymDay(c.due > c.close ? ym : ym + 1, c.due),
     invoiceClose: (c, ym) => ymDay(ym, c.close),
-    /** Limite usado inclui parcelas futuras; pagamentos abatem da fatura mais antiga. */
+    /**
+     * Limite usado inclui parcelas futuras. Um pagamento com fatura escolhida (t.invoice, ADIANTAR-FATURA.md) abate
+     * primeiro dela; o que passar do total dela e os pagamentos sem fatura escolhida abatem da mais antiga em aberto.
+     */
     cardStatus(s, c, today2) {
       const purchases = s.txs.filter((t) => t.cardId === c.id && t.kind === "expense");
-      const paid = sumOf(s.txs.filter((t) => t.cardPayment === c.id && t.paid));
+      const payments = s.txs.filter((t) => t.cardPayment === c.id && t.paid), paid = sumOf(payments), chosen = /* @__PURE__ */ new Map();
+      for (const p of payments) if (p.invoice != null) chosen.set(p.invoice, (chosen.get(p.invoice) || 0) + p.value);
       const by = /* @__PURE__ */ new Map();
       for (const p of purchases) {
         const k = Finance.txInvoiceYm(c, p);
         by.set(k, (by.get(k) || 0) + p.value);
       }
-      let left = paid;
       let carry = 0;
-      const invoices = [...by.keys()].sort((a, b) => a - b).map((ym) => {
+      const totals = [...by.keys()].sort((a, b) => a - b).map((ym) => {
         const sum4 = by.get(ym) + carry, total = Math.max(0, sum4);
         carry = Math.min(0, sum4);
-        const pay = Math.min(left, total);
-        left -= pay;
+        return { ym, total, own: Math.min(chosen.get(ym) || 0, total) };
+      });
+      let left = paid - totals.reduce((n3, i) => n3 + i.own, 0);
+      const invoices = totals.map(({ ym, total, own }) => {
+        const extra = Math.min(left, total - own), pay = own + extra;
+        left -= extra;
         const close = Finance.invoiceClose(c, ym);
         return { ym, total, paid: pay, open: total - pay, close, due: Finance.invoiceDue(c, ym), closed: today2 > close };
       });
       const spent = sumOf(purchases), used = Math.max(0, spent - paid);
       const current = invoices.find((i) => i.open > 0 && i.closed) || invoices.find((i) => i.open > 0 && !i.closed) || null;
       return { used, available: Math.max(0, c.limit - used), credit: Math.max(0, paid - spent), invoices, current };
+    },
+    /** como o cartão e a fatura [ym] ficam depois de pagar [value] dela: o que a folha mostra antes de confirmar */
+    payPreview(s, c, ym, value, today2) {
+      const pay = { id: "", kind: "expense", value, date: today2, paid: true, accountId: "", cardId: "", cardPayment: c.id, invoice: ym };
+      const st2 = Finance.cardStatus({ ...s, txs: [...s.txs, pay] }, c, today2);
+      return { available: st2.available, open: st2.invoices.find((i) => i.ym === ym)?.open ?? 0 };
+    },
+    /** data do pagamento, quando um só pagamento escolhido para a fatura [inv] é tudo o que foi pago dela */
+    paidOn(s, c, inv) {
+      const l = s.txs.filter((t) => t.cardPayment === c.id && t.paid && t.invoice === inv.ym);
+      return l.length === 1 && l[0].value === inv.paid ? l[0].date : null;
     },
     // ---- saldos
     accountBalance: (s, a) => a.initial + s.txs.filter((t) => t.accountId === a.id && !isCard(t) && t.paid).reduce((n3, t) => t.kind === "income" ? n3 + t.value : n3 - t.value, 0),
@@ -788,7 +806,16 @@
         if (isGoal(t)) return err("Este lançamento é de uma meta. Para mudar o valor, guarde ou retire pela meta; ou exclua o lançamento.", "Lançamento de meta");
         if (isTransfer(t)) return err("Este lançamento é uma transferência entre contas. Edite pela própria transferência.", "Transferência");
         let upd;
-        if (t.cardPayment) upd = { ...t, desc, value, category, date: d.date, accountId, paid: true };
+        if (t.cardPayment) upd = {
+          ...t,
+          desc,
+          value,
+          category,
+          date: d.date,
+          accountId,
+          paid: true,
+          invoice: d.invoiceSet ? d.invoice ?? null : t.invoice ?? null
+        };
         else {
           const [date, scheduledDate2] = transactionDates(t, d.date, paid, isC, today2);
           const cc2 = isC ? card(s, cardId) : null;
@@ -924,7 +951,9 @@
           category: CARD_PAYMENT_CAT,
           paid: true,
           accountId: acc,
-          cardPayment: first.cardId
+          cardPayment: first.cardId,
+          // paga as parcelas que acabaram de entrar na fatura aberta, e não uma fatura anterior
+          invoice: card(s, first.cardId) ? Finance.invoiceYm(card(s, first.cardId), today2) : null
         }));
       }
       return okGrow(s, { ...s, txs });
@@ -1098,14 +1127,15 @@
       if (s.recurring.some((r) => r.cardId === id)) return err("Há recorrências usando este cartão. Edite ou exclua essas recorrências antes.", "Cartão em uso");
       return ok({ ...s, cards: s.cards.filter((c) => c.id !== id) });
     },
-    payInvoice(s, cardId, value, accountId, date) {
+    /** [invoice]: a fatura paga, que pode ser uma futura (ADIANTAR-FATURA.md); null = a mais antiga em aberto */
+    payInvoice(s, cardId, value, accountId, date, invoice = null) {
       const c = card(s, cardId);
       if (!c) return err("Cartão não encontrado.");
       const v = Money.parse(value);
       if (v == null || v <= 0) return err("Informe um valor maior que zero.");
       if (!validDate(date)) return err("Informe uma data válida.");
       const acc = account(s, accountId) ? accountId : s.accounts[0].id;
-      return okGrow(s, { ...s, txs: [...s.txs, tx({ id: newId(), kind: "expense", value: v, date, desc: `Pagamento fatura ${c.name}`, category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: c.id })] });
+      return okGrow(s, { ...s, txs: [...s.txs, tx({ id: newId(), kind: "expense", value: v, date, desc: `Pagamento fatura ${c.name}`, category: CARD_PAYMENT_CAT, paid: true, accountId: acc, cardPayment: c.id, invoice })] });
     },
     saveRecurring(s, id, kind, desc, value, day, category, accountId, cardId, active, start, today2) {
       const ds = clean(desc, 120), v = Money.parse(value), dd = intOf(day);
@@ -1411,8 +1441,8 @@
         goalId,
         transferId,
         note: cleanNote(o.note),
-        // fatura escolhida à mão (FATURA-DA-COMPRA.md): só em compra no cartão
-        invoice: cardId ? parseYm(o.invoice) : null
+        // fatura escolhida: da compra no cartão (FATURA-DA-COMPRA.md) ou do pagamento de fatura (ADIANTAR-FATURA.md)
+        invoice: cardId || cardPayment ? parseYm(o.invoice) : null
       }));
     }
     const goals = [];
@@ -1553,7 +1583,7 @@
         if (t.goalId) x.goalId = t.goalId;
         if (t.transferId) x.transferId = t.transferId;
         if (t.note) x.note = t.note;
-        if (t.invoice != null && t.cardId) x.invoice = ymStr(t.invoice);
+        if (t.invoice != null && (t.cardId || t.cardPayment)) x.invoice = ymStr(t.invoice);
         return x;
       }),
       goals: s.goals.map((g) => ({
@@ -1613,6 +1643,7 @@
     });
     const sims = s.sims ?? [];
     if (sims.length || opts.alwaysShared) o.sims = sims.map((x) => ({ id: x.id, name: x.name, start: R2(x.start), per: R2(x.per), months: x.months, target: R2(x.target), created: x.created, ...x.buy ? { buy: true } : {} }));
+    if (opts.alwaysShared) o.paymentInvoices = true;
     o.backupVersion = BACKUP_VERSION;
     if (meta) o._backup = meta;
     return JSON.stringify(o).replace(/"\\u0000R(-?\d+\.\d{2})\\u0000"/g, "$1");
@@ -4804,7 +4835,7 @@ Public License instead of this License.  But first, please read
   }
 
   // js/ctx.js
-  var APP_VERSION = "1.10.0";
+  var APP_VERSION = "1.11.0";
   var ctx = {
     state: null,
     // dados (AppState do core)
@@ -7356,8 +7387,8 @@ ${xref}
       for (const d of open) if (d.next && (!next || d.next.date < next.date)) next = d.next;
       if (!next) return n3;
       const v = hide ? "R$ ••••" : Money.format(next.value);
-      const dm5 = `${next.date.slice(8, 10)}/${next.date.slice(5, 7)}`;
-      return open.length === 1 ? `${n3} · parcela de ${v} em ${dm5}` : `${n3} · próxima parcela de ${v} em ${dm5}`;
+      const dm6 = `${next.date.slice(8, 10)}/${next.date.slice(5, 7)}`;
+      return open.length === 1 ? `${n3} · parcela de ${v} em ${dm6}` : `${n3} · próxima parcela de ${v} em ${dm6}`;
     }
   };
 
@@ -8191,6 +8222,16 @@ ${xref}
       else txEditor(b.dataset.kind);
     });
   }
+  function paidInvoiceField(s, t) {
+    const c = card(s, t.cardPayment);
+    if (!c) return "";
+    const months = new Set(Finance.cardStatus(s, c, today()).invoices.map((i) => i.ym));
+    if (t.invoice != null) months.add(t.invoice);
+    return selectField("paidInvoice", "Fatura paga", [
+      ["", "Automática (a mais antiga em aberto)"],
+      ...[...months].sort((a, b) => b - a).map((ym) => [ym, `${monthAndYear(ym)} · vence ${brDate(Finance.invoiceDue(c, ym))}`])
+    ], t.invoice ?? "");
+  }
   function txEditor(kind = "expense", id = null, date = null, o = {}) {
     const s = ctx.state, t = id ? s.txs.find((x) => x.id === id) : null;
     if (id && !t) return;
@@ -8224,6 +8265,7 @@ ${xref}
         <div id="payModeWrap">${field("Forma de pagamento", select("payMode", [["account", "Conta / dinheiro"], ["card", "Cartão de crédito"]], t?.cardId ? "card" : "account"))}</div>
         <div id="cardWrap">${selectField("cardId", "Cartão", cardOpts(s), t?.cardId || s.cards[0]?.id || "")}</div>
         <div id="accWrap">${selectField("accountId", isPayment ? "Pago com a conta" : "Conta", accOpts(s), t?.accountId ?? s.accounts[0].id)}</div>
+        ${isPayment ? paidInvoiceField(s, t) : ""}
         ${t?.scheduledDate ? `<p class="muted small">Data prevista original: ${brDate(t.scheduledDate)}. Ela será restaurada se o lançamento voltar a ficar pendente.</p>` : ""}
       </div>
       <div class="formCard" id="paidWrap" role="radiogroup" aria-labelledby="paidHead"><h4 class="formHead" id="paidHead"></h4>
@@ -8331,7 +8373,8 @@ ${xref}
         cardId: useCard ? v.cardId : "",
         reps: parseInt(v.reps || "1", 10) || 1,
         repsMode: v.repsMode || "TOTAL",
-        recurring: !!f2.recurring?.checked
+        recurring: !!f2.recurring?.checked,
+        ...v.paidInvoice === void 0 ? {} : { invoice: v.paidInvoice ? +v.paidInvoice : null, invoiceSet: true }
       };
       const label = k === "income" ? "Receita" : "Despesa";
       apply(Ops.saveTx(ctx.state, t?.id ?? null, draft, today()), t ? `${label} atualizada` : `${label} salva`);
@@ -8585,14 +8628,77 @@ ${xref}
       }
     });
   }
-  function payInvoiceEditor(cardId) {
-    const s = ctx.state, c = card(s, cardId), cur = c && Finance.cardStatus(s, c, today()).current;
-    if (!c || !cur) return notice("Fatura", "Não há fatura em aberto neste cartão.");
-    const body = `<form id="f" novalidate><div class="formCard valueCard">${field("Valor pago (R$)", moneyInput("value", Money.input(cur.open)))}</div>
+  var PAY_SHOWN = 3;
+  var monthAndYear = (ym) => `${brMonth(ym)[0].toUpperCase()}${brMonth(ym).slice(1)} de ${ymYear(ym)}`;
+  var dm3 = (d) => brDate(d).slice(0, 5);
+  function payInvoiceEditor(cardId, due2 = null) {
+    const s = ctx.state, c = card(s, cardId), st2 = c && Finance.cardStatus(s, c, today());
+    if (!st2?.current) return notice("Fatura", "Não há fatura em aberto neste cartão.");
+    const open = st2.invoices.filter((i) => i.open > 0), several = open.length > 1;
+    let inv = open.find((i) => i.due === due2) ?? st2.current, all = open.length <= PAY_SHOWN + 1;
+    const rows = () => open.filter((i, n3) => all || n3 < PAY_SHOWN || i === inv).map((i) => `<label class="payPick"><input type="radio" name="invoice" value="${i.ym}"${i === inv ? " checked" : ""}>
+      <span><b>${esc(monthAndYear(i.ym))}</b><small>vence ${dm3(i.due)} · ${i.closed ? "fechou" : "fecha"} ${dm3(i.close)}</small></span><b class="num">${money(i.open)}</b></label>`).join("") + (all ? "" : btn(`Mostrar as ${open.length} faturas`, { cls: "quiet wide", id: "payAll" }));
+    const body = `<form id="f" novalidate>
+    ${several ? `<h4 class="fLabel" id="whichLabel">Qual fatura?</h4><div class="panel payPicks" id="payRows" role="radiogroup" aria-labelledby="whichLabel"></div>` : ""}
+    <h4 class="fLabel">Quanto vai pagar?</h4>${segmented("howMuch", [["whole", "Valor integral"], ["other", "Outro valor"]], "whole", { label: "Quanto vai pagar?" })}
+    <div class="formCard valueCard">${field("Valor pago (R$)", moneyInput("value", Money.input(inv.open)))}</div>
+    <div id="payBefore"></div>
     ${selectField("accountId", "Pago com a conta", accOpts(s), s.accounts[0].id)}
-    ${field("Data do pagamento", input("date", today(), { type: "date" }))}${actions("Registrar pagamento")}</form>`;
-    const d = openSheet({ ground: "card", title: `Pagar fatura · ${c.name}`, subtitle: `Fatura de ${brMonthLabel(cur.ym)} · vence ${brDate(cur.due)} · em aberto ${money(cur.open)}`, body });
-    guard(d.querySelector("#f"), (v) => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date), "Pagamento registrado"));
+    ${field("Data do pagamento", input("date", today(), { type: "date" }))}
+    <div id="payAfter" aria-live="polite"></div>${actions("Registrar pagamento")}</form>`;
+    const d = openSheet({ ground: "card", title: "Pagar fatura", subtitle: several ? c.name : `${c.name} · fatura de ${brMonthLabel(inv.ym)} · vence ${brDate(inv.due)} · em aberto ${money(inv.open)}`, body });
+    const f2 = d.querySelector("#f");
+    let whole = true;
+    const setWhole = (on) => {
+      whole = on;
+      d.querySelectorAll('[data-seg="howMuch"] [role=radio]').forEach((b) => {
+        const v = b.dataset.v === "whole" === on;
+        b.setAttribute("aria-checked", v);
+        b.tabIndex = v ? 0 : -1;
+      });
+    };
+    const draw = () => {
+      const before = open.filter((i) => i.ym < inv.ym), month2 = brMonth(inv.ym), value = Money.parse(f2.value.value);
+      d.querySelector("#payBefore").innerHTML = !before.length ? "" : `<p class="infoBox warn">${icon("warning", 18)}<span>${esc((before.length === 1 ? `A fatura de ${brMonth(before[0].ym)} continua em aberto: ${money(before[0].open)}, vencimento em ${dm3(before[0].due)}.` : `As faturas anteriores continuam em aberto: ${money(before.reduce((n3, i) => n3 + i.open, 0))}.`).replace(/R\$ /g, "R$ "))}</span></p>`;
+      if (!(value > 0)) {
+        d.querySelector("#payAfter").innerHTML = "";
+        return;
+      }
+      const p = Finance.payPreview(s, c, inv.ym, value, today());
+      const note3 = value > inv.open ? "Você está pagando mais do que o total desta fatura. O que sobrar abate a mais antiga em aberto." : p.open > 0 ? `O que faltar continua na fatura de ${month2}, com o mesmo vencimento.` : inv.closed ? "Abate o valor da fatura e da conta, sem registrar uma nova despesa." : "O fechamento não muda. Se você não comprar mais nada nessa fatura, ela chega zerada.";
+      const line2 = (l, v, cls = "") => `<div class="msLine${cls}"><span>${esc(l)}</span><b class="num">${money(v)}</b></div>`;
+      d.querySelector("#payAfter").innerHTML = `<div class="panel pad">${line2("Sai da conta", value)}${c.limit > 0 ? line2("Limite disponível depois", p.available, " payLimit") : ""}${line2(`Fatura de ${month2} depois`, p.open, " total")}</div><p class="muted small">${esc(note3)}</p>`;
+    };
+    const drawRows = () => {
+      const box = d.querySelector("#payRows");
+      if (!box) return;
+      box.innerHTML = rows();
+      box.querySelectorAll("input").forEach((i) => i.onchange = () => {
+        inv = open.find((x) => x.ym === +i.value);
+        if (whole) f2.value.value = Money.input(inv.open);
+        draw();
+      });
+      const more = box.querySelector("#payAll");
+      if (more) more.onclick = () => {
+        all = true;
+        drawRows();
+        box.querySelector("input:checked").focus();
+      };
+    };
+    bindSegmented(f2, "howMuch", (v) => {
+      if (v === "whole" === whole) return;
+      whole = v === "whole";
+      f2.value.value = whole ? Money.input(inv.open) : "";
+      draw();
+      if (!whole) f2.value.focus();
+    });
+    f2.value.addEventListener("input", () => {
+      if (whole) setWhole(false);
+      draw();
+    });
+    drawRows();
+    draw();
+    guard(f2, (v) => apply(Ops.payInvoice(ctx.state, c.id, v.value, v.accountId, v.date, inv.ym), "Pagamento registrado"));
   }
   function recurringEditor(id = null) {
     const s = ctx.state, r = id ? s.recurring.find((x) => x.id === id) : null;
@@ -8839,6 +8945,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   }
   function whatsNew() {
     const items = [
+      "1.11.0 — adiantar fatura: em Pagar fatura, escolha a fatura, até a dos próximos meses, e pague o valor integral ou outro valor. O pagamento fica na fatura escolhida.",
       "1.10.0 — metas mês a mês: diga quanto quer guardar por mês e marque os meses em Meu dinheiro › Metas. O valor sai da conta escolhida, ou de nenhuma, se você guarda por fora.",
       "1.10.0 — simulações salvas: em E se…?, toque em Salvar para rever depois. A lista mostra se cada plano ainda cabe no seu mês.",
       "1.10.0 — antecipar parcelas do cartão: abra uma parcela em Lançamentos e toque em Antecipar parcelas. O desconto do banco entra junto.",
@@ -9446,7 +9553,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <p class="msNote">Inclui o que ainda está pendente, as faturas no vencimento e, nos próximos meses, as recorrências previstas. Compras no cartão aparecem no dia, mas só contam na fatura.</p></section>`;
   }
   function invoiceRow(i) {
-    return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}">
+    return `<button type="button" class="tx expense invoiceRow" data-act="pay-invoice" data-id="${attr(i.cardId)}" data-due="${attr(i.due)}">
     ${toneTile("credit-card", "card", 40)}
     <span class="meta"><b>Fatura ${esc(i.cardName)}</b><small>${i.overdue ? '<span class="red">Vencida · em aberto</span>' : "Vence neste dia · toque para pagar"}</small></span>
     <span class="amount num">− ${money(i.amount)}</span></button>`;
@@ -9722,7 +9829,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
 
   // js/moneyscreens.js
   var pct0 = (v) => String(Math.round(v));
-  var dm3 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  var dm4 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   var cols2 = (a, b) => ctx.cols === 1 ? a + b : `<div class="cols cols2"><div class="col">${a}</div><div class="col">${b}</div></div>`;
   var pageHead = (title, sub = "") => `${backLink("Meu dinheiro", { act: "page", data: { view: "money", page: "" } })}
   <div class="pageTitle"><h2 id="moneyTitle" class="pageH" tabindex="-1">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</div>`;
@@ -9784,7 +9891,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const c = r.card, h = hidden(), days = r.invoice ? `, ${inDays(r.daysToDue)}` : "";
     const use = h ? "Uso do limite oculto" : `${r.pct}% do limite · disponível ${Money.format(r.available)}`;
     return `<article class="cardBlock w-card"><div class="cardTop">
-      <button type="button" class="cardInfo" data-act="card-detail" data-id="${attr(c.id)}" aria-label="${attr(`${c.name}, ${r.invoice ? `fatura de ${money(r.open)}, vence em ${dm3(r.invoice.due)}` : "sem fatura em aberto"}. ${MoneyView.barDescription(r, h)}. Abrir o cartão`)}">
+      <button type="button" class="cardInfo" data-act="card-detail" data-id="${attr(c.id)}" aria-label="${attr(`${c.name}, ${r.invoice ? `fatura de ${money(r.open)}, vence em ${dm4(r.invoice.due)}` : "sem fatura em aberto"}. ${MoneyView.barDescription(r, h)}. Abrir o cartão`)}">
         ${ring(h ? 0 : r.pct, "credit-card", "card")}<span class="meta"><small>${esc(c.name)}</small><b class="num">${r.invoice ? money(r.open) : "Sem fatura"}</b></span></button>
       ${r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: c.id }, cls: "ink", label: `Pagar fatura ${c.name}` }) : ""}</div>
     <small class="cardLine${r.band === "CRITICAL" ? " strong" : ""}">${r.band === "CRITICAL" ? icon("warning", 15) + " " : ""}${esc(use)}</small>
@@ -9815,6 +9922,13 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     return pageHead("Contas e cartões") + `<div class="stack">${big2}${cols2(accounts, cardsSec)}</div>`;
   }
   var ymShort = (ym) => `${MONTHS_SHORT[ymMonth(ym) - 1]}/${ymYear(ym)}`;
+  function invoiceState(s, c, i, currentYm) {
+    if (!i || i.total <= 0 || i.ym === currentYm && !i.paid) return "";
+    const on = Finance.paidOn(s, c, i), paid = esc(`${money(i.paid)}${on ? ` em ${brDate(on)}` : ""}`);
+    if (i.open <= 0) return `<div class="panel invState w-inc">${icon("check", 24)}<span><b>Fatura paga</b><small class="num">${paid}</small></span></div>`;
+    return `<div class="panel invState w-card"><span><small>Em aberto nesta fatura</small><b class="num big">${money(i.open)}</b>${i.paid ? `<small class="num">Já pago: ${paid}</small>` : ""}</span>
+    ${i.ym === currentYm ? "" : btn(i.closed ? "Pagar" : "Adiantar", { cls: "ink", id: "cdAdvance", label: `${i.closed ? "Pagar" : "Adiantar"} a fatura de ${ymShort(i.ym)}` })}</div>`;
+  }
   function cardDetailSheet(id, shownYm = null) {
     const s = ctx.state, c = card(s, id);
     if (!c) return;
@@ -9824,8 +9938,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const buys = s.txs.filter((t) => t.cardId === c.id && t.kind === "expense" && Finance.txInvoiceYm(c, t) === ym).sort((a, b) => a.date < b.date ? 1 : -1);
     const buyRows = buys.map((t) => `<div class="invBuy">${txRow(t)}${t.invoice != null ? '<small class="muted invPicked">Fatura escolhida à mão</small>' : ""}
       <div class="invMove">${btn(`Para ${ymShort(ym - 1)}`, { cls: "soft small", data: { move: -1, id: t.id }, icon: "chevron-left", iconSize: 16 })}${btn(`Para ${ymShort(ym + 1)}`, { cls: "soft small", data: { move: 1, id: t.id }, icon: "chevron-right", iconSize: 16 })}</div></div>`).join("");
-    const hist = [...st2.invoices].reverse().slice(0, 12).map((i) => `<div class="msLine"><span>${esc(brMonthLabel(i.ym))} · vence ${dm3(i.due)}</span><b class="num ${i.open > 0 ? "red" : "green"}">${i.open > 0 ? esc(`Em aberto: ${money(i.open)}`) : `Paga · ${money(i.total)}`}</b></div>`).join("");
-    const body = `${inv ? giant(`Fatura vence em ${dm3(inv.due)}`, money(inv.open), {
+    const hist = [...st2.invoices].reverse().slice(0, 12).map((i) => `<div class="msLine"><span>${esc(brMonthLabel(i.ym))} · vence ${dm4(i.due)}</span><b class="num ${i.open > 0 ? "red" : "green"}">${i.open > 0 ? esc(`Em aberto: ${money(i.open)}`) : `Paga · ${money(i.total)}`}</b></div>`).join("");
+    const body = `${inv ? giant(`Fatura vence em ${dm4(inv.due)}`, money(inv.open), {
       side: `<small>${esc(r.daysToDue < 0 ? "vencida" : r.daysToDue === 0 ? "vence hoje" : r.daysToDue === 1 ? "amanhã" : `daqui a ${r.daysToDue} dias`)}</small>`,
       support: esc(hidden() ? "Uso do limite oculto" : `${r.pct}% do limite · disponível ${Money.format(r.available)}`)
     }) + `<span class="usage${hidden() ? " sensitive" : ""}" role="img" aria-label="${attr(MoneyView.barDescription(r, hidden()))}"><i style="width:${Math.min(100, r.pct)}%"></i></span>
@@ -9834,12 +9948,14 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     <div class="panel invNav">${btn("", { cls: "icon", id: "cdPrev", icon: "chevron-left", iconSize: 20, label: "Fatura anterior" })}
       <span><b>${esc(`Fatura de ${ymShort(ym)}`)}</b><small class="muted">${esc(`fecha ${brDate(Finance.invoiceClose(c, ym))} · vence ${brDate(Finance.invoiceDue(c, ym))}`)}</small></span>
       ${btn("", { cls: "icon", id: "cdNext", icon: "chevron-right", iconSize: 20, label: "Próxima fatura" })}</div>
+    ${invoiceState(s, c, st2.invoices.find((i) => i.ym === ym), inv?.ym)}
     <div class="panel txPanel">${buys.length ? buyRows : '<p class="muted padIn">Nenhuma compra nesta fatura.</p>'}</div>
     <p class="muted small">Se o banco colocou uma compra em outra fatura, mova para a anterior ou a seguinte. A data da compra não muda; numa compra parcelada, as parcelas seguintes vão junto.</p>
     ${hist ? `<h4 class="subhead">Histórico de faturas</h4><section class="panel pad">${hist}</section>` : ""}
     <div class="sheetActions">${btn("Lançar estorno neste cartão", { cls: "quiet", id: "cdRefund", icon: "north-east", iconSize: 18 })}${btn("Editar cartão", { cls: "quiet", id: "cdEdit", icon: "edit", iconSize: 18 })}</div>`;
     openSheet({ title: c.name, subtitle: `Fecha dia ${c.close} · vence dia ${c.due}`, ground: "card", body, onMount: (d) => {
       d.querySelector("#cdPay")?.addEventListener("click", () => ctx.actions["pay-invoice"]({ dataset: { id: c.id } }));
+      d.querySelector("#cdAdvance")?.addEventListener("click", () => ctx.actions["pay-invoice"]({ dataset: { id: c.id, due: Finance.invoiceDue(c, ym) } }));
       d.querySelector("#cdEdit").onclick = () => ctx.actions["edit-card"]({ dataset: { id: c.id } });
       d.querySelector("#cdRefund").onclick = () => {
         closeSheet();
@@ -9870,7 +9986,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
       const paidPct = d.totalCount > 0 ? d.paidCount * 100 / d.totalCount : 0;
       return `<button type="button" class="ringRow${d.done ? "" : " w-exp"}" data-act="${d.next ? "edit-tx" : "open-moves"}" data-id="${attr(d.next?.id ?? "")}" data-q="${attr(d.name)}">
       ${ring(paidPct, "request-quote", d.done ? "inc" : "exp", 56)}<span class="meta"><small>${esc(Words.ordinal(d.name))}</small><b class="num">${d.done ? "Quitada" : money(d.pendingTotal)}</b>
-        <small>${esc([`${d.paidCount} de ${d.totalCount} parcelas pagas`, d.next ? `próxima: ${money(d.next.value)} em ${dm3(d.next.date)}` : ""].filter(Boolean).join(" · "))}</small></span>${icon("chevron-right", 18, "chev")}</button>`;
+        <small>${esc([`${d.paidCount} de ${d.totalCount} parcelas pagas`, d.next ? `próxima: ${money(d.next.value)} em ${dm4(d.next.date)}` : ""].filter(Boolean).join(" · "))}</small></span>${icon("chevron-right", 18, "chev")}</button>`;
     }).join("");
     return pageHead("Dívidas", "Empréstimos e financiamentos em parcelas, montados a partir dos lançamentos da categoria Dívidas.") + `<div class="stack narrow">${giant("Falta pagar", money(total), { support: openD.length ? `${Words.count(openD.length, "dívida", "dívidas")} em aberto` : "Nenhuma dívida em aberto" })}
     ${rows || '<p class="panel pad muted">Ao lançar uma parcela de empréstimo ou financiamento, use a categoria Dívidas.</p>'}
@@ -10055,7 +10171,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   var assistOn = () => ctx.device.assistTips || ctx.device.assistAsk;
   var visibleTips = (all) => all.filter((t) => !ctx.device.dismissedTips.includes(t.id));
   var signedMoney = (c) => (c >= 0 ? "+" : "−") + Money.format(Math.abs(c));
-  var dm4 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  var dm5 = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   function prevMonthEnd(s, ym) {
     const first = ymFirst(ym);
     return s.txs.some((t) => t.date < first) ? Finance.balanceAt(s, ymLast(ym - 1)) : null;
@@ -10067,7 +10183,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
     const t = Totals.month(Finance.homeView(s), ym, today2), bal = t.opening, fut = t.closing, fl = Finance.monthFlow(s, ym);
     const firstDay = !s.txs.length;
-    const forecast = `<span class="fcLine">Previsto em ${dm4(ymLast(ym))}: <b class="num${fut < 0 ? " negative" : ""}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon("info", 18)}</button></span>`;
+    const forecast = `<span class="fcLine">Previsto em ${dm5(ymLast(ym))}: <b class="num${fut < 0 ? " negative" : ""}">${money(fut)}</b><button type="button" class="infoBtn" data-act="forecast-info" aria-label="Como o saldo previsto é calculado">${icon("info", 18)}</button></span>`;
     const hero = `<section class="stack" aria-label="Saldo">${giant("Saldo atual", money(bal), { cls: bal < 0 ? "negative" : "", support: firstDay ? "Lance o que entrou ou saiu e o Finan+ faz as contas." : forecast })}
     ${firstDay ? "" : statGrid([stat("arrow-upward", "inc", "Recebidos", money(fl.income)), stat("arrow-downward", "exp", "Gastos", money(fl.expense))])}${isolatedStrip(s)}</section>`;
     const start = firstDay ? panel([
@@ -10089,8 +10205,8 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
   function attentionBlock(g) {
     const r = g.items[0], today2 = ctx.today, tx2 = r.invoice ? null : ctx.state.txs.find((x) => x.id === r.refId);
     const when = g.date < today2 ? `Venceu em ${dayName(g.date)}` : g.date === today2 ? "Vence hoje" : g.date === addDays(today2, 1) ? "Vence amanhã" : `Vence em ${dayName(g.date)}`;
-    const pay = r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: r.refId }, cls: "ink" }) : tx2 ? btn("Já paguei", { act: "toggle-paid", data: { id: tx2.id }, cls: "ink", label: `Já paguei: ${Words.ordinal(r.title)}` }) : "";
-    return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? "pay-invoice" : "edit-tx"}" data-id="${attr(r.refId)}">
+    const pay = r.invoice ? btn("Pagar fatura", { act: "pay-invoice", data: { id: r.refId, due: r.date }, cls: "ink" }) : tx2 ? btn("Já paguei", { act: "toggle-paid", data: { id: tx2.id }, cls: "ink", label: `Já paguei: ${Words.ordinal(r.title)}` }) : "";
+    return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? "pay-invoice" : "edit-tx"}" data-id="${attr(r.refId)}"${r.invoice ? ` data-due="${attr(r.date)}"` : ""}>
     <small class="${g.date <= today2 ? "red" : ""}">${esc(when)}</small><b>${esc(Words.ordinal(r.title))}</b><span class="num">${money(r.amount)}</span></button>${pay}</section>`;
   }
   function homeTiles() {
@@ -10130,7 +10246,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const prev = prevMonthEnd(s, ym), diff = t.closing - (prev ?? 0);
     const row2 = (l, v, sign = "", cls = "") => `<div class="msLine"><span>${esc(l)}</span><b class="num ${cls}">${sign}${money(v)}</b></div>`;
     openSheet({
-      title: `Previsto em ${dm4(ymLast(ym))}`,
+      title: `Previsto em ${dm5(ymLast(ym))}`,
       subtitle: "A conta, passo a passo.",
       body: `${giant("Previsto", money(t.closing), { cls: t.closing < 0 ? "negative" : "", support: prev === null || hidden() ? "" : esc(`${signedMoney(diff)} comparado ao fim de ${MONTHS[(ym - 1) % 12]}`) })}
     ${math ? `<section class="panel pad">${row2("Saldo de hoje", t.opening)}${row2("A receber", t.toReceive, "+ ", "green")}${row2("A pagar", t.toPay, "− ", "red")}${t.goalsPlanned > 0 ? row2("Para as metas", t.goalsPlanned, "− ", "goalTxt") : ""}
@@ -10153,7 +10269,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (!rest.length && !planned) return "";
     const row2 = ([r, g]) => panelRow({
       act: r.invoice ? "pay-invoice" : "edit-tx",
-      data: { id: r.refId },
+      data: r.invoice ? { id: r.refId, due: r.date } : { id: r.refId },
       icon: r.invoice ? "credit-card" : catIcon(TxForm.displayCategory(r.category)),
       tone: r.invoice ? "card" : g.overdue ? "exp" : catTone(TxForm.displayCategory(r.category)),
       title: Words.ordinal(r.title),
@@ -10405,7 +10521,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     if (fl.income === 0 && fl.expense === 0) {
       const pend = Period.pending(inRange), waiting = pend.toReceive > 0 || pend.toPay > 0;
       const empty = `<div class="bigSay"><h3>Nada realizado em ${esc(ym != null ? MONTHS[ym % 12] : "este período")} ainda</h3><p>${waiting ? "O Resumo mostra o que já foi pago ou recebido. Por enquanto, está pendente:" : "O Resumo mostra o que já foi pago ou recebido. Troque o período ou marque lançamentos como pagos."}</p></div>
-      ${waiting ? tileGrid([tile({ icon: "arrow-upward", tone: "inc", label: "A receber", value: money(pend.toReceive), sub: nx ? `Próximo em ${dm4(nx.date)}` : "" }), tile({ icon: "arrow-downward", tone: "exp", label: "A pagar", value: money(pend.toPay) })]) : ""}
+      ${waiting ? tileGrid([tile({ icon: "arrow-upward", tone: "inc", label: "A receber", value: money(pend.toReceive), sub: nx ? `Próximo em ${dm5(nx.date)}` : "" }), tile({ icon: "arrow-downward", tone: "exp", label: "A pagar", value: money(pend.toPay) })]) : ""}
       ${Features.visible(s, "calendario") ? btn("Ver no calendário", { act: "reports-calendar", cls: "quiet wide", icon: "calendar-month", iconSize: 18 }) : ""}`;
       return wrap([accBox, empty], [evoCard]);
     }
@@ -10425,7 +10541,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     };
     const open = (kind) => ({ kind, from: f2.from ?? "", to: f2.to ?? "", st: "paid" });
     const sums = tileGrid([
-      tile({ act: "open-moves", data: open("income"), cls: "plain", icon: "arrow-upward", tone: "inc", label: "Entrou", value: money(fl.income), sub: fl.income === 0 ? nx ? `Próxima: ${money(nx.amount)} em ${dm4(nx.date)}` : "Nada pendente" : deltaTxt(fl.income, prev?.income) }),
+      tile({ act: "open-moves", data: open("income"), cls: "plain", icon: "arrow-upward", tone: "inc", label: "Entrou", value: money(fl.income), sub: fl.income === 0 ? nx ? `Próxima: ${money(nx.amount)} em ${dm5(nx.date)}` : "Nada pendente" : deltaTxt(fl.income, prev?.income) }),
       tile({ act: "open-moves", data: open("expense"), cls: "plain", icon: "arrow-downward", tone: "exp", label: "Gastou", value: money(fl.expense), sub: deltaTxt(fl.expense, prev?.expense) })
     ]);
     const cat = SummaryView.categories(s, inRange), colors = catColors(cat.all.map((r) => r.name));
@@ -10437,7 +10553,7 @@ ${bad === 1 ? "1 item inválido será ignorado." : `${bad} itens inválidos ser�
     const cs = SummaryView.cardSpend(s, inRange, today2);
     const apart = [
       (gm.saved > 0 || gm.withdrawn > 0) && panelRow({ icon: "flag", tone: "goal", title: "Guardado em metas", sub: "Não entra nas despesas", right: `<b class="amount num">${money(gm.net)}</b>` }),
-      cs && panelRow({ icon: "credit-card", tone: "card", title: "No cartão", sub: cs.invoiceDue ? `Dos gastos, entra na fatura de ${dm4(cs.invoiceDue)}` : "Parte dos gastos do período", right: `<b class="amount num">${money(cs.amount)}</b>` })
+      cs && panelRow({ icon: "credit-card", tone: "card", title: "No cartão", sub: cs.invoiceDue ? `Dos gastos, entra na fatura de ${dm5(cs.invoiceDue)}` : "Parte dos gastos do período", right: `<b class="amount num">${money(cs.amount)}</b>` })
     ].filter(Boolean);
     return wrap([accBox, result2, sums, catCard], [apart.length ? panel(apart) : "", evoCard]);
   }
@@ -10657,7 +10773,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     const s = ctx.state, today2 = ctx.today, ym = ymOf(today2);
     const t = Totals.month(Finance.homeView(s), ym, today2), bal = t.opening, fut = t.closing;
     return `<div class="sideBal"><small>Saldo atual</small><b class="num ${bal < 0 ? "negative" : ""}">${money(bal)}</b>
-    <small>Previsto em ${dm4(ymLast(ym))}</small><b class="num future ${fut < 0 ? "negative" : ""}">${money(fut)}</b></div>
+    <small>Previsto em ${dm5(ymLast(ym))}</small><b class="num future ${fut < 0 ? "negative" : ""}">${money(fut)}</b></div>
     <div class="sideTools">${btn("", { act: "toggle-privacy", cls: "icon small", icon: s.privacy ? "visibility" : "visibility-off", label: s.privacy ? "Mostrar valores (Ctrl+H)" : "Ocultar valores (Ctrl+H)" })}
     ${ctx.device.pinHash ? btn("", { act: "lock", cls: "icon small", icon: "lock", label: "Bloquear agora (Ctrl+L)" }) : ""}
     ${btn("", { act: "shortcuts", cls: "icon small", icon: "keyboard", label: "Atalhos de teclado (?)" })}</div>
@@ -11490,7 +11606,7 @@ Este programa é distribuído na esperança de que seja útil, mas SEM NENHUMA G
     "edit-account": (el) => accountEditor(el.dataset.id),
     "new-card": () => cardEditor(),
     "edit-card": (el) => cardEditor(el.dataset.id),
-    "pay-invoice": (el) => payInvoiceEditor(el.dataset.id),
+    "pay-invoice": (el) => payInvoiceEditor(el.dataset.id, el.dataset.due || null),
     "new-recurring": () => recurringEditor(),
     "edit-recurring": (el) => recurringEditor(el.dataset.id),
     "new-limit": () => limitEditor(),

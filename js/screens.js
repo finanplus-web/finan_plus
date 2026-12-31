@@ -79,9 +79,9 @@ const dayName = d => `${dom(d)} de ${MONTHS[(ymOf(d)) % 12]}`;
 function attentionBlock(g) {
   const r = g.items[0], today = ctx.today, tx = r.invoice ? null : ctx.state.txs.find(x => x.id === r.refId);
   const when = g.date < today ? `Venceu em ${dayName(g.date)}` : g.date === today ? 'Vence hoje' : g.date === addDays(today, 1) ? 'Vence amanhã' : `Vence em ${dayName(g.date)}`;
-  const pay = r.invoice ? btn('Pagar fatura', { act: 'pay-invoice', data: { id: r.refId }, cls: 'ink' })
+  const pay = r.invoice ? btn('Pagar fatura', { act: 'pay-invoice', data: { id: r.refId, due: r.date }, cls: 'ink' })
     : tx ? btn('Já paguei', { act: 'toggle-paid', data: { id: tx.id }, cls: 'ink', label: `Já paguei: ${Words.ordinal(r.title)}` }) : '';
-  return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? 'pay-invoice' : 'edit-tx'}" data-id="${attr(r.refId)}">
+  return `<section class="panel attention" aria-label="Conta mais urgente"><button type="button" class="attInfo" data-act="${r.invoice ? 'pay-invoice' : 'edit-tx'}" data-id="${attr(r.refId)}"${r.invoice ? ` data-due="${attr(r.date)}"` : ''}>
     <small class="${g.date <= today ? 'red' : ''}">${esc(when)}</small><b>${esc(Words.ordinal(r.title))}</b><span class="num">${money(r.amount)}</span></button>${pay}</section>`;
 }
 
@@ -132,7 +132,7 @@ function dueCard(groups, goalsPlanned) {
   const rest = groups.flatMap(g => g.items.map(r => [r, g])).slice(1);
   if (!groups.length && !planned) return `<section class="panel pad emptyDue"><p class="okLine">${icon('check', 20, 'green')}<b>Nenhum pagamento pendente</b></p><p class="muted">Quando houver uma conta ou fatura, ela aparecerá aqui.</p></section>`;
   if (!rest.length && !planned) return '';
-  const row = ([r, g]) => panelRow({ act: r.invoice ? 'pay-invoice' : 'edit-tx', data: { id: r.refId }, icon: r.invoice ? 'credit-card' : catIcon(TxForm.displayCategory(r.category)),
+  const row = ([r, g]) => panelRow({ act: r.invoice ? 'pay-invoice' : 'edit-tx', data: r.invoice ? { id: r.refId, due: r.date } : { id: r.refId }, icon: r.invoice ? 'credit-card' : catIcon(TxForm.displayCategory(r.category)),
     tone: r.invoice ? 'card' : g.overdue ? 'exp' : catTone(TxForm.displayCategory(r.category)), title: Words.ordinal(r.title), sub: dueSub(ScreenRules.dueGroupLabel(g, today)),
     right: `<b class="amount num${g.overdue ? ' red' : ''}">${money(r.amount)}</b>`, aria: `${Words.ordinal(r.title)}, ${money(r.amount)}, ${brDate(r.date)}. Abrir o pagamento` });
   const goals = planned ? panelRow({ act: 'page', data: { view: 'money', page: 'metas' }, icon: 'flag', tone: 'goal', title: 'Guardar nas metas', sub: MonthCalendar.dayTitle(ymLast(ym), today), right: `<b class="amount num">${money(planned)}</b>` }) : '';

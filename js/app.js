@@ -379,7 +379,7 @@ const ACTIONS = {
   },
   'new-transfer': el => E.transferEditor(null, { fromId: el.dataset.from }), 'new-account': () => E.accountEditor(), 'edit-account': el => E.accountEditor(el.dataset.id),
   'new-card': () => E.cardEditor(), 'edit-card': el => E.cardEditor(el.dataset.id),
-  'pay-invoice': el => E.payInvoiceEditor(el.dataset.id),
+  'pay-invoice': el => E.payInvoiceEditor(el.dataset.id, el.dataset.due || null),
   'new-recurring': () => E.recurringEditor(), 'edit-recurring': el => E.recurringEditor(el.dataset.id),
   'new-limit': () => E.limitEditor(), 'edit-limit': el => E.limitEditor(el.dataset.cat),
   go: el => ctx.go(el.dataset.view, { fold: el.dataset.fold, focus: el.dataset.focus }),

@@ -1,5 +1,9 @@
 # Changelog — Finan+ web (PWA)
 
+## 1.11.0 — Adiantar fatura (30/12/2026)
+
+- **Adiantar fatura** ([ADIANTAR-FATURA.md](docs/recursos/ADIANTAR-FATURA.md)): em **Pagar fatura**, agora dá para escolher a fatura, inclusive a dos próximos meses, e pagar o valor integral ou outro valor. O valor sai da conta, o limite volta na hora e o fechamento não muda. O pagamento fica na fatura escolhida: uma compra nova em janeiro não reabre a de fevereiro que já foi paga. O detalhe do cartão mostra quando a fatura está paga, e editar um pagamento permite trocar a fatura.
+
 ## 1.10.0 — Metas mês a mês, simulações salvas, antecipar parcelas e o visual "Saldo gigante", como no Android 1.24 (30/12/2026)
 
 - **Metas mês a mês** ([METAS.md](docs/recursos/METAS.md)): quem diz quanto quer guardar por mês ganha os meses para marcar. **Meu dinheiro › Metas** abre com o que falta guardar no mês e um botão **Guardar** ao lado de cada meta. Cada meta tem a própria tela, com o progresso, o mês em que termina e os meses. Se o valor não cabe na conta, o app oferece guardar o que cabe, guardar tudo ou pular o mês. A meta pode sair de uma conta escolhida ou ser **Guardo por fora**, que não mexe no saldo.

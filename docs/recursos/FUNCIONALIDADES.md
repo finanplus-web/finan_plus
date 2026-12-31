@@ -78,9 +78,9 @@ As teclas simples funcionam fora dos campos de texto, em qualquer navegador. Num
 ## Cartões, faturas e recorrências
 
 - Dia de fechamento e de vencimento; compras após o fechamento vão para a fatura seguinte.
-- O limite usado inclui parcelas futuras; os pagamentos abatem primeiro a fatura mais antiga.
+- O limite usado inclui parcelas futuras; cada pagamento abate a fatura escolhida, e os antigos abatem a mais antiga.
 - **Antecipar parcelas**: as últimas parcelas vão para a fatura aberta e o desconto do banco entra como estorno ([ANTECIPAR.md](ANTECIPAR.md)).
-- "Pagar fatura", no cartão ou no menu do +, registra o pagamento debitando a conta escolhida, sem contar como despesa nova.
+- "Pagar fatura", no cartão ou no menu do +, registra o pagamento debitando a conta escolhida, sem contar como despesa nova. Dá para adiantar a fatura de um mês seguinte e pagar o valor integral ou outro valor ([ADIANTAR-FATURA.md](ADIANTAR-FATURA.md)).
 - **Ler a fatura deste cartão (PDF)**: compara o total do banco com a fatura calculada pelo Finan+ e lança a diferença no cartão. A senha do PDF pode ser lembrada só neste aparelho, cifrada, e esquecida no próprio cartão ([FATURAS.md](FATURAS.md)).
 - Recorrências geradas na abertura e na virada do dia. Meses em que o app ficou fechado são recuperados (até 24 de uma vez), nunca antes da data de início. Dia 31 vira o último dia em meses curtos. Recorrências podem ser pausadas. Nos meses que ainda não chegaram, aparecem como **Previsto** no calendário, na Lista e no saldo previsto, sem serem gravadas ([RECORRENCIAS.md](RECORRENCIAS.md)).
 
